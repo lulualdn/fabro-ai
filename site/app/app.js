@@ -18,7 +18,7 @@
     fr: {
       places: 'Mes lieux', placesSub: 'Maison, travail, favoris : Fabro s’en sert pour les itinéraires.', see: 'Voir',
       cloudLong: 'Cette conversation est trop longue pour Fabro Cloud en ce moment. Commence-en une nouvelle, ou utilise ta propre clé.', profile: 'Profil', me: 'Moi', pfLocked: 'Protégé par mot de passe', pfOpen: 'Sans mot de passe', pfPwSet: 'Ajouter un mot de passe', pfPwChange: 'Changer le mot de passe', pfAdd: 'Ajouter ou changer', pfChange: 'Changer de profil', pfSub: '{n} sur 4 profils sur cet appareil.', pfDelT: 'Supprimer ce profil', pfDelLead: 'Ses conversations, ses clés et le lien avec ton ordinateur sont effacés de cet appareil.', pfPwLead: 'Avec un mot de passe, les conversations et les clés de ce profil sont chiffrées sur cet appareil. Laisse vide pour l’enlever.', pfPwOld: 'Mot de passe actuel', pfPwNew: 'Nouveau mot de passe', pfWrong: 'Mot de passe incorrect.', saved: 'Enregistré',
-      newChat: 'Nouvelle demande', search: 'Chercher', code: 'Fabro Code', settings: 'Réglages', today: 'Aujourd’hui', before: 'Avant', noChats: 'Rien pour l’instant',
+      newChat: 'Nouvelle demande', search: 'Chercher', code: 'Fabro Code', settings: 'Réglages', today: 'Aujourd’hui', before: 'Avant', noChats: 'Rien pour l’instant', folders: 'Dossiers', newFolder: 'Nouveau dossier', folderName: 'Nom du dossier', moveTo: 'Ranger dans…', outFolder: 'Sortir du dossier', renameFolder: 'Renommer le dossier', delFolder: 'Supprimer le dossier', delFolderQ: 'Supprimer ce dossier ? Ses conversations restent, hors dossier.', searchChats: 'Chercher une conversation', closeMenu: 'Fermer', more: 'Plus', emptyFolder: 'Vide. Range une conversation ici avec ⋯.',
       homeH: 'Qu’est-ce qu’on fait ?', homeSub: 'Demande n’importe quoi. Fabro cherche, lit et agit pour toi.',
       homeSubPc: 'Demande n’importe quoi. Les outils tournent sur {pc}.',
       s1: 'Résume cette page', s2: 'Compare deux forfaits mobiles', s3: 'Que faire ce week-end à Lyon ?', s4: 'Range mon dossier Téléchargements',
@@ -47,7 +47,7 @@
     en: {
       places: 'My places', placesSub: 'Home, work, favourites: Fabro uses them for routes.', see: 'See',
       cloudLong: 'This conversation is too long for Fabro Cloud right now. Start a new one, or use your own key.', profile: 'Profile', me: 'Me', pfLocked: 'Password protected', pfOpen: 'No password', pfPwSet: 'Add a password', pfPwChange: 'Change password', pfAdd: 'Add or switch', pfChange: 'Switch profile', pfSub: '{n} of 4 profiles on this device.', pfDelT: 'Delete this profile', pfDelLead: 'Its chats, keys and the link to your computer are erased from this device.', pfPwLead: 'With a password, this profile’s chats and keys are encrypted on this device. Leave empty to remove it.', pfPwOld: 'Current password', pfPwNew: 'New password', pfWrong: 'Wrong password.', saved: 'Saved',
-      newChat: 'New request', search: 'Search', code: 'Fabro Code', settings: 'Settings', today: 'Today', before: 'Earlier', noChats: 'Nothing yet',
+      newChat: 'New request', search: 'Search', code: 'Fabro Code', settings: 'Settings', today: 'Today', before: 'Earlier', noChats: 'Nothing yet', folders: 'Folders', newFolder: 'New folder', folderName: 'Folder name', moveTo: 'Move to…', outFolder: 'Remove from folder', renameFolder: 'Rename folder', delFolder: 'Delete folder', delFolderQ: 'Delete this folder? Its conversations stay, outside any folder.', searchChats: 'Search conversations', closeMenu: 'Close', more: 'More', emptyFolder: 'Empty. Move a conversation here with ⋯.',
       homeH: 'What are we doing?', homeSub: 'Ask anything. Fabro searches, reads and acts for you.',
       homeSubPc: 'Ask anything. Tools run on {pc}.',
       s1: 'Summarize this page', s2: 'Compare two phone plans', s3: 'What to do this weekend in Lyon?', s4: 'Tidy my Downloads folder',
@@ -79,6 +79,7 @@
 
   // ───────────────────────────── icons ─────────────────────────────
   const ICONS = {
+    dots: '<circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/>', folder: '<path d="M3.5 7.5a2 2 0 012-2h4l2 2h7a2 2 0 012 2v7a2 2 0 01-2 2h-13a2 2 0 01-2-2z"/>', trash: '<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>',
     plus: '<path d="M12 5v14M5 12h14"/>', menu: '<path d="M4 7h16M4 12h16M4 17h10"/>', code: '<path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',
     up: '<path d="M12 19V5M6 11l6-6 6 6"/>', stop: '<rect x="7" y="7" width="10" height="10" rx="2"/>', mic: '<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0013 0M12 17.5V21"/>',
@@ -543,17 +544,68 @@
     const d0 = new Date(); d0.setHours(0, 0, 0, 0);
     return [[t('today'), list.filter((x) => x.at >= d0)], [t('before'), list.filter((x) => x.at < d0).slice(0, 60)]].filter((g) => g[1].length);
   }
+  // Folders: { list: [{ id, name, open }], map: { convId: folderId } } in this profile (kv 'folders'). Local to the phone.
+  const FD = () => (S.folders = S.folders || { list: [], map: {} });
+  const saveFolders = () => kv.set('folders', FD()).catch(() => {});
+  const convBtn = (c) => `<div class="crow${c.id === S.cur ? ' on' : ''}"><button data-act="open" data-id="${esc(c.id)}" class="${c.id === S.cur ? 'on' : ''}">${c.busy ? '<i class="run"></i>' : ''}<span>${esc(c.title || '…')}</span></button><button class="cmore" data-act="fmenu" data-id="${esc(c.id)}" aria-label="${t('more')}">${ic('dots')}</button></div>`;
   function renderSide() {
     const el = $('.side'); if (!el) return;
-    const g = groups();
+    const F = FD(); const ids = new Set(F.list.map((f) => f.id));
+    for (const k of Object.keys(F.map)) if (!ids.has(F.map[k])) delete F.map[k];
+    const all = groups().flatMap(([, l]) => l); const byId = new Map(all.map((c) => [c.id, c]));
+    const g = groups().map(([h, l]) => [h, l.filter((c) => !F.map[c.id])]).filter((x) => x[1].length);
     const st = !linked() ? '' : S.conn.state === 'on' ? 'on' : S.conn.state === 'connecting' ? 'wait' : '';
-    el.innerHTML = `<div class="brand">${mark()}<b>Fabro</b><span>Anywhere</span></div>
-      <div class="nav"><button data-act="new">${ic('plus')}${t('newChat')}</button><button data-act="code">${ic('code')}${t('code')}</button></div>
-      <div class="convs">${g.length ? g.map(([h, l]) => `<div class="grp">${h}</div>${l.map((c) => `<button data-act="open" data-id="${esc(c.id)}" class="${c.id === S.cur ? 'on' : ''}">${c.busy ? '<i class="run"></i>' : ''}<span>${esc(c.title || '…')}</span></button>`).join('')}`).join('') : `<div class="grp">${t('today')}</div><div class="empty">${t('noChats')}</div>`}</div>
+    const folders = F.list.map((f) => { const l = Object.keys(F.map).filter((id) => F.map[id] === f.id).map((id) => byId.get(id)).filter(Boolean);
+      return `<div class="fold${f.open ? ' open' : ''}"><div class="fhead"><button data-act="ftoggle" data-id="${esc(f.id)}" aria-expanded="${!!f.open}">${ic('chev')}<span>${esc(f.name)}</span><small>${l.length}</small></button><button class="cmore" data-act="fmenu-f" data-id="${esc(f.id)}" aria-label="${t('more')}">${ic('dots')}</button></div>
+        ${f.open ? `<div class="fbody">${l.length ? l.map(convBtn).join('') : `<div class="empty">${t('emptyFolder')}</div>`}</div>` : ''}</div>`; }).join('');
+    el.innerHTML = `<div class="brand">${mark()}<b>Fabro</b><span>Anywhere</span><button class="ib side-x" data-act="drawer" aria-label="${t('closeMenu')}">${ic('x')}</button></div>
+      <div class="nav"><button data-act="new" class="newc">${ic('plus')}${t('newChat')}</button><button data-act="code">${ic('code')}${t('code')}</button></div>
+      <label class="side-q">${ic('search')}<input type="search" placeholder="${t('searchChats')}" aria-label="${t('searchChats')}"></label>
+      <div class="convs">
+        <div class="grp grp-f">${t('folders')}<button class="fadd" data-act="fnew" aria-label="${t('newFolder')}" title="${t('newFolder')}">${ic('plus')}</button></div>${folders}
+        ${g.length ? g.map(([h, l]) => `<div class="grp">${h}</div>${l.map(convBtn).join('')}`).join('') : all.length ? '' : `<div class="grp">${t('today')}</div><div class="empty">${t('noChats')}</div>`}</div>
       <div class="foot">
         <div class="nav"><button data-act="${linked() ? 'settings' : 'pair'}" class="pc"><span class="st ${st}"></span>${linked() ? esc(S.conn.state === 'on' ? t('pcOn', { pc: pcName() }) : S.conn.state === 'connecting' ? t('pcWait', { pc: pcName() }) : t('pcOff', { pc: pcName() })) : t('linkPc')}</button>
         <button data-act="settings">${ic('gear')}${t('settings')}</button></div>
       </div>`;
+    const q = $('.side-q input', el);
+    q.addEventListener('input', () => {
+      const w = q.value.trim().toLowerCase();
+      for (const r of $$('.crow', el)) r.hidden = !!w && !r.textContent.toLowerCase().includes(w);
+      for (const f of $$('.fold', el)) if (w && !f.classList.contains('open')) f.hidden = !f.textContent.toLowerCase().includes(w); else f.hidden = false;
+      for (const h of $$('.grp:not(.grp-f)', el)) { let n = h.nextElementSibling, any = false; while (n && !n.classList.contains('grp')) { if (n.classList.contains('crow') && !n.hidden) any = true; n = n.nextElementSibling; } h.hidden = !any; }
+    });
+  }
+  // the small menu of a conversation or a folder (a bottom sheet on phones)
+  function fmenu(anchor, html) {
+    closeFmenu();
+    const m = document.createElement('div'); m.className = 'fmenu glass'; m.innerHTML = html; document.body.appendChild(m);
+    const r = anchor.getBoundingClientRect();
+    if (innerWidth > 860) { m.style.left = Math.min(r.left, innerWidth - 250) + 'px'; m.style.top = Math.min(r.bottom + 4, innerHeight - m.offsetHeight - 8) + 'px'; }
+    setTimeout(() => document.addEventListener('pointerdown', fmOut, true), 0);
+  }
+  function fmOut(e) { if (!e.target.closest('.fmenu')) closeFmenu(); }
+  function closeFmenu() { document.removeEventListener('pointerdown', fmOut, true); const m = $('.fmenu'); if (m) m.remove(); }
+  async function folderAct(a, el) {
+    const F = FD(); const id = el.dataset.id;
+    if (a === 'fmenu') {
+      const cur = F.map[id];
+      return fmenu(el, `<p>${t('moveTo')}</p>${F.list.map((f) => `<button data-act="fmove" data-id="${esc(id)}" data-f="${esc(f.id)}"${f.id === cur ? ' class="on"' : ''}>${ic('folder')}<span>${esc(f.name)}</span></button>`).join('')}
+        <button data-act="fnew" data-id="${esc(id)}">${ic('plus')}<span>${t('newFolder')}</span></button>${cur ? `<hr><button data-act="fout" data-id="${esc(id)}">${ic('x')}<span>${t('outFolder')}</span></button>` : ''}`);
+    }
+    if (a === 'fmenu-f') return fmenu(el, `<button data-act="fren" data-id="${esc(id)}">${ic('edit')}<span>${t('renameFolder')}</span></button><button data-act="fdel" data-id="${esc(id)}" class="danger">${ic('trash')}<span>${t('delFolder')}</span></button>`);
+    closeFmenu();
+    if (a === 'ftoggle') { const f = F.list.find((x) => x.id === id); if (f) f.open = !f.open; }
+    if (a === 'fnew') {
+      const name = (prompt(t('folderName')) || '').trim().slice(0, 40); if (!name) return;
+      const f = { id: Math.random().toString(36).slice(2, 9), name, open: true }; F.list.push(f);
+      if (id) F.map[id] = f.id;
+    }
+    if (a === 'fmove') { F.map[id] = el.dataset.f; const f = F.list.find((x) => x.id === el.dataset.f); if (f) f.open = true; }
+    if (a === 'fout') delete F.map[id];
+    if (a === 'fren') { const f = F.list.find((x) => x.id === id); const name = f && (prompt(t('folderName'), f.name) || '').trim().slice(0, 40); if (name) f.name = name; }
+    if (a === 'fdel') { if (!confirm(t('delFolderQ'))) return; F.list = F.list.filter((x) => x.id !== id); for (const k of Object.keys(F.map)) if (F.map[k] === id) delete F.map[k]; }
+    await saveFolders(); renderSide();
   }
   function renderTop() {
     const el = $('.top'); if (!el) return;
@@ -750,6 +802,7 @@
     if (a === 'close') { S.sheet = null; return renderSheet(); }
     if (a === 'new') return newChat();
     if (a === 'open') return openConv(el.dataset.id);
+    if (/^(fmenu|fmenu-f|ftoggle|fnew|fmove|fout|fren|fdel)$/.test(a)) return folderAct(a, el);
     if (a === 'drawer') { S.drawer = !S.drawer; return renderAll(); }
     if (a === 'code') { S.drawer = false; renderAll(); S.sheet = { kind: 'code' }; renderSheet(); if (!DL) { DL = await fetch('downloads.json').then((r) => r.json()).catch(() => ({})); renderSheet(); } return; }
     if (a === 'settings') { S.drawer = false; renderAll(); S.sheet = { kind: 'settings' }; return renderSheet(); }
@@ -869,6 +922,7 @@
       if (settings) { S.settings = { ...S.settings, ...settings }; if (!S.settings.model || S.settings.model === 'phone') S.settings.model = 'cloud:auto'; }
       if (idJwk) S.identity = await A.importPriv(idJwk);
       S.link = link || null; S.outbox = outbox || []; S.tombstones = tomb || []; S.metas = metas || []; S.keys = keys || [];
+      S.folders = (await kv.get('folders').catch(() => null)) || { list: [], map: {} };
       for (const c of convs || []) { for (const n of A.nodesOf(c)) if (n.pending && n.origin && /^phone/.test(n.origin)) { n.pending = false; n.error = n.error || t('timeout'); } S.convs.set(c.id, c); }
     } catch (e) { console.error('boot', e); }
     applyLang();

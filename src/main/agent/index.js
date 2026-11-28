@@ -19,6 +19,8 @@ const estTokens = (schemas) => Math.round(JSON.stringify(schemas).length / 3.6);
 function select({ agentMode, text = '', used = [], sub = false, code = false, keep = [] }) {
   const s = store.getSettings().agent || {};
   if (s.enabled === false) return [];
+  const mg = require('./merged'); mg.install(); // merged tools replace the precise ones in what the model sees
+  const all = () => [...registry.values()].filter((t) => !mg.isHidden(t.name));
   const disabled = new Set(s.disabledTools || []);
   if (sub || s.subagents === false) disabled.add('run_subagent');
   const q = String(text).toLowerCase();

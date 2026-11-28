@@ -30,8 +30,9 @@ const folderOf = (t) => { if (String(t.category).startsWith('mcp:')) return 'con
 const mode = () => ((store.getSettings().agent || {}).toolMode) || 'classic';
 const short = (d) => String(d || '').split(/(?<=\.)\s/)[0].slice(0, 140);
 
+const visible = () => { const mg = require('./merged'); mg.install(); return agent.all().filter((t) => !mg.isHidden(t.name)); };
 function root() {
-  const all = agent.all();
+  const all = visible();
   return `Always available: ${STAR.join(', ')}.\nFolders (open_tools("<folder>") to list, open_tools("<folder>/<tool>") for a card):\n${FOLDERS.map(([f, d]) => {
     const n = all.filter((t) => folderOf(t) === f).length; return n ? `- ${f}/ (${n}) ${d}` : '';
   }).filter(Boolean).join('\n')}`;
@@ -44,7 +45,7 @@ agent.register({
   parameters: { type: 'object', properties: { path: { type: 'string', description: 'Folder ("web") or folder/tool ("web/read_page")' }, query: { type: 'string', description: 'Words to look for, e.g. "pdf to text"' } } },
   summarize: (a) => a.path || a.query || '/',
   async run(a, ctx) {
-    const all = agent.all();
+    const all = visible();
     if (a.query) {
       const words = String(a.query).toLowerCase().split(/\W+/).filter((w) => w.length > 2);
       const scored = all.map((t) => { const hay = `${t.name} ${t.description} ${(t.keywords || []).join(' ')}`.toLowerCase(); return { t, s: words.reduce((n, w) => n + (hay.includes(w) ? (t.name.includes(w) ? 3 : 1) : 0), 0) }; })

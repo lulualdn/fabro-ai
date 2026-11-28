@@ -145,6 +145,7 @@ function registerIpc() {
   require('./agent/knowledge').register(h);
   require('./mcpb').register(h);
   require('./cli-bridge').register(h);
+  require('./engines').register(h, (ch, d) => { for (const w of BrowserWindow.getAllWindows()) w.webContents.send(ch, d); });
   require('./arena').register(h, (ch, d) => { for (const w of BrowserWindow.getAllWindows()) w.webContents.send(ch, d); });
   require('./maps').register(h);
   h('workshop:detect', () => require('./workshop').detect(true)); h('workshop:state', (root) => require('./workshop').state(String(root || '')));
@@ -438,6 +439,7 @@ app.whenReady().then(async () => {
   tasks.init(send);
   require('./wakeups').init(ipcMain, send); require('./devlab').register(ipcMain); require('./notebook').init(ipcMain); require('./guides').init(ipcMain); require('./sysprompts').init(ipcMain, send, { dialog, getWindow: () => win }); // smart prompt: AI notebook, guides, personal prompts
   crash.init(() => win);
+  require('./engines').configure({ deps: process.env.FABRO_DEPS || path.join(app.getPath('userData'), 'deps'), python: async (prog) => { await python.install((p) => prog(p * 0.4)); return python.pyPath(); } });
   searxng.configure({ deps: process.env.FABRO_DEPS || path.join(app.getPath('userData'), 'deps'), python: async (prog) => { await python.install((p) => prog(p * 0.3)); return python.pyPath(); } });
   // 0.1.9: SearXNG becomes the default search engine (DuckDuckGo stays the fallback).
   if (!(S().search || {}).v2) await store.setSettings({ search: { engine: (S().search || {}).engine === 'duckduckgo' ? 'searxng' : (S().search || {}).engine, v2: true } });
@@ -494,5 +496,5 @@ app.whenReady().then(async () => {
 
 app.on('window-all-closed', () => { if (!isMac || !accounts.isOpen()) app.quit(); });
 app.on('activate', () => { if (win) desktop.showMain(); else if (accounts.isOpen()) createWindow(); });
-app.on('before-quit', () => { require('./wakeups').stopAll(); computer.shutdown();  engine.stop(); searxng.stop(); voice.stop(); runtime.stop(); });
+app.on('before-quit', () => { require('./wakeups').stopAll(); computer.shutdown();  engine.stop(); require('./engines').stopAll(); searxng.stop(); voice.stop(); runtime.stop(); });
 app.on('will-quit', () => { engine.stop(); mcp.stopAll(); db.close(); });

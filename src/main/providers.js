@@ -22,6 +22,7 @@ const PRESETS = {
   together:   { name: 'Together AI',   protocol: 'openai', baseUrl: 'https://api.together.xyz/v1', keyUrl: 'https://api.together.ai/settings/api-keys' },
   cerebras:   { name: 'Cerebras',      protocol: 'openai', baseUrl: 'https://api.cerebras.ai/v1', keyUrl: 'https://cloud.cerebras.ai' },
   perplexity: { name: 'Perplexity',    protocol: 'openai', baseUrl: 'https://api.perplexity.ai', keyUrl: 'https://www.perplexity.ai/settings/api', fixedModels: ['sonar', 'sonar-pro', 'sonar-reasoning', 'sonar-reasoning-pro'] },
+  strata:     { name: 'Strata (local)', protocol: 'openai', baseUrl: 'http://127.0.0.1:8080/v1', local: true, keyless: true, site: 'https://github.com/Niko1221/Strata', fixedModels: ['strata'] },
   custom:     { name: 'OpenAI-compatible', protocol: 'openai', baseUrl: '', custom: true },
   // Built in, free, no account and no key: for computers too modest to run a model well. A pool of anonymous
   // endpoints whose limits add up — LLM7 (fast, several requests at once, a daily token quota per address) and

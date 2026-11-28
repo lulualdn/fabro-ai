@@ -12,7 +12,7 @@ window.V1_I18N = {
     cmdTask: 'Tâche longue', cmdResearch: 'Recherche approfondie', cmdCode: 'Fabro Code', cmdFile: 'Joindre un fichier', cmdPrivate: 'Conversation privée',
     searchPh: 'Chercher dans tes conversations', noResult: 'Rien trouvé',
     // settings
-    setLead: 'Le reste se règle tout seul. Le mode avancé est en bas.', tGeneral: 'Général', tConnectors: 'Connecteurs', tModels: 'Modèles', tAnywhere: 'Fabro Anywhere', tAdvanced: 'Avancé',
+    setLead: 'Le reste se règle tout seul. Le mode avancé est en bas.', tGeneral: 'Général', tConnectors: 'Connecteurs', tModels: 'Modèles', tVoice: 'Voix', tSystem: 'Système', tAnywhere: 'Fabro Anywhere', tAdvanced: 'Avancé',
     look: 'Apparence', light: 'Clair', dark: 'Sombre', auto: 'Auto', eco: 'Mode éco', ecoSub: 'Coupe le verre, les reflets et les animations.', motion: 'Réduire les animations',
     askBefore: 'Demander avant d’agir', askBeforeSub: 'Publier, supprimer et payer sont toujours confirmés.', always2: 'Toujours', risky: 'Si risqué', never: 'Jamais',
     memory: 'Mémoire', memorySub: '{n} souvenirs. Tu peux les lire et les effacer.', see: 'Voir', mods: 'Mods', modsSub: '{n} actifs', manage: 'Gérer', name: 'Ton prénom', aiName: 'Nom de l’assistant',
@@ -47,7 +47,7 @@ window.V1_I18N = {
     noModel: 'Pick or install a model first.', model: 'Model', local: 'On this PC', online: 'Online', installModel: 'Install a model',
     cmdTask: 'Long task', cmdResearch: 'Deep research', cmdCode: 'Fabro Code', cmdFile: 'Attach a file', cmdPrivate: 'Private conversation',
     searchPh: 'Search your conversations', noResult: 'Nothing found',
-    setLead: 'The rest sets itself. Advanced is at the bottom.', tGeneral: 'General', tConnectors: 'Connectors', tModels: 'Models', tAnywhere: 'Fabro Anywhere', tAdvanced: 'Advanced',
+    setLead: 'The rest sets itself. Advanced is at the bottom.', tGeneral: 'General', tConnectors: 'Connectors', tModels: 'Models', tVoice: 'Voice', tSystem: 'System', tAnywhere: 'Fabro Anywhere', tAdvanced: 'Advanced',
     look: 'Appearance', light: 'Light', dark: 'Dark', auto: 'Auto', eco: 'Eco mode', ecoSub: 'Turns off glass, reflections and animations.', motion: 'Reduce motion',
     askBefore: 'Ask before acting', askBeforeSub: 'Publishing, deleting and paying always ask.', always2: 'Always', risky: 'If risky', never: 'Never',
     memory: 'Memory', memorySub: '{n} memories. You can read and erase them.', see: 'See', mods: 'Mods', modsSub: '{n} on', manage: 'Manage', name: 'Your first name', aiName: 'Assistant’s name',

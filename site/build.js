@@ -89,23 +89,27 @@ function bilingual(base) {
 const both = (b) => `<div data-lang="en">${b.en}</div><div data-lang="fr" hidden>${b.fr}</div>`;
 
 const NAV = [['anywhere', 'nav_any'], ['docs', 'nav_docs'], ['help', 'nav_help'], ['labs', 'nav_labs'], ['dev', 'nav_dev']];
-const DOCS = ['start', 'anywhere', 'connectors', 'code', 'mods'];
+const DOCS = ['start', 'models', 'artifacts', 'projects', 'anywhere', 'maps', 'connectors', 'code', 'profiles', 'mods'];
 
-function layout({ page, file, desc, body, scripts = '', section = file }) {
-  const nav = NAV.map(([f, k]) => `<a href="${f}.html"${f === section ? ' aria-current="page"' : ''}>${T(k)}</a>`).join('');
+function layout({ page, file, desc, body, scripts = '', section = file, site = 'main', title = '' }) {
+  const labsSite = site === 'labs';
+  const nav = labsSite
+    ? [['labs', 'Home', 'Accueil'], ['labs#articles', 'Articles', 'Articles'], ['labs-experiments', 'Experiments', 'Expériences']].map(([f, en, fr]) => `<a href="${f.replace('#', '.html#')}${f.includes('#') ? '' : '.html'}"${f === section ? ' aria-current="page"' : ''}><span data-lang="en">${en}</span><span data-lang="fr" hidden>${fr}</span></a>`).join('')
+    : NAV.map(([f, k]) => `<a href="${f}.html"${f === section ? ' aria-current="page"' : ''}>${T(k)}</a>`).join('');
+  const pageTitle = title || EN[page + '_title'] || 'Fabro';
   return `<!doctype html>
-<html lang="en" data-page="${page}">
+<html lang="en" data-page="${page}"${labsSite ? ' data-site="labs"' : ''}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(EN[page + '_title'] || 'Fabro')}</title>
+<title>${esc(pageTitle)}</title>
 <meta name="description" content="${esc(desc)}">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self' 'unsafe-inline'; connect-src 'self' https://api.github.com">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f6f3ef" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#141312" media="(prefers-color-scheme: dark)">
 <link rel="canonical" href="${SITE_URL}/${file === 'index' ? '' : file + '.html'}">
-<meta property="og:title" content="${esc(EN[page + '_title'] || 'Fabro')}">
+<meta property="og:title" content="${esc(pageTitle)}">
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:image" content="${SITE_URL}/img/og.png">
 <meta property="og:type" content="website">
@@ -119,13 +123,13 @@ function layout({ page, file, desc, body, scripts = '', section = file }) {
 <a class="skip" href="#main">${T('skip')}</a>
 <header class="top">
   <div class="wrap bar">
-    <a class="brand" href="index.html" aria-label="Fabro">${markSvg}<span>Fabro</span></a>
+    ${labsSite ? `<a class="brand" href="labs.html" aria-label="Fabro Labs">${markSvg}<span>Fabro</span><span class="lab-tag mono">LABS</span></a>` : `<a class="brand" href="index.html" aria-label="Fabro">${markSvg}<span>Fabro</span></a>`}
     <nav class="nav" id="nav" aria-label="Main">${nav}</nav>
     <div class="tools">
       <label class="sr" for="lang" data-i="lang_label">${EN.lang_label}</label>
       <select id="lang" class="lang">${['en', 'fr', 'es', 'de'].map((l) => `<option value="${l}">${l.toUpperCase()}</option>`).join('')}</select>
       <button id="theme" class="ib" type="button" aria-label="${esc(EN.theme_toggle)}" data-ia="aria-label:theme_toggle;title:theme_toggle" title="${esc(EN.theme_toggle)}"><span class="moon">${ic('moon')}</span><span class="sun">${ic('sun')}</span></button>
-      <a class="btn pri sm" href="index.html#download">${T('nav_download')}</a>
+      ${labsSite ? `<a class="btn sm back" href="index.html"><span class="mono">←</span> fabro</a>` : `<a class="btn pri sm" href="index.html#download">${T('nav_download')}</a>`}
       <button id="menu" class="ib menu-btn" type="button" aria-controls="nav" aria-expanded="false" aria-label="${esc(EN.nav_menu)}" data-ia="aria-label:nav_menu">${ic('menu')}</button>
     </div>
   </div>
@@ -165,10 +169,10 @@ ${scripts}
 </html>
 `;
 }
-const dlBlock = () => `
+const dlBlock = ({ meta = true, extra = '' } = {}) => `
   <div class="dl">
-    <a class="btn pri lg dl-main" href="https://github.com/${REPO}/releases/latest">${ic('down')}<span>${EN.dl_generic}</span></a>
-    <div class="dl-meta" aria-live="polite">${T('dl_free')}</div>
+    <div class="dl-row"><a class="btn pri lg dl-main" href="https://github.com/${REPO}/releases/latest">${ic('down')}<span>${EN.dl_generic}</span></a>${extra}</div>
+    ${meta ? `<div class="dl-meta" aria-live="polite">${T('dl_free')}</div>` : ''}
     <details class="dl-others"><summary>${T('dl_other')}</summary><div class="dl-list"></div></details>
   </div>`;
 
@@ -180,7 +184,7 @@ function home() {
   <div class="wrap">
     ${T('h_h1', 'h1')}
     ${T('h_lead', 'p', 'class="lead"')}
-    <div class="hero-acts">${dlBlock()}<a class="btn lg ghost" href="app/">${T('h_any')}${ic('right')}</a></div>
+    <div class="hero-acts">${dlBlock({ meta: false, extra: `<a class="btn lg ghost" href="app/">${T('h_any')}${ic('right')}</a>` })}</div>
   </div>
   <div class="wrap wide">${shot('chat', { eager: true, cls: 'hero-shot' })}</div>
 </section>
@@ -232,47 +236,130 @@ function anywhere() {
 </section>` });
 }
 
+const COPY_IC = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
+const firstPara = (html) => ((html.match(/<p>([\s\S]*?)<\/p>/) || [])[1] || '').replace(/<[^>]+>/g, '').slice(0, 180);
 function docsIndex(pages) {
   return layout({ page: 'docs', file: 'docs', desc: EN.docs_lead, body: `
-<section class="hero sub"><div class="wrap">${T('docs_h1', 'h1')}${T('docs_lead', 'p', 'class="lead"')}</div></section>
-<section><div class="wrap narrow"><ul class="toc">${pages.map((p) => `<li><a href="docs-${p.slug}.html"><span data-lang="en">${esc(p.b.titleEn)}</span><span data-lang="fr" hidden>${esc(p.b.titleFr)}</span>${ic('right')}</a></li>`).join('')}</ul></div></section>` });
+<section class="hero sub"><div class="wrap">${T('docs_h1', 'h1')}${T('docs_lead', 'p', 'class="lead"')}
+  <div class="doc-tools"><button class="btn sm" type="button" data-copy-md="llms-full.txt">${COPY_IC}<span data-lang="en">Copy all docs for LLM</span><span data-lang="fr" hidden>Copier toute la doc pour un LLM</span></button><a class="btn sm ghost" href="llms.txt">llms.txt</a><span class="copy-st hint" aria-live="polite"></span></div>
+</div></section>
+<section><div class="wrap"><div class="doc-cards">${pages.map((p, i) => `<a class="doc-card" href="docs-${p.slug}.html"><span class="mono n">${String(i + 1).padStart(2, '0')}</span><b><span data-lang="en">${esc(p.b.titleEn)}</span><span data-lang="fr" hidden>${esc(p.b.titleFr)}</span></b><span class="d"><span data-lang="en">${esc(firstPara(p.b.en))}</span><span data-lang="fr" hidden>${esc(firstPara(p.b.fr))}</span></span></a>`).join('')}</div></div></section>` });
 }
 function docPage(p, pages) {
+  const i = pages.indexOf(p), prev = pages[i - 1], next = pages[i + 1];
+  const bi = (x, k) => `<span data-lang="en">${esc(x.b['title' + k[0]])}</span><span data-lang="fr" hidden>${esc(x.b['title' + k[1]])}</span>`;
+  const addIds = (html) => html.replace(/<h2>([\s\S]*?)<\/h2>/g, (_, t) => `<h2 id="${t.replace(/<[^>]+>/g, '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}">${t}</h2>`);
+  const en = addIds(p.b.en), fr = addIds(p.b.fr);
+  const toc = (html, lang) => { const l = [...html.matchAll(/<h2 id="([^"]+)">([\s\S]*?)<\/h2>/g)]; return l.length > 1 ? `<div data-lang="${lang}"${lang === 'fr' ? ' hidden' : ''} class="on-page"><p>${lang === 'fr' ? 'Sur cette page' : 'On this page'}</p>${l.map((m) => `<a href="#${m[1]}">${m[2].replace(/<[^>]+>/g, '')}</a>`).join('')}</div>` : ''; };
   return layout({ page: 'docs', file: 'docs-' + p.slug, section: 'docs', desc: p.b.titleEn, body: `
 <div class="wrap doc">
-  <nav class="side-toc" aria-label="Docs">${pages.map((x) => `<a href="docs-${x.slug}.html"${x === p ? ' aria-current="page"' : ''}><span data-lang="en">${esc(x.b.titleEn)}</span><span data-lang="fr" hidden>${esc(x.b.titleFr)}</span></a>`).join('')}</nav>
-  <article class="prose">${both(p.b)}</article>
+  <nav class="side-toc" aria-label="Docs">${pages.map((x) => `<a href="docs-${x.slug}.html"${x === p ? ' aria-current="page"' : ''}>${bi(x, ['En', 'Fr'])}</a>`).join('')}</nav>
+  <div class="doc-main">
+    <div class="doc-tools"><button class="btn sm" type="button" data-copy-md="docs-${p.slug}.{lang}.md">${COPY_IC}<span>Copy for LLM</span></button><a class="btn sm ghost" data-md-link href="docs-${p.slug}.en.md">Markdown</a><a class="btn sm ghost" href="https://github.com/${REPO}/edit/main/site/content/docs/${p.slug}.en.md"><span data-lang="en">Edit on GitHub</span><span data-lang="fr" hidden>Modifier sur GitHub</span></a><span class="copy-st hint" aria-live="polite"></span></div>
+    <article class="prose"><div data-lang="en">${en}</div><div data-lang="fr" hidden>${fr}</div></article>
+    <nav class="doc-pn">${prev ? `<a href="docs-${prev.slug}.html"><small><span data-lang="en">Previous</span><span data-lang="fr" hidden>Précédent</span></small>${bi(prev, ['En', 'Fr'])}</a>` : '<span></span>'}${next ? `<a class="nx" href="docs-${next.slug}.html"><small><span data-lang="en">Next</span><span data-lang="fr" hidden>Suivant</span></small>${bi(next, ['En', 'Fr'])}</a>` : ''}</nav>
+  </div>
+  <aside class="doc-aside">${toc(en, 'en')}${toc(fr, 'fr')}</aside>
 </div>` });
 }
+function writeLlms(docPages) {
+  const raw = (slug, l) => { const f = path.join(CONTENT, 'docs', `${slug}.${l}.md`); return fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : fs.readFileSync(path.join(CONTENT, 'docs', `${slug}.en.md`), 'utf8'); };
+  const abs = (md) => md.replace(/\]\((?!https?:|#)([^)]+)\)/g, `](${SITE_URL}/$1)`);
+  for (const p of docPages) for (const l of ['en', 'fr']) fs.writeFileSync(path.join(OUT, `docs-${p.slug}.${l}.md`), `<!-- Source: ${SITE_URL}/docs-${p.slug}.html -->\n\n${abs(raw(p.slug, l))}`);
+  fs.writeFileSync(path.join(OUT, 'llms.txt'), `# Fabro\n\n> Fabro is a free desktop app that runs AI models on your own computer (Windows, macOS, Linux) and does whole tasks: research, files, documents, code, computer use. Fabro Anywhere is the same assistant in a browser.\n\n## Docs\n\n${docPages.map((p) => `- [${p.b.titleEn}](${SITE_URL}/docs-${p.slug}.en.md): ${firstPara(p.b.en)}`).join('\n')}\n\n## More\n\n- [Help and FAQ](${SITE_URL}/help.html)\n- [Labs articles](${SITE_URL}/labs.html)\n- [Source code](https://github.com/${REPO})\n- [Full docs in one file](${SITE_URL}/llms-full.txt)\n`);
+  fs.writeFileSync(path.join(OUT, 'llms-full.txt'), `# Fabro documentation\n\nSource: ${SITE_URL}/docs.html\n\n` + docPages.map((p) => abs(raw(p.slug, 'en'))).join('\n\n---\n\n'));
+}
 function help() {
-  const b = bilingual(path.join(CONTENT, 'help'));
+  const slug = (t) => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
+  const parse = (l) => {
+    const src = fs.readFileSync(path.join(CONTENT, `help.${l}.md`), 'utf8');
+    return src.split(/^# /m).filter((x) => x.trim()).map((block) => {
+      const [title, ...rest] = block.split('\n');
+      const qs = rest.join('\n').split(/^## /m).filter((x) => x.trim()).map((q) => { const [qt, ...ans] = q.split('\n'); return { q: qt.trim(), a: marked.parse(ans.join('\n').trim(), { gfm: true }) }; });
+      return { title: title.trim(), qs };
+    });
+  };
+  const en = parse('en'), fr = parse('fr');
+  const render = (cats, lang) => `<div data-lang="${lang}"${lang === 'fr' ? ' hidden' : ''}>
+    <div class="topics">${cats.map((c, i) => `<a class="topic" href="#t-${i}"><b>${esc(c.title)}</b><span>${c.qs.length} ${lang === 'fr' ? 'questions' : 'questions'}</span></a>`).join('')}</div>
+    ${cats.map((c, i) => `<section class="faq-group" id="t-${i}"><h2>${esc(c.title)}</h2>${c.qs.map((q) => `<details class="faq-item" id="${lang}-${slug(q.q)}"><summary>${esc(q.q)}</summary><div class="prose">${q.a}</div></details>`).join('')}</section>`).join('')}</div>`;
   return layout({ page: 'help', file: 'help', desc: EN.help_lead, body: `
-<section class="hero sub"><div class="wrap">${T('help_h1', 'h1')}${T('help_lead', 'p', 'class="lead"')}</div></section>
-<section><div class="wrap narrow"><article class="prose faq">${both(b)}${T('help_more', 'p', 'class="more"')}</article></div></section>` });
-}
-function labs() {
-  const dir = path.join(CONTENT, 'labs');
-  const posts = (fs.existsSync(dir) ? fs.readdirSync(dir) : []).filter((f) => /\.en\.md$/.test(f)).map((f) => f.replace(/\.en\.md$/, ''));
-  return layout({ page: 'labs', file: 'labs', desc: EN.labs_lead, body: `
-<section class="hero sub"><div class="wrap">${T('labs_h1', 'h1')}${T('labs_lead', 'p', 'class="lead"')}</div></section>
-<section><div class="wrap narrow">${posts.length ? `<ul class="toc">${posts.map((s) => { const b = bilingual(path.join(dir, s)); return `<li><a href="labs-${s}.html"><span data-lang="en">${esc(b.titleEn)}</span><span data-lang="fr" hidden>${esc(b.titleFr)}</span>${ic('right')}</a></li>`; }).join('')}</ul>` : T('labs_empty', 'p', 'class="empty"')}</div></section>` });
-}
-function dev() {
-  const items = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'roadmap.json'), 'utf8'));
-  const col = (st, key) => { const l = items.filter((x) => x.status === st); return l.length ? `<div class="lane">${T(key, 'h2', 'class="kicker"')}<ul>${l.map((x) => `<li data-id="${esc(x.id)}"><span class="t"><span data-lang="en">${esc(x.en)}</span><span data-lang="fr" hidden>${esc(x.fr)}</span></span><button class="vote" type="button" data-id="${esc(x.id)}"><span class="n mono">·</span>${T('dev_vote')}</button></li>`).join('')}</ul></div>` : ''; };
-  return layout({ page: 'dev', file: 'dev', desc: EN.dev_lead, body: `
-<section class="hero sub"><div class="wrap">${T('dev_h1', 'h1')}${T('dev_lead', 'p', 'class="lead"')}</div></section>
-<section><div class="wrap narrow roadmap">${col('now', 'dev_now')}${col('next', 'dev_next')}${col('later', 'dev_later')}${col('done', 'dev_done')}<p class="hint" id="votes-off" hidden>${T('dev_votes_off')}</p></div></section>
-<section><div class="wrap narrow">
-  ${T('dev_sug_h', 'h2', 'class="kicker"')}${T('dev_sug_p', 'p', 'class="hint"')}
-  <form class="sug" name="suggestion" method="POST" data-netlify="true" netlify-honeypot="website">
-    <input type="hidden" name="form-name" value="suggestion">
-    <p class="sr"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></p>
-    <label>${T('dev_sug_title')}<input name="title" required maxlength="140"></label>
-    <label>${T('dev_sug_body')}<textarea name="details" rows="4" maxlength="2000"></textarea></label>
-    <div class="acts"><span class="status" aria-live="polite"></span><button class="btn pri">${T('dev_sug_send')}</button></div>
-  </form>
+<section class="hero sub"><div class="wrap narrow">${T('help_h1', 'h1')}${T('help_lead', 'p', 'class="lead"')}
+  <div class="help-search"><input id="help-q" type="search" autocomplete="off" placeholder="Search: slow, update, microphone…" data-ph-fr="Chercher : lent, mise à jour, micro…" aria-label="Search the help"></div>
+</div></section>
+<section class="help"><div class="wrap narrow">
+  ${render(en, 'en')}${render(fr, 'fr')}
+  <p class="faq-none hint" hidden><span data-lang="en">No answer found. Try other words, or ask below.</span><span data-lang="fr" hidden>Aucune réponse trouvée. Essaie d’autres mots, ou demande plus bas.</span></p>
+  <div class="help-more">
+    <a href="docs.html"><b><span data-lang="en">Read the docs</span><span data-lang="fr" hidden>Lire la doc</span></b><span><span data-lang="en">Every feature, step by step.</span><span data-lang="fr" hidden>Chaque fonction, pas à pas.</span></span></a>
+    <a href="https://github.com/${REPO}/issues/new"><b><span data-lang="en">Report a bug</span><span data-lang="fr" hidden>Signaler un bug</span></b><span><span data-lang="en">On GitHub, with what you did and what happened.</span><span data-lang="fr" hidden>Sur GitHub, avec ce que tu as fait et ce qui s’est passé.</span></span></a>
+    <a href="dev.html#suggest"><b><span data-lang="en">Suggest an idea</span><span data-lang="fr" hidden>Proposer une idée</span></b><span><span data-lang="en">Public, anonymous, no account.</span><span data-lang="fr" hidden>Publique, anonyme, sans compte.</span></span></a>
+  </div>
 </div></section>` });
+}
+const labsPages = require('./labs.js');
+const GH_MARK = '<svg class="gh" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>';
+const DEV = require('./src/dev.js');
+const B = (en, fr, tag = 'span', attrs = '') => `<${tag} data-lang="en"${attrs ? ' ' + attrs : ''}>${en}</${tag}><${tag} data-lang="fr" hidden${attrs ? ' ' + attrs : ''}>${fr}</${tag}>`;
+async function github() {
+  const cache = path.join(__dirname, 'data', 'github.json');
+  try {
+    const d = await DEV.fetchAll(async (u) => { const r = await fetch(u, { headers: { 'user-agent': 'fabro-site-build', accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new Error(r.status); return r.json(); });
+    fs.writeFileSync(cache, JSON.stringify(d, null, 1)); return d;
+  } catch (e) { console.warn('github: cached data (' + e.message + ')'); try { return JSON.parse(fs.readFileSync(cache, 'utf8')); } catch { return {}; } }
+}
+function dev(gh) {
+  const items = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'roadmap.json'), 'utf8'));
+  const col = (st, key) => { const l = items.filter((x) => x.status === st); return l.length ? `<div class="lane">${T(key, 'h3')}<ul>${l.map((x) => `<li><span data-lang="en">${esc(x.en)}</span><span data-lang="fr" hidden>${esc(x.fr)}</span></li>`).join('')}</ul></div>` : ''; };
+  const gl = `https://github.com/${REPO}`;
+  return layout({ page: 'dev', file: 'dev', desc: 'Fabro is open source: the GitHub repository, the latest builds and releases, the roadmap, and public suggestions.', body: `
+<section class="hero sub"><div class="wrap">
+  <h1>Dev</h1>
+  ${B('Fabro is open source. Here is what is happening on GitHub, the latest builds and versions, what comes next, and the ideas people send.', 'Fabro est open source. Ici : ce qui se passe sur GitHub, les dernières constructions et versions, la suite, et les idées que vous envoyez.', 'p', 'class="lead"')}
+  <div class="hero-acts"><a class="btn pri lg" href="${gl}">${GH_MARK}${B('Open in GitHub', 'Ouvrir dans GitHub')}</a><a class="btn lg ghost" href="${gl}/pulls">${B('Pull requests are open', 'Les pull requests sont ouvertes')}${ic('right')}</a></div>
+</div></section>
+<section class="dev-sec"><div class="wrap">
+  ${B('The repository', 'Le dépôt', 'h2', 'class="kicker"')}
+  <div id="gh-stats">${DEV.stats(gh, false)}</div>
+  ${B('Latest changes', 'Derniers changements', 'h3')}
+  <div id="gh-commits">${DEV.commits(gh, false)}</div>
+</div></section>
+<section class="dev-sec"><div class="wrap">
+  ${B('Latest deployments', 'Derniers déploiements', 'h2', 'class="kicker"')}
+  ${B('A push to <code>main</code> builds the installers for Windows, macOS and Linux. A commit marked for release publishes them, and installed copies update themselves. The website and Fabro Anywhere are deployed on their own.', 'Chaque envoi sur <code>main</code> construit les installateurs Windows, macOS et Linux. Un commit marqué pour la publication les publie, et les copies installées se mettent à jour seules. Le site et Fabro Anywhere sont déployés à part.', 'p', 'class="hint"')}
+  <div id="gh-deploys">${DEV.deploys(gh, false)}</div>
+  <p class="hint">${B(`Website built ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC.`, `Site construit le ${new Date().toISOString().slice(0, 16).replace('T', ' à ')} UTC.`)}</p>
+</div></section>
+<section class="dev-sec" id="suggest"><div class="wrap">
+  ${B('Suggestions', 'Suggestions', 'h2', 'class="kicker"')}
+  ${B('Public and anonymous: no account, no e-mail. Give a name if you want one. Vote for the ideas you want to see in Fabro.', 'Publiques et anonymes : pas de compte, pas d’e-mail. Mets un nom si tu veux. Vote pour les idées que tu veux voir dans Fabro.', 'p', 'class="hint"')}
+  <form class="sug" autocomplete="off">
+    <p class="sr"><label>Website <input name="website" tabindex="-1"></label></p>
+    <label>${B('Your idea, in one line', 'Ton idée, en une ligne')}<input name="title" required minlength="4" maxlength="140"></label>
+    <label>${B('Details (optional)', 'Détails (facultatif)')}<textarea name="details" rows="3" maxlength="2000"></textarea></label>
+    <div class="row2"><label>${B('Name (optional)', 'Nom (facultatif)')}<input name="name" maxlength="40" placeholder="Anonymous" data-ph-fr="Anonyme"></label>
+    <div class="acts"><span class="status" aria-live="polite"></span><button class="btn pri">${B('Publish', 'Publier')}</button></div></div>
+  </form>
+  <div class="sug-bar"><div class="seg" role="tablist"><button class="on" data-sort="top">${B('Most voted', 'Les plus votées')}</button><button data-sort="new">${B('Newest', 'Les plus récentes')}</button></div><span class="hint sug-n"></span></div>
+  <ul class="sug-list" aria-live="polite"><li class="empty">${B('Loading…', 'Chargement…')}</li></ul>
+</div></section>
+<section class="dev-sec"><div class="wrap">
+  ${B('Contribute', 'Contribuer', 'h2', 'class="kicker"')}
+  <div class="cols2"><div>
+    ${B('Pull requests are open to everyone. Fork the repository, make your change on a branch, run the tests, and open a pull request: say what it changes and how you checked it. Small, focused changes get merged faster.', 'Les pull requests sont ouvertes à tous. Fais un fork du dépôt, ton changement sur une branche, lance les tests, puis ouvre une pull request : dis ce qu’elle change et comment tu l’as vérifié. Les petits changements ciblés sont fusionnés plus vite.', 'p')}
+    <pre class="code"><code>git clone https://github.com/${REPO}.git
+cd fabro-ai &amp;&amp; npm install
+npm start
+node scripts/agent-test.js</code></pre>
+  </div><div>
+    ${B('Open pull requests', 'Pull requests ouvertes', 'h3')}
+    <div id="gh-prs">${DEV.prs(gh, false)}</div>
+  </div></div>
+</div></section>
+<section class="dev-sec"><div class="wrap roadmap">
+  ${B('Roadmap', 'Feuille de route', 'h2', 'class="kicker"')}
+  <div class="lanes">${col('now', 'dev_now')}${col('next', 'dev_next')}${col('later', 'dev_later')}</div>
+</div></section>`, scripts: '<script src="dev.js"></script>' });
 }
 function canIRun(cat) {
   const G = (label, kind, vram) => `<option value="${esc(label)}" data-kind="${kind}" data-vram="${vram}">${label} · ${vram} GB</option>`;
@@ -388,25 +475,27 @@ function buildApp(rel) {
 (async () => {
   fs.rmSync(OUT, { recursive: true, force: true });
   fs.mkdirSync(path.join(OUT, 'img'), { recursive: true });
-  for (const f of ['site.css', 'site.js', 'i18n.js', 'i18n-2.js', 'md.js', 'share.js']) fs.copyFileSync(path.join(SRC, f), path.join(OUT, f));
+  for (const f of ['site.css', 'site.js', 'i18n.js', 'i18n-2.js', 'md.js', 'share.js', 'dev.js']) fs.copyFileSync(path.join(SRC, f), path.join(OUT, f));
   fs.cpSync(path.join(__dirname, 'img'), path.join(OUT, 'img'), { recursive: true });
   fs.cpSync(path.join(__dirname, 'fonts'), path.join(OUT, 'fonts'), { recursive: true });
   fs.writeFileSync(path.join(OUT, 'img', 'mark.svg'), fs.readFileSync(path.join(ROOT, 'build/fabro-mark.svg')));
   const rel = await releases();
+  const gh = await github();
   const cat = catalog();
   const docPages = DOCS.map((slug) => ({ slug, b: bilingual(path.join(CONTENT, 'docs', slug)) }));
   const pages = {
-    index: home(), anywhere: anywhere(), docs: docsIndex(docPages), help: help(), labs: labs(), dev: dev(),
+    index: home(), anywhere: anywhere(), docs: docsIndex(docPages), help: help(), ...labsPages({ layout, esc, ic, marked, CONTENT, REPO }), dev: dev(gh),
     'can-i-run': canIRun(cat), privacy: privacy(), changelog: changelog(rel), legal: legal(), share: sharePage(),
   };
   for (const p of docPages) pages['docs-' + p.slug] = docPage(p, docPages);
+  writeLlms(docPages);
   for (const [f, html] of Object.entries(pages)) fs.writeFileSync(path.join(OUT, f + '.html'), html);
   fs.writeFileSync(path.join(OUT, '404.html'), pages.index.replace('<main id="main">', '<main id="main"><p class="notfound">404</p>'));
   fs.writeFileSync(path.join(OUT, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${SITE_URL}/sitemap.xml\n`);
   fs.writeFileSync(path.join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${Object.keys(pages).filter((f) => f !== 'share').map((f) => `<url><loc>${SITE_URL}/${f === 'index' ? '' : f + '.html'}</loc></url>`).join('')}</urlset>\n`);
   // old pages (v0.x) → where their content lives now
   fs.writeFileSync(path.join(OUT, '_redirects'), ['/s/* /share.html 200', '/chat.html /#practice 301', '/agent.html /#practice 301', '/voice.html / 301', '/code.html /docs-code.html 301', '/modding.html /docs-mods.html 301'].join('\n') + '\n');
-  fs.writeFileSync(path.join(OUT, '_headers'), `/*\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: SAMEORIGIN\n  Referrer-Policy: strict-origin-when-cross-origin\n/img/*\n  Cache-Control: public, max-age=604800\n/fonts/*\n  Cache-Control: public, max-age=31536000, immutable\n/s/*\n  X-Robots-Tag: noindex\n/app/sw.js\n  Cache-Control: no-cache\n  Service-Worker-Allowed: /app/\n/app/manifest.webmanifest\n  Content-Type: application/manifest+json\n`);
+  fs.writeFileSync(path.join(OUT, '_headers'), `/*\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: SAMEORIGIN\n  Referrer-Policy: strict-origin-when-cross-origin\n/img/*\n  Cache-Control: public, max-age=0, must-revalidate\n/fonts/*\n  Cache-Control: public, max-age=31536000, immutable\n/s/*\n  X-Robots-Tag: noindex\n/app/sw.js\n  Cache-Control: no-cache\n  Service-Worker-Allowed: /app/\n/app/manifest.webmanifest\n  Content-Type: application/manifest+json\n`);
   buildApp(rel);
   console.log(`site: ${Object.keys(pages).length} pages, ${rel.length} releases, ${cat.length} models → ${path.relative(ROOT, OUT)}`);
 })().catch((e) => { console.error(e); process.exit(1); });

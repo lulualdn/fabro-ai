@@ -6,7 +6,8 @@
 // - Quality: at temperature 0 speculative decoding must give the same text as llama.cpp alone; a variant that
 //   answers differently, or breaks a tool call that worked without it, is eliminated.
 // - A winner is kept per model + engine build: after an engine update the arena runs again.
-// - DFlash 2, Strata, ik_llama.cpp, MLX, LiteRT-LM: not here yet (notes in docs/v1/ENGINES.md).
+// - DFlash / DFlash 2 when the build lists it and a drafter GGUF sits next to the model. The other engines
+//   (ik_llama.cpp, MLX, LiteRT-LM, Strata) compete in src/main/engines/, which calls this file first.
 const fs = require('fs');
 const path = require('path');
 const { execFile } = require('child_process');
@@ -27,7 +28,7 @@ function helpText(bin) {
 function specOptions(text) {
   const t = String(text || '');
   const line = t.split(/\r?\n/).filter((l) => /--spec-type/.test(l)).join(' ') + ' ' + (t.match(/--spec-type[\s\S]{0,600}/) || [''])[0];
-  const types = new Set((line.match(/\b(draft-mtp|mtp|ngram-mod|ngram-simple|ngram-map-k4v|ngram-map-k|ngram-cache)\b/g) || []));
+  const types = new Set((line.match(/\b(draft-mtp|mtp|dflash2|dflash|ngram-mod|ngram-simple|ngram-map-k4v|ngram-map-k|ngram-cache)\b/g) || []));
   const draftFlag = /--spec-draft-n-max\b/.test(t) ? '--spec-draft-n-max' : /--draft-max\b/.test(t) ? '--draft-max' : /--draft\b/.test(t) ? '--draft' : null;
   return { types, draftFlag, specType: /--spec-type\b/.test(t) };
 }
@@ -38,6 +39,10 @@ function hasMtp(modelPath) {
     return Object.keys(kv).some((k) => (/nextn_predict_layers|mtp/.test(k)) && Number(kv[k]) > 0);
   } catch { return false; }
 }
+// A DFlash drafter is its own small GGUF: Fabro uses one placed next to the model (name containing "dflash").
+function dflashDraft(modelPath) {
+  try { const dir = path.dirname(modelPath); const f = fs.readdirSync(dir).find((x) => /dflash/i.test(x) && /\.gguf$/i.test(x) && path.join(dir, x) !== modelPath); return f ? path.join(dir, f) : null; } catch { return null; }
+}
 function variants(model, opt) {
   const out = [{ id: 'base', label: 'llama.cpp', pairs: [] }];
   if (!opt.specType || !opt.draftFlag) return out;
@@ -45,6 +50,9 @@ function variants(model, opt) {
   if (ng) out.push({ id: 'ngram', label: `n-gram (${ng})`, pairs: [['--spec-type', ng], [opt.draftFlag, 16]] });
   const mtp = opt.types.has('draft-mtp') ? 'draft-mtp' : opt.types.has('mtp') ? 'mtp' : null;
   if (mtp && hasMtp(model.path)) out.push({ id: 'mtp', label: 'MTP', pairs: [['--spec-type', mtp], [opt.draftFlag, 3]] });
+  const df = opt.types.has('dflash2') ? 'dflash2' : opt.types.has('dflash') ? 'dflash' : null;
+  const draft = df && dflashDraft(model.path);
+  if (draft) out.push({ id: 'dflash', label: df === 'dflash2' ? 'DFlash 2' : 'DFlash', pairs: [['--spec-type', df], ['-md', draft], [opt.draftFlag, 16]] });
   return out;
 }
 
