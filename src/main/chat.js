@@ -73,9 +73,10 @@ async function resolveBackend(ref, emit) {
   const m = await models.getLocal(ref.id);
   if (!m) throw Object.assign(new Error('NO_MODEL'), { code: 'NO_MODEL' });
   emit({ type: 'status', status: 'loading' });
-  const inst = await engine.ensure(m);
+  const run = await require('./engines').ensure(m); // the engine that won the arena for this model, else llama.cpp
+  require('./engines').replayIfStale(m).catch(() => {});
   const prof = (s.modelProfiles || {})[m.id] || {};
-  return { kind: 'local', protocol: 'openai', base: `http://127.0.0.1:${inst.port}/v1`, headers: { 'Content-Type': 'application/json' }, model: m.name, inst, gen: prof.gen || null };
+  return { kind: 'local', protocol: 'openai', base: run.base, headers: { 'Content-Type': 'application/json' }, model: run.model, inst: run.inst, engine: run.backend, gen: prof.gen || null };
 }
 
 // SSE line reader shared by both protocols.
@@ -513,8 +514,8 @@ async function send({ reqId, model, messages, params = {}, meta = {} }, emit, pa
         acc.engineRetry = true;
         out({ type: 'status', status: 'loading' });
         engine.release(be.inst);
-        const m = await models.getLocal(model.id); const inst = await engine.ensure(m);
-        be.inst = inst; be.base = `http://127.0.0.1:${inst.port}/v1`; engine.acquire(inst);
+        const m = await models.getLocal(model.id); const run = await require('./engines').ensure(m);
+        be.inst = run.inst; be.base = run.base; be.model = run.model; engine.acquire(run.inst);
         context.inRun(msgs, toolSchemas, be, { force: true });
         r = await complete(be, msgs, params, ctrl.signal, acc, acc.noTools && !acc.fallback ? [] : toolSchemas);
       }

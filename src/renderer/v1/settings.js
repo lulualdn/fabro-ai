@@ -1,6 +1,6 @@
 'use strict';
 // Fabro v1 settings: what people change, nothing else. General, Connectors (one click), Models, Fabro Anywhere,
-// Advanced (the full previous interface for what isn't rebuilt yet).
+// Voice, System (startup, quick bar, local API, storage), Advanced. Models, memory, projects… have their own pages (pages.js).
 window.V1Settings = (function () {
   const $ = (s, r = document) => r.querySelector(s);
   let tab = 'general';
@@ -12,11 +12,13 @@ window.V1Settings = (function () {
     box = el || box; if (!box) return;
     const { t } = V1;
     box.innerHTML = `<h2>${t('settings')}</h2><p class="lead">${t('setLead')}</p>
-      <div class="tabs">${[['general', 'tGeneral'], ['connectors', 'tConnectors'], ['models', 'tModels'], ['anywhere', 'tAnywhere'], ['advanced', 'tAdvanced']].map(([k, l]) => `<button data-act="set:tab" data-tab="${k}" class="${tab === k ? 'on' : ''}">${t(l)}</button>`).join('')}</div>
-      <div id="tab">${({ general, connectors, models, anywhere, advanced })[tab]()}</div><div data-slot="settings"></div>`;
+      <div class="tabs">${[['general', 'tGeneral'], ['connectors', 'tConnectors'], ['models', 'tModels'], ['voice', 'tVoice'], ['system', 'tSystem'], ['anywhere', 'tAnywhere'], ['advanced', 'tAdvanced']].map(([k, l]) => `<button data-act="set:tab" data-tab="${k}" class="${tab === k ? 'on' : ''}">${t(l)}</button>`).join('')}</div>
+      <div id="tab">${({ general, connectors, models, voice, system, anywhere, advanced })[tab]()}</div><div data-slot="settings"></div>`;
     Fabro._paint('settings');
     if (tab === 'connectors' && !st.catalog) loadConnectors();
     if (tab === 'general' && !st.mods) api.mods.list().then((m) => { st.mods = m || []; render(); }).catch(() => { st.mods = []; });
+    if (tab === 'voice' && !st.voice) api.voice.status().then((v) => { st.voice = v || {}; render(); }).catch(() => { st.voice = {}; });
+    if (tab === 'system' && !st.sys) Promise.all([api.login.get().catch(() => false), api.localApi.status().catch(() => ({})), api.hotkey.status().catch(() => ({})), api.resources.disk ? api.resources.disk().catch(() => null) : null, api.usage.summary(30).catch(() => null)]).then(([login, lapi, hk, disk, usage]) => { st.sys = { login, lapi, hk, disk, usage }; render(); });
     if (tab === 'anywhere' && !st.any) api.anywhere.status().then((s) => { st.any = s; render(); }).catch(() => {});
   }
   const row = (label, sub, ctrl) => `<div class="set"><div>${label}${sub ? `<small>${sub}</small>` : ''}</div>${ctrl}</div>`;
@@ -39,7 +41,7 @@ window.V1Settings = (function () {
       + row(t('memory'), t('memorySub', { n: S.memories.length }), `<button class="btn" data-act="set:memory">${t('see')}</button>`)
       + (S.settings.mods && S.settings.mods.safe || S.modsOff ? row(t('mods'), t('modsSafe'), `<button class="btn pri" data-act="set:modsback">${t('modsBack')}</button>`) : row(t('mods'), t('modsSub', { n: modsOn }), ''))
       + (st.mods || []).filter((m) => !m.builtin).map((m) => row(V1.esc(m.name) + (m.version ? ` <span class="mono" style="color:var(--t3)">${V1.esc(m.version)}</span>` : ''), V1.esc(m.description || '') + (m.v1 ? '' : ` · ${t('modsOldOnly')}`) + (m.permissions && m.permissions.length ? ` · ${t('modsCan')} ${V1.esc(m.permissions.join(', '))}` : ''), tog('mod:' + m.id, m.enabled))).join('')
-      + row('', '', `<button class="btn ghost" data-act="legacy" data-page="mods">${t('modsMore')}</button>`);
+      + row('', '', `<button class="btn" data-act="set:modadd" data-kind="zip">${V1.lang === 'fr' ? 'Ajouter un mod (.zip)' : 'Add a mod (.zip)'}</button> <button class="btn ghost" data-act="set:modadd" data-kind="dir">${V1.lang === 'fr' ? 'Depuis un dossier' : 'From a folder'}</button> <button class="btn ghost" data-act="set:modfolder">${V1.lang === 'fr' ? 'Ouvrir le dossier' : 'Open the folder'}</button>`);
   }
 
   async function loadConnectors() {
@@ -99,8 +101,7 @@ window.V1Settings = (function () {
   function models() {
     const { t, S } = V1; const sel = V1.refKey(S.settings.selectedModel);
     return V1.allModels().map((m) => row(V1.esc(m.label), V1.esc(m.sub || ''), V1.refKey(m.ref) === sel ? `<span class="mono" style="color:var(--ok)">${t('active')}</span>` : `<button class="btn" data-act="pick" data-k="${V1.esc(V1.refKey(m.ref))}">${t('use')}</button>`)).join('')
-      + arenaRow()
-      + row(t('installModel'), '', `<button class="btn" data-act="legacy" data-page="models">${t('open')}</button>`);
+      + row(V1.lang === 'fr' ? 'Modèles et moteurs' : 'Models and engines', V1.lang === 'fr' ? 'Télécharger, supprimer, choisir le moteur, lancer l’arène.' : 'Download, delete, choose the engine, run the arena.', `<button class="btn pri" data-act="page" data-v="models">${t('open')}</button>`);
   }
   // engines arena (src/main/arena.js): llama.cpp alone vs n-gram vs MTP on the selected local model
   function arenaRow() {
@@ -115,6 +116,33 @@ window.V1Settings = (function () {
   }
   if (window.api && api.on) api.on('arena:step', (s) => { st.arenaLive = s.phase === 'start' ? `${s.label}…` : s.phase === 'done' ? `${s.label} : ${s.tokPerSec} tok/s` : `${s.variant} : ${s.error || ''}`; if (tab === 'models') render(); });
 
+  // voice: Fabro's own voice (Kokoro / Piper) and speech recognition (Whisper), all on this computer
+  function voice() {
+    const fr = V1.lang === 'fr'; const v = st.voice || {};
+    const ready = v.runtime && v.whisperReady;
+    return row(fr ? 'Voix de Fabro' : 'Fabro’s voice', fr ? 'Reconnaissance et synthèse vocales sur ton ordinateur, sans envoyer ta voix ailleurs.' : 'Speech recognition and synthesis on your computer; your voice goes nowhere.',
+        st.voiceBusy ? `<span class="mono">${Math.round((st.voiceP || 0) * 100)} %</span>` : ready ? `<span class="pill ok">${fr ? 'Installée' : 'Installed'}</span>` : `<button class="btn pri" data-act="set:vinstall">${fr ? 'Installer' : 'Install'}</button>`)
+      + row(fr ? 'Moteur de synthèse' : 'Speech engine', V1.esc([v.engine === 'kokoro' ? 'Kokoro' : v.engine === 'piper' ? 'Piper' : v.engine || '–', v.voice].filter(Boolean).join(' · ')), `<button class="btn" data-act="set:vtry">${fr ? 'Essayer' : 'Try'}</button>`)
+      + row(fr ? 'Reconnaissance (Whisper)' : 'Recognition (Whisper)', V1.esc([v.whisper || v.whisperWanted, v.whisperReady ? (fr ? 'prête' : 'ready') : (fr ? 'pas encore installée' : 'not installed yet')].filter(Boolean).join(' · ')), seg('whisper', v.whisperWanted || v.whisper || 'small', [['base', fr ? 'Rapide' : 'Fast'], ['small', fr ? 'Équilibrée' : 'Balanced'], ['medium', fr ? 'Précise' : 'Accurate']]))
+      + row(fr ? 'Lire les réponses à voix haute' : 'Read answers aloud', fr ? 'Le bouton haut-parleur sous chaque réponse.' : 'The speaker button under each answer.', '');
+  }
+  // system: what touches the computer itself
+  function system() {
+    const fr = V1.lang === 'fr'; const y = st.sys; const s = V1.S.settings;
+    if (!y) return `<p class="lead">${fr ? 'Chargement…' : 'Loading…'}</p>`;
+    const hk = s.hotkey || {}; const la = s.localApi || {}; const lap = y.lapi || {};
+    const u = y.usage || {};
+    return row(fr ? 'Lancer Fabro au démarrage' : 'Start Fabro at login', fr ? 'Il démarre en fond, prêt pour tes tâches planifiées.' : 'It starts in the background, ready for your scheduled tasks.', tog('sys:login', y.login))
+      + row(fr ? 'Garder Fabro dans la barre des tâches à la fermeture' : 'Keep Fabro in the tray when closed', '', tog('sys:closeToTray', s.closeToTray !== false))
+      + row(fr ? 'Barre rapide' : 'Quick bar', (fr ? 'Un raccourci ouvre un petit champ au-dessus de tout, avec une capture de l’écran. ' : 'A shortcut opens a small field above everything, with a screenshot. ') + V1.esc(hk.accelerator || 'Alt+Space') + (y.hk && y.hk.failed && y.hk.failed.length ? (fr ? ' · déjà pris par une autre app' : ' · taken by another app') : ''), tog('sys:hotkey', hk.enabled))
+      + (hk.enabled ? row(fr ? 'Raccourci' : 'Shortcut', fr ? 'ex. Alt+Space, Ctrl+Shift+F' : 'e.g. Alt+Space, Ctrl+Shift+F', `<input class="in" data-set="sys:accel" value="${V1.esc(hk.accelerator || 'Alt+Space')}" style="width:160px">`) : '')
+      + row(fr ? 'API locale' : 'Local API', (fr ? 'Les autres apps de ton PC utilisent tes modèles comme une API OpenAI. ' : 'Other apps on your PC use your models like an OpenAI API. ') + (lap.running ? `http://127.0.0.1:${lap.port}/v1` : lap.error ? V1.esc(lap.error) : ''), tog('sys:localApi', la.enabled))
+      + (y.disk ? row(fr ? 'Espace disque' : 'Disk space', V1.esc([y.disk.models && `${fr ? 'modèles' : 'models'} ${fmt(y.disk.models)}`, y.disk.caches && `${fr ? 'caches' : 'caches'} ${fmt(y.disk.caches)}`, y.disk.free && `${fr ? 'libre' : 'free'} ${fmt(y.disk.free)}`].filter(Boolean).join(' · ')), `<button class="btn" data-act="set:clearCaches">${fr ? 'Vider les caches' : 'Clear caches'}</button>`) : '')
+      + (u && (u.total || u.tokens) ? row(fr ? 'Utilisation (30 jours)' : 'Usage (30 days)', V1.esc(`${(u.total && (u.total.tokens || u.total.out)) || u.tokens || 0} tokens${u.total && u.total.cost ? ` · ${u.total.cost.toFixed(2)} $` : ''}`), '') : '')
+      + row(fr ? 'Profils' : 'Profiles', fr ? 'Jusqu’à 4 par ordinateur, avec ou sans mot de passe.' : 'Up to 4 per computer, with or without password.', `<button class="btn" data-act="profiles">${fr ? 'Gérer' : 'Manage'}</button>`);
+  }
+  const fmt = (b) => (typeof b !== 'number' ? String(b) : b >= 1e9 ? (b / 1e9).toFixed(1) + ' GB' : (b / 1e6).toFixed(0) + ' MB');
+
   function anywhere() {
     const { t } = V1; const s = st.any || {}; const p = st.pair;
     let ring = '';
@@ -127,11 +155,9 @@ window.V1Settings = (function () {
   function advanced() {
     const { t } = V1;
     if (!st.kb) api.knowledge.list().then((l) => { st.kb = l || []; render(); }).catch(() => { st.kb = []; });
-    return row(t('kb'), t('kbSub', { n: (st.kb || []).length }), '')
-      + (st.kb || []).map((b) => row(V1.esc(b.title), V1.esc(b.when) + (b.builtin ? ' · ' + t('builtin') : ''), `<button class="btn" data-act="set:kb" data-id="${V1.esc(b.id)}">${t('see')}</button>`)).join('')
+    return row(t('kb'), t('kbSub', { n: (st.kb || []).length }), `<button class="btn" data-act="page" data-v="memory">${t('see')}</button>`)
       + searchBlock()
-      + row(t('labsWs'), t('labsWsSub') + (st.ws ? ' · ' + V1.esc(st.ws.kind ? st.ws.kind : st.ws.note || '') : ''), tog('labs:workshop', ((V1.S.settings.labs || {}).workshop)))
-      + row(t('legacy'), t('legacySub'), `<button class="btn" data-act="legacy">${t('open')}</button>`);
+      + row(t('labsWs'), t('labsWsSub') + (st.ws ? ' · ' + V1.esc(st.ws.kind ? st.ws.kind : st.ws.note || '') : ''), tog('labs:workshop', ((V1.S.settings.labs || {}).workshop)));
   }
 
   // web search: SearXNG (private, on this PC) by default, or your own instance, or DuckDuckGo
@@ -158,6 +184,7 @@ window.V1Settings = (function () {
     if (a === 'seg') {
       const k = el.dataset.key, val = el.dataset.v;
       if (k === 'search') { if (val === 'ddg') return saveSearch({ engine: 'duckduckgo', sxMode: '' }); if (val === 'sx') return saveSearch({ engine: 'searxng', searxngUrl: '', sxMode: '' }); return saveSearch({ engine: 'searxng', sxMode: 'url' }); }
+      if (k === 'whisper') { await api.voice.setWhisper(val).catch(() => {}); st.voice = null; return render(); }
       if (k === 'posPerm') { const ag = S.settings.agent || {}; await V1.saveSettings({ agent: { ...ag, permissions: { ...(ag.permissions || {}), my_location: val } } }); return render(); }
       if (k === 'safe') { const se = S.settings.search || {}; return saveSearch({ searxng: { ...(se.searxng || {}), safe: +val } }); }
       if (k === 'theme') { await V1.saveSettings({ theme: val }); V1.applyTheme(); }
@@ -165,10 +192,19 @@ window.V1Settings = (function () {
       else { v[k] = val; await V1.saveSettings({ v1: v }); }
       return render();
     }
+    if (a === 'modadd') { try { const r = await api.mods.addFrom(el.dataset.kind); if (r) { V1.toast(V1.lang === 'fr' ? 'Mod ajouté' : 'Mod added'); location.reload(); } } catch (e) { V1.toast(String(e.message || e), 'err'); } return; }
+    if (a === 'modfolder') return api.mods.openFolder();
+    if (a === 'vinstall') { st.voiceBusy = true; render(); try { await api.voice.install(); } catch (e) { V1.toast(String(e.message || e), 'err'); } st.voiceBusy = false; st.voice = null; return render(); }
+    if (a === 'vtry') { try { const r = await api.voice.tts(V1.lang === 'fr' ? 'Bonjour, je suis Fabro. Je peux lire mes réponses à voix haute.' : 'Hi, I am Fabro. I can read my answers aloud.', { lang: V1.lang }); if (r && r.byteLength) { new Audio(URL.createObjectURL(new Blob([r], { type: 'audio/wav' }))).play(); return; } } catch {} const u = new SpeechSynthesisUtterance(V1.lang === 'fr' ? 'Bonjour, je suis Fabro.' : 'Hi, I am Fabro.'); speechSynthesis.speak(u); return; }
+    if (a === 'clearCaches') { await api.resources.clearCaches().catch(() => {}); st.sys = null; V1.toast(V1.lang === 'fr' ? 'Caches vidés' : 'Caches cleared'); return render(); }
     if (a === 'modsback') { await api.mods.safeOff(); V1.S.settings.mods = { ...(V1.S.settings.mods || {}), safe: false }; location.reload(); return; }
     if (a === 'tog') {
       const k = el.dataset.key;
       if (k.startsWith('mod:')) { const id = k.slice(4); const m = (st.mods || []).find((x) => x.id === id); await api.mods.enable(id, !(m && m.enabled)); location.reload(); return; }
+      if (k === 'sys:login') { st.sys.login = await api.login.set(!st.sys.login); return render(); }
+      if (k === 'sys:closeToTray') { await V1.saveSettings({ closeToTray: S.settings.closeToTray === false }); return render(); }
+      if (k === 'sys:hotkey') { const hk = { accelerator: 'Alt+Space', ...(S.settings.hotkey || {}) }; hk.enabled = !hk.enabled; await V1.saveSettings({ hotkey: hk }); await api.hotkey.apply().catch(() => {}); st.sys = null; return render(); }
+      if (k === 'sys:localApi') { const la = { port: 11500, ...(S.settings.localApi || {}) }; la.enabled = !la.enabled; await V1.saveSettings({ localApi: la }); await api.localApi.apply().catch(() => {}); st.sys = null; return render(); }
       if (k.startsWith('labs:')) { const n = k.slice(5); const labs = { ...(S.settings.labs || {}) }; labs[n] = !labs[n]; await V1.saveSettings({ labs }); if (n === 'workshop' && labs[n]) st.ws = await api.workshop.detect().catch(() => null); return render(); }
       if (k === 'anywhere') { await api.anywhere.configure({ enabled: !(st.any && st.any.enabled) }); st.any = await api.anywhere.status(); return render(); }
       v[k] = !v[k]; await V1.saveSettings({ v1: v }); V1.applyTheme(); return render();
@@ -210,6 +246,7 @@ window.V1Settings = (function () {
   }
   async function change(el) {
     const k = el.dataset.set;
+    if (k === 'sys:accel') { const hk = { ...(V1.S.settings.hotkey || {}), accelerator: el.value.trim() || 'Alt+Space' }; await V1.saveSettings({ hotkey: hk }); await api.hotkey.apply().catch(() => {}); st.sys = null; return render(); }
     if (k === 'userName') { await V1.saveSettings({ userName: el.value.trim() }); V1.renderSide(); }
     if (k === 'bigModel') { const m = V1.allModels().find((x) => V1.refKey(x.ref) === el.value); await V1.saveSettings({ v1: { ...(V1.S.settings.v1 || {}), bigModel: m ? m.ref : null } }); }
     if (k === 'searxngUrl') { const v = el.value.trim(); if (v && !/^https?:\/\/[^/]+/.test(v)) return V1.toast(V1.t('sxUrlBad'), 'err'); return saveSearch({ searxngUrl: v.replace(/\/+$/, '') }); }

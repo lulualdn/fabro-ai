@@ -1,7 +1,7 @@
 'use strict';
 // Fabro v1 interface: one screen, one field. Built on the same main-process API as before (preload.js → window.api);
 // none of the old interface's markup, styles or display code is used. Settings live in settings.js; the mod API
-// (window.Fabro) in fabro.js. What isn't rebuilt yet opens in the full (previous) interface from Settings → Advanced.
+// (window.Fabro) in fabro.js; the pages (models and engines, library, projects, automations, memory) in pages.js.
 (function () {
   const A = window.FabroAnywhere; // conversation tree helpers (nodesOf, pathOf) and the pairing ring code
   const $ = (s, r = document) => r.querySelector(s);
@@ -16,6 +16,8 @@
 
   // ───────────────────────────── icons (one set, 1.5 stroke) ─────────────────────────────
   const ICONS = {
+    trash: '<path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/>', folder: '<path d="M3.5 7.5a2 2 0 012-2h4l2 2h7a2 2 0 012 2v7a2 2 0 01-2 2h-13a2 2 0 01-2-2z"/>', cpu: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9.5 9.5h5v5h-5zM9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/>',
+    grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>', clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', brain: '<path d="M9 4.5a3 3 0 00-3 3 3 3 0 00-1.5 5.5A3 3 0 008 18.5a2.5 2.5 0 004 .5V5.5a2.5 2.5 0 00-3-1zM15 4.5a3 3 0 013 3 3 3 0 011.5 5.5 3 3 0 01-3.5 5.5 2.5 2.5 0 01-4 .5"/>', speaker: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/>',
     plus: '<path d="M12 5v14M5 12h14"/>', search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4-4"/>', code: '<path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/>',
     share: '<path d="M12 15V4M8 8l4-4 4 4M5 13v6h14v-6"/>', up: '<path d="M12 19V5M6 11l6-6 6 6"/>', stop: '<rect x="7" y="7" width="10" height="10" rx="2"/>',
@@ -128,7 +130,7 @@
     }
     const model = currentModel();
     if (!model) { S.pending = atts; toast(t('noModel'), 'err'); openModelMenu(); return; }
-    if (!S.conv) S.conv = newConv();
+    if (!S.conv) { S.conv = newConv(); if (S.nextProject) { S.conv.project = S.nextProject; S.nextProject = null; } }
     if (opts.agent) S.conv.agent = true;
     if (atts.some((a) => a.kind === 'file' || a.kind === 'audio')) S.conv.agent = true;
     addNode({ id: uid(), role: 'user', content: text, attachments: atts, createdAt: now() });
@@ -249,19 +251,39 @@
     if (fimg.has(id)) return; fimg.set(id, null);
     api.iui.img('fabro-img:' + id).then((u) => { if (!u || !/^data:image\//.test(u)) return; fimg.set(id, u); document.querySelectorAll(`img[data-fimg="${id}"]`).forEach((im) => { im.src = u; }); }).catch(() => {});
   }
+  let iuiN = 0;
+  // read an answer aloud: Fabro's own voice when installed (api.voice.tts → WAV), else the system voice
+  let audio = null;
+  async function speak(id) {
+    const n = S.conv && S.conv.nodes.find((x) => x.id === id); if (!n) return;
+    if (audio) { audio.pause(); audio = null; } speechSynthesis.cancel();
+    if (S.speaking === id) { S.speaking = null; return renderMain(); }
+    S.speaking = id; renderMain();
+    const text = String(n.content || '').replace(/```[\s\S]*?```/g, ' ').replace(/[#*_>`|]/g, '').replace(/\[(\d+)\]/g, '').slice(0, 6000);
+    const done = () => { if (S.speaking === id) { S.speaking = null; renderMain(); } };
+    try {
+      const r = await api.voice.tts(text, { lang });
+      const bytes = r && (r.buffer ? r : r.wav || r.audio);
+      if (bytes && bytes.byteLength) { audio = new Audio(URL.createObjectURL(new Blob([bytes], { type: 'audio/wav' }))); audio.onended = done; await audio.play(); return; }
+    } catch {}
+    const u = new SpeechSynthesisUtterance(text); u.lang = lang === 'fr' ? 'fr-FR' : 'en-US'; u.onend = done; speechSynthesis.speak(u);
+  }
   function md(text, sources) {
     let src = String(text || '')
       .replace(/!\[([^\]]*)\]\(fabro-img:([a-f0-9]{8,40})\)/g, (x, alt, id) => `<img data-fimg="${id}" alt="${esc(alt)}">`)
       .replace(/<img\b[^>]*?src=["']fabro-img:([a-f0-9]{8,40})["'][^>]*>/g, (x, id) => { const alt = (x.match(/alt=["']([^"']*)/) || [])[1] || ''; return `<img data-fimg="${id}" alt="${esc(alt)}">`; })
       .replace(/<photo\b[^>]*?fabro-img:([a-f0-9]{8,40})[^>]*>/g, (x, id) => `<img data-fimg="${id}" alt="">`);
+    const iui = [];
+    if (window.IUI) src = src.replace(/```fabro-ui[^\n]*\n([\s\S]*?)```/g, (x, json) => { const k = `v1iui:${iuiN++}`; let ui = ''; try { ui = IUI.html(k, json); } catch {} if (!ui) return x; iui.push(ui); return `<div data-iui-slot="${iui.length - 1}"></div>`; });
     let h = DOMPurify.sanitize(marked.parse(src));
+    if (iui.length) h = h.replace(/<div data-iui-slot="(\d+)"><\/div>/g, (x, i) => iui[+i] || '');
     h = h.replace(/<img data-fimg="([a-f0-9]{8,40})"/g, (x, id) => { loadFimg(id); const u = fimg.get(id); return u ? `<img class="fimg" src="${u}" data-fimg="${id}"` : `<img class="fimg" data-fimg="${id}"`; });
     h = h.replace(/\[(\d{1,2})\](?![^<]*<\/a>)(?![^<]*<\/code>)/g, (x, n) => { const s = sources && sources[n - 1]; return s ? `<a class="cite" href="${esc(s.url)}"><cite>${n}</cite></a>` : `<cite>${n}</cite>`; });
     return h;
   }
   const STEP = {
-    fr: { web_search: 'Cherche sur le web', fetch_url: 'Lit une page', read_page: 'Lit une page', research: 'Fait une recherche', generate_image: 'Crée une image', read_file: 'Lit un fichier', write_file: 'Écrit un fichier', edit_file: 'Modifie un fichier', run_command: 'Lance une commande', run_python: 'Calcule', update_plan: 'Met à jour le plan', create_artifact: 'Crée un artefact', edit_artifact: 'Modifie un artefact', list_files: 'Parcourt des fichiers', memory_save: 'Retient', memory_search: 'Se souvient', chat_search: 'Cherche dans tes conversations', computer: 'Utilise l’écran', see_images: 'Regarde des images', convert_file: 'Lit un fichier', browser_search: 'Cherche dans le navigateur', web_images: 'Cherche des images', list_dir: 'Parcourt le dossier', research: 'Fait une recherche', knowledge_search: 'Consulte ses notes', workshop: 'Travaille dans l’atelier Linux', run_test_sequence: 'Lance les tests', diagnose: 'Diagnostique', task_notes: 'Prend des notes', map_search: 'Cherche un lieu', map_show: 'Affiche une carte', map_route: 'Calcule un itinéraire', places_saved: 'Consulte tes lieux', my_location: 'Regarde ta position' },
-    en: { web_search: 'Searches the web', fetch_url: 'Reads a page', read_page: 'Reads a page', research: 'Researches', generate_image: 'Makes an image', read_file: 'Reads a file', write_file: 'Writes a file', edit_file: 'Edits a file', run_command: 'Runs a command', run_python: 'Computes', update_plan: 'Updates the plan', create_artifact: 'Makes an artifact', edit_artifact: 'Edits an artifact', list_files: 'Browses files', memory_save: 'Remembers', memory_search: 'Recalls', chat_search: 'Searches your chats', computer: 'Uses the screen', see_images: 'Looks at pictures', convert_file: 'Reads a file', browser_search: 'Searches in the browser', web_images: 'Looks for pictures', list_dir: 'Browses the folder', research: 'Researches', knowledge_search: 'Checks its notes', workshop: 'Works in the Linux workshop', run_test_sequence: 'Runs the tests', diagnose: 'Diagnoses', task_notes: 'Takes notes', map_search: 'Looks up a place', map_show: 'Shows a map', map_route: 'Plans a route', places_saved: 'Checks your places', my_location: 'Checks your position' },
+    fr: { browser_navigate: 'Navigue', browser_inspect: 'Regarde la page', browser_act: 'Agit sur la page', computer: 'Utilise l’ordinateur', manage_files: 'Gère des fichiers', export_file: 'Exporte un fichier', search_images: 'Cherche des images', web_search: 'Cherche sur le web', fetch_url: 'Lit une page', read_page: 'Lit une page', research: 'Fait une recherche', generate_image: 'Crée une image', read_file: 'Lit un fichier', write_file: 'Écrit un fichier', edit_file: 'Modifie un fichier', run_command: 'Lance une commande', run_python: 'Calcule', update_plan: 'Met à jour le plan', create_artifact: 'Crée un artefact', edit_artifact: 'Modifie un artefact', list_files: 'Parcourt des fichiers', memory_save: 'Retient', memory_search: 'Se souvient', chat_search: 'Cherche dans tes conversations', computer: 'Utilise l’écran', see_images: 'Regarde des images', convert_file: 'Lit un fichier', browser_search: 'Cherche dans le navigateur', web_images: 'Cherche des images', list_dir: 'Parcourt le dossier', research: 'Fait une recherche', knowledge_search: 'Consulte ses notes', workshop: 'Travaille dans l’atelier Linux', run_test_sequence: 'Lance les tests', diagnose: 'Diagnostique', task_notes: 'Prend des notes', map_search: 'Cherche un lieu', map_show: 'Affiche une carte', map_route: 'Calcule un itinéraire', places_saved: 'Consulte tes lieux', my_location: 'Regarde ta position' },
+    en: { browser_navigate: 'Browses', browser_inspect: 'Looks at the page', browser_act: 'Acts on the page', computer: 'Uses the computer', manage_files: 'Manages files', export_file: 'Exports a file', search_images: 'Looks for pictures', web_search: 'Searches the web', fetch_url: 'Reads a page', read_page: 'Reads a page', research: 'Researches', generate_image: 'Makes an image', read_file: 'Reads a file', write_file: 'Writes a file', edit_file: 'Edits a file', run_command: 'Runs a command', run_python: 'Computes', update_plan: 'Updates the plan', create_artifact: 'Makes an artifact', edit_artifact: 'Edits an artifact', list_files: 'Browses files', memory_save: 'Remembers', memory_search: 'Recalls', chat_search: 'Searches your chats', computer: 'Uses the screen', see_images: 'Looks at pictures', convert_file: 'Reads a file', browser_search: 'Searches in the browser', web_images: 'Looks for pictures', list_dir: 'Browses the folder', research: 'Researches', knowledge_search: 'Checks its notes', workshop: 'Works in the Linux workshop', run_test_sequence: 'Runs the tests', diagnose: 'Diagnoses', task_notes: 'Takes notes', map_search: 'Looks up a place', map_show: 'Shows a map', map_route: 'Plans a route', places_saved: 'Checks your places', my_location: 'Checks your position' },
   };
   const stepName = (s) => (STEP[lang] || STEP.en)[s.name] || String(s.name).replace(/^mcp__/, '').replace(/_/g, ' ');
   // a path inside the open project is shown relative to it (Fabro Code), others by their last parts
@@ -302,7 +324,7 @@
       ${imgs.map((u) => `<div class="gen"><img src="${esc(u)}" alt="" data-tint></div>`).join('')}${artsHtml(n)}
       ${n.error ? `<div class="err">${esc(n.error)}</div>` : ''}
       ${!n.pending && src.length ? `<div class="sources">${src.slice(0, 8).map((s, i) => `<a href="${esc(s.url)}"><cite>${i + 1}</cite><span>${esc(host(s.url))}</span></a>`).join('')}</div>` : ''}
-      ${n.pending ? '' : `<div class="meta">${versions(n)}<button data-act="copy" data-id="${esc(n.id)}">${t('copy')}</button><button class="mi" data-act="redo" data-id="${esc(n.id)}" title="${t('retry')}">${ic('redo')}</button><button class="mi" data-act="fork" data-id="${esc(n.id)}" title="${t('fork')}">${ic('fork')}</button><button class="mi" data-act="big" data-id="${esc(n.id)}" title="${t('bigModel')}">${ic('big')}</button><span>${esc(n.model || '')}</span><span class="slot-message" data-slot="message"></span></div>`}`;
+      ${n.pending ? '' : `<div class="meta">${versions(n)}<button data-act="copy" data-id="${esc(n.id)}">${t('copy')}</button><button class="mi speak${S.speaking === n.id ? ' on' : ''}" data-act="speak" data-id="${esc(n.id)}" title="${lang === 'fr' ? 'Lire à voix haute' : 'Read aloud'}">${ic('speaker')}</button><button class="mi" data-act="redo" data-id="${esc(n.id)}" title="${t('retry')}">${ic('redo')}</button><button class="mi" data-act="fork" data-id="${esc(n.id)}" title="${t('fork')}">${ic('fork')}</button><button class="mi" data-act="big" data-id="${esc(n.id)}" title="${t('bigModel')}">${ic('big')}</button><span>${esc(n.model || '')}</span><span class="slot-message" data-slot="message"></span></div>`}`;
     if (v && typeof v.message === 'function') { try { html = v.message(n, html) || html; } catch (e) { console.error('[mod view]', e); } }
     return html;
   }
@@ -336,6 +358,7 @@
     const u = S.update;
     el.innerHTML = `<div class="brand">${mark()}<b>Fabro</b></div>
       <div class="nav"><button data-act="new">${ic('plus')}${t('newChat')}<span class="k">Ctrl N</span></button><button data-act="search">${ic('search')}${t('search')}<span class="k">Ctrl K</span></button><button data-act="code">${ic('code')}${t('code')}</button></div>
+      <div class="nav pages-nav">${V1Pages.PAGES().map(([v, i, l]) => `<button data-act="page" data-v="${v}" class="${S.view === v ? 'on' : ''}">${ic(i)}${l}</button>`).join('')}</div>
       <div class="convs">${g.length ? g.map(([h, l]) => `<div class="grp">${h}</div>${l.map((c) => `<button data-act="open" data-id="${esc(c.id)}" class="${S.conv && c.id === S.conv.id ? 'on' : ''}">${c.busy ? '<i class="run"></i>' : ''}<span>${esc(c.title || '…')}</span></button>`).join('')}`).join('') : `<div class="grp">${t('today')}</div><div class="empty">${t('noChats')}</div>`}</div>
       <div class="slot-sidebar" data-slot="sidebar"></div>
       ${u && u.state === 'ready' && u.version ? `<div class="upd-line"><span class="grow">${esc(t('update', { v: u.version }))}</span><button class="btn" data-act="update">${t('updateGo')}</button></div>` : ''}
@@ -347,6 +370,7 @@
   function renderTop() {
     const el = $('.top'); if (!el) return;
     const c = S.conv;
+    if (V1Pages.PAGES().some(([v]) => v === S.view)) { el.innerHTML = `<button class="chip" data-act="back">${ic('back')}${t('close')}</button><span class="sp"></span><button class="ib" data-act="settings" title="${t('settings')}">${ic('gear')}</button>`; return; }
     el.innerHTML = S.view === 'settings'
       ? `<button class="chip" data-act="back">${ic('back')}${t('close')}</button><span class="sp"></span>`
       : `<span class="title">${c ? esc(c.title || '') : ''}</span>${c && c.agent ? '' : ''}${S.private || (c && c.ephemeral) ? `<span class="sub">${ic('lock')}</span><span class="sub">${t('private')}</span>` : ''}<span class="sp"></span>
@@ -355,6 +379,7 @@
   function renderMain() {
     const el = $('.body-area'); if (!el) return;
     $('.dock').style.display = S.view === 'settings' ? 'none' : '';
+    if (V1Pages.PAGES().some(([v]) => v === S.view)) { $('.dock').style.display = 'none'; V1Pages.render(S.view, el); return; }
     if (S.view === 'settings') { el.innerHTML = '<div class="settings"><div class="col" id="settings"></div></div>'; V1Settings.render($('#settings')); return; }
     if (S.view === 'code' && !S.conv) { $('.dock').style.display = 'none'; return V1Code.home(el); }
     const c = S.conv;
@@ -464,7 +489,7 @@
     const row = (m) => `<button class="opt ${refKey(m.ref) === sel ? 'on' : ''}" data-act="pick" data-k="${esc(refKey(m.ref))}">${ic(m.local ? 'pc' : 'cloud')}<span class="grow">${esc(m.label)}<small>${esc(m.sub || '')}</small></span>${refKey(m.ref) === sel ? `<span class="ck">${ic('check')}</span>` : ''}</button>`;
     sheet(`${head(t('model'))}${list.some((m) => m.local) ? `<h3>${t('local')}</h3>${list.filter((m) => m.local).map(row).join('')}` : ''}
       ${list.some((m) => !m.local) ? `<h3>${t('online')}</h3>${list.filter((m) => !m.local).map(row).join('')}` : ''}
-      <button class="opt" data-act="legacy" data-page="models">${ic('plus')}<span class="grow">${t('installModel')}</span></button>`);
+      <button class="opt" data-act="page" data-v="models">${ic('plus')}<span class="grow">${t('installModel')}</span></button>`);
   }
   let searchT = 0;
   function openSearch() {
@@ -478,6 +503,7 @@
     }, 180); });
   }
   async function openArtifact(id) {
+    if (window.V1Pages) return V1Pages.openArtifact(id);
     const a = await api.artifacts.get(id).catch(() => null); if (!a) return;
     const v = (a.versions || [])[a.versions.length - 1] || {}; const content = String(v.content || '');
     const html = /^(html|svg|page|slides|web)$/.test(a.type) || /^\s*<(!doctype|html|svg)/i.test(content);
@@ -500,7 +526,8 @@
     if (a === 'back') { S.view = 'chat'; return renderAll(); }
     if (a === 'model') return openModelMenu();
     if (a === 'pick') { const m = allModels().find((x) => refKey(x.ref) === el.dataset.k); if (m) await saveSettings({ selectedModel: m.ref }); sheet(''); renderSide(); renderComposer(); return; }
-    if (a === 'legacy') return api.ui.switch('legacy', el.dataset.page || '');
+    if (a === 'page') { sheet(''); S.view = el.dataset.v; return renderAll(); }
+    if (a === 'speak') return speak(el.dataset.id);
     if (a === 'send') return submit();
     if (a === 'mic') return dictate();
     if (a === 'unatt') { S.pending.splice(+el.dataset.i, 1); return renderComposer(); }
@@ -570,6 +597,7 @@
   // ───────────────────────────── start ─────────────────────────────
   window.V1 = {
     S, t, esc, ic, toast, sheet, head, refKey, allModels, refreshModels, saveSettings, applyTheme, renderAll, renderSide, send, openModelMenu,
+    newChatIn(pid) { S.nextProject = pid; S.view = 'chat'; S.conv = null; renderAll(); toast(lang === 'fr' ? 'Nouvelle discussion dans le projet' : 'New conversation in the project'); setTimeout(() => { const ta = $('.composer textarea'); if (ta) ta.focus(); }, 30); },
     get lang() { return lang; }, current: () => (S.conv ? { id: S.conv.id, title: S.conv.title, messages: S.conv.messages.map(({ role, content }) => ({ role, content })) } : null),
   };
   (async () => {

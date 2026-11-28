@@ -16,7 +16,8 @@ Pas sûr ? La page [Mon PC peut-il le faire tourner ?](can-i-run.html) répond a
 
 ## Vitesse
 - **Mesurer à nouveau** (Réglages → Modèles) essaie les versions du moteur pour ta machine (CUDA, Vulkan, Metal ou processeur) et garde la plus rapide.
-- L’**arène des moteurs** (Labs) va plus loin : elle essaie les options de décodage spéculatif de llama.cpp et garde la plus rapide qui donne les mêmes réponses. Voir [Labs](labs-experiments.html).
+- **Moteurs** (page Modèles et moteurs) : en plus de llama.cpp, Fabro peut faire tourner ik_llama.cpp (ta propre version), MLX (Mac Apple Silicon), LiteRT-LM (petits modèles Gemma, aussi sur NPU) et Strata (très gros modèles MoE répartis entre carte graphique, RAM et SSD, 32 Go de RAM ou plus).
+- L’**arène** les essaie sur ta machine pour chaque modèle : llama.cpp seul et avec MTP, n-gram ou DFlash, puis chaque moteur installé. Elle mesure la vitesse, le premier mot et la lecture d’un long texte, fait 6 vérifications de qualité (dont deux appels d’outils), élimine ce qui casse et garde le plus rapide. Si le gagnant échoue, llama.cpp prend le relais tout de suite. Après la mise à jour d’un moteur, l’arène se relance seule.
 - Les jeux et le montage vidéo partagent la carte graphique avec Fabro. Ferme-les pour les longues tâches.
 
 ## Petit modèle par défaut, gros modèle au besoin
