@@ -102,11 +102,11 @@
       const btn = $('.dl-main', box), meta = $('.dl-meta', box), others = $('.dl-list', box);
       const target = os === 'mobile' ? null : os;
       const a = rel && target ? pickAsset(rel, target) : null;
-      if (os === 'mobile') { btn.href = `https://github.com/${REPO}/releases/latest`; $('span', btn).textContent = t('dl_all'); meta.innerHTML = t('dl_mobile'); }
+      if (os === 'mobile') { btn.href = `https://github.com/${REPO}/releases/latest`; $('span', btn).textContent = t('dl_all'); if (meta) meta.innerHTML = t('dl_mobile'); }
       else {
         btn.innerHTML = ICON[target] + `<span>${t('dl_for', { os: t(target === 'macIntel' ? 'os_mac_intel' : 'os_' + target) })}</span>`;
         btn.href = a ? a.url : `https://github.com/${REPO}/releases/latest`;
-        meta.innerHTML = rel ? `${t('dl_meta', { v: rel.tag.replace(/^v/, ''), size: a ? fmtSize(a.size) : '' }).replace(/ · $/, '')}<span class="free">${t('dl_free')}</span>` : `<a href="https://github.com/${REPO}/releases">${t('dl_offline')}</a>`;
+        if (meta) meta.innerHTML = rel ? `${t('dl_meta', { v: rel.tag.replace(/^v/, ''), size: a ? fmtSize(a.size) : '' }).replace(/ · $/, '')}<span class="free">${t('dl_free')}</span>` : `<a href="https://github.com/${REPO}/releases">${t('dl_offline')}</a>`;
       }
       if (others) {
         const rows = [];
@@ -191,47 +191,100 @@
     renderCir();
   }
 
-  // ───────── dev page: votes and suggestions ─────────
-  const VOTED = 'fabro-votes';
-  let counts = null;
-  const voted = () => { try { return JSON.parse(store.get(VOTED) || '[]'); } catch { return []; } };
-  function paintVotes() {
-    const mine = voted();
-    for (const b of $$('button.vote')) {
-      const id = b.dataset.id; $('.n', b).textContent = counts ? String(counts[id] || 0) : '·';
-      const on = mine.includes(id); b.classList.toggle('on', on); b.disabled = on || !counts;
-      const lab = $('[data-i]', b); lab.dataset.i = on ? 'dev_voted' : 'dev_vote'; lab.textContent = t(lab.dataset.i);
-    }
-  }
-  async function setupVotes() {
-    if (!$('button.vote')) return;
-    try { const r = await fetch('/api/vote', { cache: 'no-store' }); if (r.ok) counts = (await r.json()).counts || {}; } catch {}
-    if (!counts) { const off = $('#votes-off'); if (off) off.hidden = false; }
-    paintVotes();
-    document.addEventListener('click', async (e) => {
-      const b = e.target.closest('button.vote'); if (!b || b.disabled) return;
-      b.disabled = true;
-      try {
-        const r = await fetch('/api/vote', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: b.dataset.id }) });
-        const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status);
-        counts = j.counts; store.set(VOTED, JSON.stringify([...new Set([...voted(), b.dataset.id])])); paintVotes();
-      } catch { b.disabled = false; }
-    });
-  }
-  const sug = $('form.sug');
-  if (sug) sug.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const st = $('.status', sug); const btn = $('button', sug); btn.disabled = true;
+  // ───────── docs: copy for LLM (the page's Markdown, in the shown language) ─────────
+  function paintMdLinks() { for (const a of $$('[data-md-link]')) a.href = a.getAttribute('href').replace(/\.(en|fr)\.md$/, `.${lang === 'fr' ? 'fr' : 'en'}.md`); }
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-copy-md]'); if (!b) return;
+    const st = b.parentElement.querySelector('.copy-st');
     try {
-      const r = await fetch('/', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(new FormData(sug)).toString() });
-      if (!r.ok) throw new Error(String(r.status));
-      sug.reset(); st.textContent = t('dev_sug_ok');
-    } catch { st.textContent = t('dev_sug_err'); }
-    btn.disabled = false;
+      const r = await fetch(b.dataset.copyMd.replace('{lang}', lang === 'fr' ? 'fr' : 'en'));
+      if (!r.ok) throw new Error(r.status);
+      await navigator.clipboard.writeText(await r.text());
+      if (st) st.textContent = lang === 'fr' ? 'Copié. Colle-le dans ton assistant.' : 'Copied. Paste it into your assistant.';
+    } catch { if (st) st.textContent = lang === 'fr' ? 'Copie impossible.' : 'Couldn’t copy.'; }
+    setTimeout(() => { if (st) st.textContent = ''; }, 4000);
   });
 
-  document.addEventListener('langchange', () => { renderDownloads(); renderChangelog(); renderCir(); if ($('button.vote')) paintVotes(); });
-  setupVotes();
+  // ───────── help: search and topics ─────────
+  function setupHelp() {
+    const q = $('#help-q'); if (!q) return;
+    const items = $$('.faq-item'), groups = $$('.faq-group'), none = $('.faq-none');
+    const norm = (x) => String(x).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    const run = () => {
+      const words = norm(q.value).split(/\s+/).filter(Boolean); let shown = 0;
+      for (const it of items) {
+        if (it.closest('[data-lang]') && it.closest('[data-lang]').hidden) continue;
+        const ok = !words.length || words.every((w) => norm(it.textContent).includes(w));
+        it.hidden = !ok; if (ok) shown++;
+        if (words.length && ok) it.open = true; else if (!words.length) it.open = false;
+      }
+      for (const g of groups) g.hidden = ![...g.querySelectorAll('.faq-item')].some((x) => !x.hidden);
+      if (none) none.hidden = shown > 0;
+    };
+    q.addEventListener('input', run);
+    document.addEventListener('langchange', run);
+    for (const it of items) it.addEventListener('toggle', () => { if (it.open && it.id) history.replaceState(null, '', '#' + it.id); });
+    const h = location.hash.slice(1); const t = h && document.getElementById(h); if (t && t.tagName === 'DETAILS') t.open = true;
+  }
+
+  // ───────── dev page: live GitHub data, public suggestions with votes ─────────
+  const isFr = () => lang === 'fr';
+  let GH = null;
+  function paintGh() {
+    if (!GH || !window.FabroDev || !$('#gh-stats')) return;
+    const D = FabroDev, f = isFr();
+    $('#gh-stats').innerHTML = D.stats(GH, f); $('#gh-commits').innerHTML = D.commits(GH, f); $('#gh-deploys').innerHTML = D.deploys(GH, f); $('#gh-prs').innerHTML = D.prs(GH, f);
+  }
+  async function setupGh() {
+    if (!$('#gh-stats') || !window.FabroDev) return;
+    try { GH = await FabroDev.fetchAll(async (u) => { const r = await fetch(u, { headers: { accept: 'application/vnd.github+json' } }); if (!r.ok) throw new Error(r.status); return r.json(); }); paintGh(); } catch {} // rate limit: the build-time copy stays
+  }
+  const SV = 'fabro-sug-votes';
+  const myVotes = () => { try { return JSON.parse(store.get(SV) || '[]'); } catch { return []; } };
+  let SUG = null, sortBy = 'top';
+  const tx = (en, fr) => (isFr() ? fr : en);
+  function paintSug() {
+    const ul = $('.sug-list'); if (!ul) return;
+    const n = $('.sug-n');
+    if (!SUG) { ul.innerHTML = `<li class="empty">${tx('Suggestions are offline for now.', 'Les suggestions sont indisponibles pour l’instant.')}</li>`; return; }
+    const l = [...SUG].sort((a, b) => (sortBy === 'top' ? (b.votes - a.votes) || (b.at > a.at ? 1 : -1) : (b.at > a.at ? 1 : -1)));
+    if (n) n.textContent = l.length ? tx(`${l.length} idea${l.length > 1 ? 's' : ''}`, `${l.length} idée${l.length > 1 ? 's' : ''}`) : '';
+    const mine = myVotes(); const E = (x) => String(x || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    ul.innerHTML = l.length ? l.map((x) => `<li><button class="up${mine.includes(x.id) ? ' on' : ''}" data-up="${E(x.id)}" aria-label="${tx('Vote', 'Voter')}"${mine.includes(x.id) ? ' disabled' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5l7 8h-4.5v6h-5v-6H5z" fill="currentColor"/></svg><b class="mono">${x.votes || 0}</b></button>
+      <div><p class="st">${E(x.title)}</p>${x.details ? `<p class="sd">${E(x.details).replace(/\n/g, '<br>')}</p>` : ''}<p class="sm">${E(x.name || tx('Anonymous', 'Anonyme'))} · ${window.FabroDev ? FabroDev.ago(x.at, isFr()) : ''}</p></div></li>`).join('')
+      : `<li class="empty">${tx('No idea yet. Be the first.', 'Pas encore d’idée. Lance-toi.')}</li>`;
+  }
+  async function setupSug() {
+    const form = $('form.sug'); if (!form) return;
+    try { const r = await fetch('/api/suggest', { cache: 'no-store' }); if (r.ok) SUG = (await r.json()).items || []; } catch {}
+    paintSug();
+    for (const b of $$('.sug-bar [data-sort]')) b.addEventListener('click', () => { sortBy = b.dataset.sort; for (const x of $$('.sug-bar [data-sort]')) x.classList.toggle('on', x === b); paintSug(); });
+    $('.sug-list').addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-up]'); if (!b || b.disabled) return; b.disabled = true;
+      try {
+        const r = await fetch('/api/suggest', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ vote: b.dataset.up }) });
+        const j = await r.json(); if (!r.ok) throw new Error(j.error);
+        const it = SUG.find((x) => x.id === j.id); if (it) it.votes = j.votes;
+        store.set(SV, JSON.stringify([...new Set([...myVotes(), j.id])])); paintSug();
+      } catch { b.disabled = false; }
+    });
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const st = $('.status', form), btn = $('button', form); btn.disabled = true; st.textContent = '';
+      try {
+        const r = await fetch('/api/suggest', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(Object.fromEntries(new FormData(form))) });
+        const j = await r.json();
+        if (!r.ok) throw new Error(j.error === 'limit' ? tx('Five ideas a day at most. Come back tomorrow.', 'Cinq idées par jour au plus. Reviens demain.') : j.error === 'links' ? tx('One link at most.', 'Un lien au plus.') : tx('Couldn’t publish. Try again later.', 'Publication impossible. Réessaie plus tard.'));
+        form.reset(); st.textContent = tx('Published. Thanks!', 'Publiée. Merci !');
+        (SUG = SUG || []).unshift(j.item); paintSug();
+      } catch (err) { st.textContent = err.message; }
+      btn.disabled = false;
+    });
+  }
+  function paintPh() { for (const el of $$('[data-ph-fr]')) { el.dataset.phEn = el.dataset.phEn || el.placeholder; el.placeholder = isFr() ? el.dataset.phFr : el.dataset.phEn; } }
+
+  document.addEventListener('langchange', () => { renderDownloads(); renderChangelog(); renderCir(); paintGh(); paintSug(); paintPh(); paintMdLinks(); });
+  setupGh(); setupSug(); paintPh(); paintMdLinks(); setupHelp();
   setupCir();
   applyLang();
 })();

@@ -1,0 +1,184 @@
+{
+ "repo": {
+  "stars": 0,
+  "forks": 0,
+  "issues": 0,
+  "license": "",
+  "language": "JavaScript",
+  "pushed": "2026-11-27T21:08:37Z",
+  "desc": "",
+  "branch": "main"
+ },
+ "prs": [],
+ "prCount": 0,
+ "commits": [
+  {
+   "sha": "e0f3a7c",
+   "msg": "v0.1.65: new v1 interface, Fabro Anywhere, maps, profiles, Code/CLI, computer use",
+   "date": "2026-11-27T21:01:02Z",
+   "url": "https://github.com/lulualdn/fabro-ai/commit/e0f3a7cb5d5cff168e3c5bbeb4151b2781ecffd0"
+  },
+  {
+   "sha": "763d41a",
+   "msg": "v0.1.64: Intelligent UI draws anything inside the conversation, providers retry on their own, the agent checks its own work",
+   "date": "2026-11-14T22:05:49Z",
+   "url": "https://github.com/lulualdn/fabro-ai/commit/763d41a61e9249b721f613cfecbc619feda242eb"
+  },
+  {
+   "sha": "b1d65d1",
+   "msg": "Intelligent UI free form: any HTML/SVG drawn inside the conversation, annotated figure with points and cards, quick switch; second look: the",
+   "date": "2026-11-14T22:02:40Z",
+   "url": "https://github.com/lulualdn/fabro-ai/commit/b1d65d1deaabd733c610d9dbd56de350b785012b"
+  },
+  {
+   "sha": "f3e68d9",
+   "msg": "Providers: wait and retry (15 s, 30 s or what the provider asks); 12 more Intelligent UI displays; build and interface rules for code sessio",
+   "date": "2026-11-14T21:54:33Z",
+   "url": "https://github.com/lulualdn/fabro-ai/commit/f3e68d94d02e7999e2380831434db8f9dfe2610e"
+  },
+  {
+   "sha": "3aa2eb1",
+   "msg": "v0.1.63: Fabro Anywhere feels like a phone app",
+   "date": "2026-11-14T18:10:42Z",
+   "url": "https://github.com/lulualdn/fabro-ai/commit/3aa2eb1a9aa9ba5fc3f31e00fabfc40e36ed8f30"
+  },
+  {
+   "sha": "25f858d",
+   "msg": "Phone: swipe for the menu, pull up for a new chat, keyboard-aware height, not-connected bubble, update the computer from the phone",
+   "date": "2026-11-14T18:07:01Z",
+   "url": "https://github.com/lulualdn/fabro-ai/commit/25f858dd297e24104f449fa139b846934b9d98f6"
+  },
+  {
+   "sha": "846cfdc",
+   "msg": "French UI says tu everywhere; stricter layout, picture and icon rules for the designer",
+   "date": "2026-11-14T17:53:05Z",
+   "url": "https://github.com/lulualdn/fabro-ai/commit/846cfdce2eec83a917efc351991742e1621b2ce7"
+  },
+  {
+   "sha": "9772861",
+   "msg": "v0.1.62: Fabro Overlay (optional mod), quieter agent panel on the phone",
+   "date": "2026-11-14T17:16:25Z",
+   "url": "https://github.com/lulualdn/fabro-ai/commit/9772861e58abb1c4615d6490e280f0ae3d4559c7"
+  }
+ ],
+ "releases": [
+  {
+   "tag": "v0.1.65",
+   "date": "2026-11-27T21:08:37Z",
+   "pre": false,
+   "url": "https://github.com/lulualdn/fabro-ai/releases/tag/v0.1.65",
+   "files": 17
+  },
+  {
+   "tag": "v0.1.64",
+   "date": "2026-11-14T22:09:15Z",
+   "pre": false,
+   "url": "https://github.com/lulualdn/fabro-ai/releases/tag/v0.1.64",
+   "files": 16
+  },
+  {
+   "tag": "v0.1.63",
+   "date": "2026-11-14T18:14:29Z",
+   "pre": false,
+   "url": "https://github.com/lulualdn/fabro-ai/releases/tag/v0.1.63",
+   "files": 16
+  },
+  {
+   "tag": "v0.1.62",
+   "date": "2026-11-14T17:22:02Z",
+   "pre": false,
+   "url": "https://github.com/lulualdn/fabro-ai/releases/tag/v0.1.62",
+   "files": 16
+  },
+  {
+   "tag": "v0.1.61",
+   "date": "2026-11-14T17:15:54Z",
+   "pre": false,
+   "url": "https://github.com/lulualdn/fabro-ai/releases/tag/v0.1.61",
+   "files": 16
+  }
+ ],
+ "runs": [
+  {
+   "name": "Build & release",
+   "title": "v0.1.65: new v1 interface, Fabro Anywhere, maps, profiles, Code/CLI, …",
+   "status": "completed",
+   "conclusion": "success",
+   "date": "2026-11-27T21:01:06Z",
+   "url": "https://github.com/lulualdn/fabro-ai/actions/runs/46067481409",
+   "branch": "main",
+   "event": "push"
+  },
+  {
+   "name": "Engine smoke test",
+   "title": "v0.1.65: new v1 interface, Fabro Anywhere, maps, profiles, Code/CLI, …",
+   "status": "completed",
+   "conclusion": "success",
+   "date": "2026-11-27T21:01:06Z",
+   "url": "https://github.com/lulualdn/fabro-ai/actions/runs/46067481383",
+   "branch": "main",
+   "event": "push"
+  },
+  {
+   "name": "Tests",
+   "title": "v0.1.65: new v1 interface, Fabro Anywhere, maps, profiles, Code/CLI, …",
+   "status": "completed",
+   "conclusion": "failure",
+   "date": "2026-11-27T21:01:06Z",
+   "url": "https://github.com/lulualdn/fabro-ai/actions/runs/46067481349",
+   "branch": "main",
+   "event": "push"
+  },
+  {
+   "name": "Tests",
+   "title": "v0.1.65 : interface v1, Anywhere, cartes, profils, Code/CLI, computer use",
+   "status": "completed",
+   "conclusion": "failure",
+   "date": "2026-11-27T21:00:59Z",
+   "url": "https://github.com/lulualdn/fabro-ai/actions/runs/46067465654",
+   "branch": "claude/vibrant-hamilton-pq2ja8",
+   "event": "pull_request"
+  },
+  {
+   "name": "Tests",
+   "title": "v0.1.64: Intelligent UI draws anything inside the conversation, provi…",
+   "status": "completed",
+   "conclusion": "failure",
+   "date": "2026-11-14T22:05:54Z",
+   "url": "https://github.com/lulualdn/fabro-ai/actions/runs/43646264373",
+   "branch": "main",
+   "event": "push"
+  },
+  {
+   "name": "Build & release",
+   "title": "v0.1.64: Intelligent UI draws anything inside the conversation, provi…",
+   "status": "completed",
+   "conclusion": "success",
+   "date": "2026-11-14T22:05:54Z",
+   "url": "https://github.com/lulualdn/fabro-ai/actions/runs/43646264366",
+   "branch": "main",
+   "event": "push"
+  },
+  {
+   "name": "Engine smoke test",
+   "title": "v0.1.64: Intelligent UI draws anything inside the conversation, provi…",
+   "status": "completed",
+   "conclusion": "success",
+   "date": "2026-11-14T22:05:54Z",
+   "url": "https://github.com/lulualdn/fabro-ai/actions/runs/43646264347",
+   "branch": "main",
+   "event": "push"
+  },
+  {
+   "name": "Tests",
+   "title": "v0.1.63: Fabro Anywhere feels like a phone app ",
+   "status": "completed",
+   "conclusion": "failure",
+   "date": "2026-11-14T18:10:46Z",
+   "url": "https://github.com/lulualdn/fabro-ai/actions/runs/43625129987",
+   "branch": "main",
+   "event": "push"
+  }
+ ],
+ "at": "2026-11-28T13:43:07.989Z"
+}

@@ -310,3 +310,54 @@ body .maplibregl-popup-tip{border-top-color:var(--surf)!important;border-bottom-
 .mf-mark .acts{display:flex;gap:6px;justify-content:flex-end}
 @media (max-width:720px){.mf-side{display:none}.mf-q{width:140px}}
 @media (max-width:720px){.mapfull{width:100vw;height:100dvh;border-radius:0;border:0}.mf-head{flex-wrap:wrap}.mf-head b{flex-basis:100%}}
+
+/* ── conversation folders (all sizes) ── */
+.crow{display:flex;align-items:center;border-radius:var(--r-ctl);position:relative}
+.crow:hover,.crow.on{background:var(--line)}
+.crow>button[data-act=open]{flex:1;min-width:0;background:none!important}
+.convs .cmore{width:28px;height:28px;flex:none;display:grid;place-items:center;border-radius:7px;color:var(--t3);opacity:0;transition:opacity .15s}
+.cmore svg{width:16px;height:16px;fill:currentColor}
+.crow:hover .cmore,.fhead:hover .cmore,.cmore:focus-visible{opacity:1}
+.cmore:hover{color:var(--t1);background:var(--line2)}
+.grp-f{display:flex;align-items:center;justify-content:space-between}
+.convs .fadd{width:22px;height:22px;display:grid;place-items:center;border-radius:6px;color:var(--t3)}
+.fadd:hover{background:var(--line);color:var(--t1)}
+.fadd svg{width:14px;height:14px}
+.fhead{display:flex;align-items:center;border-radius:var(--r-ctl)}
+.fhead:hover{background:var(--line)}
+.fhead>button[data-act=ftoggle]{flex:1;min-width:0;display:flex;align-items:center;gap:8px;height:34px;padding:0 10px;color:var(--t2);font-size:14px;text-align:left}
+.fhead>button[data-act=ftoggle] svg{width:14px;height:14px;transition:transform .15s;transform:rotate(-90deg);flex:none}
+.fold.open .fhead>button[data-act=ftoggle] svg{transform:none}
+.fhead span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--t1)}
+.fhead small{color:var(--t3);font-size:12px}
+.fbody{padding-left:14px;display:flex;flex-direction:column;gap:2px;border-left:1px solid var(--line);margin-left:16px}
+.fbody .empty{font-size:12.5px}
+.fmenu{position:fixed;z-index:80;width:240px;padding:6px;border-radius:var(--r-card);background:var(--surf);border:1px solid var(--line2);box-shadow:var(--shadow);display:flex;flex-direction:column;gap:1px}
+.fmenu p{font-size:12px;color:var(--t3);padding:6px 10px 4px}
+.fmenu button{display:flex;align-items:center;gap:10px;height:36px;padding:0 10px;border-radius:var(--r-ctl);color:var(--t1);text-align:left;font-size:14px}
+.fmenu button svg{width:16px;height:16px;color:var(--t3)}
+.fmenu button:hover{background:var(--line)}
+.fmenu button.on{background:var(--line)}
+.fmenu button.danger{color:var(--err)}
+.fmenu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+.side-x,.side-q{display:none}
+
+/* ── phone sidebar: full-height sheet, big touch targets, search, close button ── */
+@media (max-width:860px){
+  .side{width:min(88vw,360px);padding:calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom));box-shadow:var(--shadow)}
+  .brand{padding:6px 6px 12px}
+  .side-x{display:grid;margin-left:auto;width:40px;height:40px}
+  .nav button,.convs button[data-act=open]{height:46px;font-size:15.5px}
+  .nav .newc{background:var(--t1);color:var(--bg);justify-content:center;font-weight:500;margin-bottom:6px}
+  .nav .newc:hover{background:var(--t1);color:var(--bg)}
+  .side-q{display:flex;align-items:center;gap:8px;height:42px;margin:8px 2px 4px;padding:0 12px;border-radius:12px;background:var(--surf2);color:var(--t3)}
+  .side-q svg{width:17px;height:17px;flex:none}
+  .side-q input{flex:1;min-width:0;border:0;background:none;font-size:16px;color:var(--t1);outline:none}
+  .grp{padding:18px 8px 6px;font-size:12.5px}
+  .convs .cmore{opacity:1;width:40px;height:40px}
+  .fhead>button[data-act=ftoggle]{height:46px;font-size:15.5px}
+  .convs .fadd{width:32px;height:32px}
+  .foot .nav button{height:46px}
+  .fmenu{left:0!important;right:0;bottom:0;top:auto!important;width:auto;border-radius:var(--r-panel) var(--r-panel) 0 0;padding:10px 10px calc(14px + env(safe-area-inset-bottom));animation:up .24s var(--ease)}
+  .fmenu button{height:50px;font-size:16px}
+}
