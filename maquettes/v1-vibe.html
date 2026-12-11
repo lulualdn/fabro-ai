@@ -423,7 +423,7 @@ const side = (active, conv) => {
 };
 const acctPop = `<div class="pop acct-pop">
   <div class="cloud">
-    <div class="ct"><img class="fl" src="../src/assets/icon.png" alt=""><span><b>Compte Fabro</b><small>Pas connecté</small></span></div>
+    <div class="ct"><img class="fl" src="../web/ui/logo.svg" alt=""><span><b>Compte Fabro</b><small>Pas connecté</small></span></div>
     <p>Il faut un compte Fabro pour publier tes artefacts et pour utiliser Fabro Anywhere. Tes chats restent sur ton ordinateur.</p>
     <div class="ca"><button class="btn pri">Se connecter</button><button class="btn">Créer un compte</button></div>
   </div>
@@ -447,7 +447,7 @@ const cbar = (mode, model, stop) => `<button class="ib" title="Joindre">${icon('
 
 document.querySelectorAll('.win').forEach(w => {
   const tbl = w.querySelector('[data-tbl]');
-  if (tbl) tbl.innerHTML = `<div class="brand"><img class="logo" src="../src/assets/icon.png" alt=""><span>Fabro</span></div><button class="ib collapse" title="Réduire">${icon('panel')}</button>` +
+  if (tbl) tbl.innerHTML = `<div class="brand"><img class="logo" src="../web/ui/logo.svg" alt=""><span>Fabro</span></div><button class="ib collapse" title="Réduire">${icon('panel')}</button>` +
     (w.dataset.sb === 'rail' ? `<button class="ib" title="Déployer">${icon('panel')}</button>` : '');
   w.querySelectorAll('[data-wctl]').forEach(e => e.innerHTML = winCtl);
   w.querySelectorAll('[data-side]').forEach(e => e.innerHTML = side(w.dataset.active, w.dataset.conv === undefined ? -1 : +w.dataset.conv));
