@@ -6,6 +6,7 @@ mod migrate;
 mod host;
 mod paths;
 mod sys;
+mod update;
 
 use tauri::http::{Response, StatusCode};
 
@@ -32,6 +33,8 @@ fn selftest_done(app: tauri::AppHandle, report: serde_json::Value) {
 pub fn run() {
     db::init_extensions();
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .register_asynchronous_uri_scheme_protocol("fabro", |_ctx, req, responder| {
             // Off the main thread: a worker's sync XHR blocks only that worker.
             std::thread::spawn(move || {
@@ -47,7 +50,7 @@ pub fn run() {
                 responder.respond(cors(Response::builder()).header("Content-Type", "application/json").body(body).unwrap());
             });
         })
-        .invoke_handler(tauri::generate_handler![host_token, boot_info, selftest_done, ui_shot])
+        .invoke_handler(tauri::generate_handler![host_token, boot_info, selftest_done, ui_shot, update::update_check, update::update_install])
         .build(tauri::generate_context!())
         .expect("error while building Fabro")
         .run(|_app, ev| {

@@ -158,7 +158,7 @@ fn ui_lang() -> String {
 }
 
 #[derive(Serialize, Clone)]
-struct Installed { version: String, location: String }
+struct Installed { version: String, location: String, #[allow(dead_code)] uninstall: String }
 
 #[cfg(windows)]
 fn find_installed() -> Option<Installed> {
@@ -171,7 +171,7 @@ fn find_installed() -> Option<Installed> {
             if dn == "Fabro" || dn.starts_with("Fabro ") {
                 let location: String = k.get_value("InstallLocation").unwrap_or_default();
                 if !location.is_empty() && Path::new(&location).join("Fabro.exe").exists() {
-                    return Some(Installed { version: k.get_value("DisplayVersion").unwrap_or_default(), location });
+                    return Some(Installed { version: k.get_value("DisplayVersion").unwrap_or_default(), location, uninstall: k.get_value("UninstallString").unwrap_or_default() });
                 }
             }
         }
@@ -248,6 +248,24 @@ fn seed_settings(lang: &str, providers: bool, first: &Value) {
     let _ = std::fs::write(file, serde_json::to_string_pretty(&s).unwrap());
 }
 
+/// 0.1/0.2 were Electron apps; 0.3 is a Tauri app with another uninstall entry. Before installing 0.3, the old
+/// app is uninstalled silently. Its data (%APPDATA%\Fabro) is kept: electron-builder never deletes it by default,
+/// and 0.3 migrates it in place at first start.
+#[cfg(windows)]
+fn remove_electron() {
+    let Some(i) = find_installed() else { return };
+    if !(i.version.starts_with("0.1.") || i.version.starts_with("0.2.")) || i.uninstall.is_empty() { return; }
+    let un = i.uninstall.trim().trim_matches('"').split("\" /S").next().unwrap_or("").trim_matches('"').to_string();
+    let un = if un.to_lowercase().ends_with(".exe") { un } else { Path::new(&i.location).join("Uninstall Fabro.exe").to_string_lossy().into_owned() };
+    if !Path::new(&un).exists() { return; }
+    use std::os::windows::process::CommandExt;
+    // _?= makes the NSIS uninstaller run in place and wait (otherwise it copies itself to temp and returns at once).
+    let _ = std::process::Command::new(&un).raw_arg("/S").raw_arg("/currentuser").raw_arg(format!("_?={}", i.location)).status();
+    let _ = std::fs::remove_file(&un);
+}
+#[cfg(not(windows))]
+fn remove_electron() {}
+
 fn run_setup(exe: &Path, dir: &str) -> Result<(), Fail> {
     let mut cmd = std::process::Command::new(exe);
     #[cfg(windows)]
@@ -287,6 +305,7 @@ fn install(r: &Release, opts: &Value, js: &dyn Fn(Value)) -> Result<PathBuf, Fai
 
     js(json!({ "type": "phase", "i": 2 }));
     seed_settings(opts["lang"].as_str().unwrap_or("en"), opts["providers"] == json!(true), &opts["firstModel"]);
+    remove_electron();
     run_setup(&pkg, &dir)?;
 
     js(json!({ "type": "phase", "i": 3 }));

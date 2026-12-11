@@ -421,6 +421,23 @@
   });
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
 
+  // ── Mise à jour automatique (signée) ──
+  async function checkUpdate() {
+    const T = window.__TAURI__; if (!T || !T.event) return;
+    let r; try { r = await T.core.invoke('update_check'); } catch { return; }
+    if (!r || !r.available) return;
+    const bar = document.createElement('div'); bar.className = 'upd';
+    bar.innerHTML = `<span class="t">Mise à jour ${esc(r.version)}…</span><span class="p"><i></i></span>`;
+    document.body.appendChild(bar);
+    T.event.listen('update://progress', (e) => { const { received, total } = e.payload; if (total) $('i', bar).style.width = Math.round(received / total * 100) + '%'; });
+    T.event.listen('update://error', () => bar.remove());
+    T.event.listen('update://ready', () => {
+      bar.innerHTML = `<span class="t">Fabro ${esc(r.version)} est prêt.</span><button class="btn pri">Redémarrer</button><button class="ib" title="Plus tard">${icon('x')}</button>`;
+      $('.btn', bar).onclick = () => { if (S.streaming) return notice('Attends la fin de la réponse.'); T.core.invoke('update_install'); };
+      $('.ib', bar).onclick = () => bar.remove();
+    });
+  }
+
   // ── Boot ──────────────────────────────────────────────────────────────────
   window.FabroUI = {
     async start() {
@@ -433,6 +450,7 @@
       [S.convs, S.projects, S.specs] = await Promise.all([fabro.invoke('conv:list'), fabro.invoke('projects:list'), fabro.invoke('specs')]);
       render();
       loadModels().catch(() => {});
+      setTimeout(checkUpdate, 4000);
     },
     picker,
   };
