@@ -1,0 +1,52 @@
+name: Agent
+
+# The JS core tests (no Electron, no Tauri) and the Agent Ultra scenario end to end on CPU:
+# llama-server (llama.cpp CPU build) + a small model (Qwen3 1.7B Q4_K_M), web simulated (scripts/ultra-test.js).
+on:
+  push:
+    branches: [v1-rust, main]
+    paths: ['web/core/**', 'web/presets/**', 'scripts/*-test.js', '.github/workflows/agent.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Unit tests
+        run: |
+          set -e
+          for t in perf voice sysprompt echo store ultra; do
+            if [ -f scripts/$t-test.js ]; then echo "== $t"; node scripts/$t-test.js; fi
+          done
+      - name: llama.cpp (CPU) and a small model
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          set -e
+          mkdir -p /tmp/llama && cd /tmp/llama
+          gh release download -R ggml-org/llama.cpp --pattern '*bin-ubuntu-x64.zip' --clobber
+          unzip -q -o *.zip
+          BIN=$(find . -name llama-server -type f | head -1); chmod +x "$BIN"; echo "BIN=/tmp/llama/$BIN" >> "$GITHUB_ENV"
+          curl -sL --retry 3 -o /tmp/model.gguf https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf
+      - name: Agent Ultra end to end (real model, CPU)
+        run: |
+          set -e
+          cd "$(dirname "$BIN")"
+          LD_LIBRARY_PATH=. ./llama-server -m /tmp/model.gguf -c 8192 --port 18090 --host 127.0.0.1 > /tmp/llama.log 2>&1 &
+          for i in $(seq 1 120); do curl -s http://127.0.0.1:18090/health | grep -q ok && break; sleep 1; done
+          cd "$GITHUB_WORKSPACE"
+          node scripts/ultra-test.js --url http://127.0.0.1:18090/v1 --out /tmp/ultra.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ultra-run
+          path: |
+            /tmp/ultra.json
+            /tmp/llama.log
+          if-no-files-found: ignore

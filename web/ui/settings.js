@@ -151,6 +151,7 @@
       ${field('agent.ultra.steps', get('agent.ultra.steps', 8), 'Étapes max (Ultra)', { type: 'number', w: 70 })}
       ${field('agent.reads', get('agent.reads', 2), 'Pages lues en entier par recherche', { type: 'number', w: 70 })}
       ${field('agent.ultra.sources', get('agent.ultra.sources', 2), 'Sources par fait important (Ultra)', { type: 'number', w: 70 })}
+      ${sw('agent.subagents', get('agent.subagents', true), 'Sous-agents (Ultra)', 'L\'exécutant peut confier des sous-questions à des sous-agents qui repartent d\'un contexte neuf.')}
       ${field('agent.rounds', get('agent.rounds', 1), 'Tours de relecture (Basic)', { type: 'number', w: 70 })}
       ${field('search.searxngUrl', get('search.searxngUrl', ''), 'Adresse SearXNG', { ph: 'http://127.0.0.1:8888', w: 200 })}</div>`)); };
 
