@@ -24,7 +24,7 @@
   .win[data-sb="rail"] .tb-l { padding: 0 0 0 14px; }
   .win[data-sb="hidden"] .tb-r { padding-left: 8px; }
   .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; margin-right: auto; white-space: nowrap; }
-  .logo { width: 22px; height: 22px; border-radius: 7px; background: var(--text); color: var(--panel); display: grid; place-items: center; font-size: 12px; font-weight: 700; flex: none; }
+  .logo { width: 24px; height: 24px; flex: none; }
   .win[data-sb="rail"] .brand span { display: none; }
   .win[data-sb="rail"] .tb-l .ib.collapse { display: none; }
   .ib { width: 32px; height: 32px; border-radius: var(--r-sm); display: grid; place-items: center; color: var(--muted); flex: none; }
@@ -42,24 +42,26 @@
   /* Barre latérale : même surface que la barre du haut, lignes compactes, pas de bordure */
   .side { display: flex; flex-direction: column; padding: 2px 10px 10px; overflow: hidden; min-width: 0; font-size: 13.5px; }
   .win[data-sb="hidden"] .side { padding: 0; }
-  .side svg.i { width: 16px; height: 16px; color: var(--muted); }
-  .row { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 8px; border-radius: 8px; color: var(--text-2); width: 100%; text-align: left; white-space: nowrap; position: relative; }
+  .side svg.i { width: 15px; height: 15px; color: var(--muted); }
+  .row { display: flex; align-items: center; gap: 9px; height: 28px; padding: 0 8px; border-radius: 8px; color: var(--text-2); width: 100%; text-align: left; white-space: nowrap; position: relative; }
   .row:hover { background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); }
   .row:hover svg.i { color: var(--text-2); }
   .row.on { background: color-mix(in srgb, var(--text) 9%, transparent); color: var(--text); }
   .row.on svg.i { color: var(--text); }
   .row .k { margin-left: auto; font-size: 11px; color: var(--faint); opacity: 0; }
   .row:hover .k { opacity: 1; }
-  .newchat { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 8px; margin: 2px 0 4px; border-radius: 10px; width: 100%;
+  .toprow { display: flex; gap: 4px; margin: 2px 0 6px; }
+  .toprow .ib { width: 34px; height: 34px; border-radius: 10px; }
+  .newchat { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 8px; flex: 1; border-radius: 10px; width: 100%;
              background: var(--bg); border: 1px solid var(--border); box-shadow: 0 1px 1px rgb(0 0 0 / .04); color: var(--text); font-weight: 500; white-space: nowrap; }
   .newchat:hover { border-color: var(--border-strong); }
   .newchat .plus { width: 20px; height: 20px; border-radius: 6px; background: var(--text); color: var(--bg); display: grid; place-items: center; flex: none; }
   .newchat .plus svg.i { width: 13px; height: 13px; color: var(--bg); }
-  .newchat .k { margin-left: auto; font-size: 11px; color: var(--faint); font-weight: 400; }
+  .newchat .k { display: none; margin-left: auto; font-size: 11px; color: var(--faint); font-weight: 400; }
   .nav-g { display: flex; flex-direction: column; gap: 1px; }
-  .sec-h { font-size: 11.5px; font-weight: 500; color: var(--faint); padding: 16px 8px 4px; white-space: nowrap; }
+  .sec-h { font-size: 11.5px; font-weight: 500; color: var(--faint); padding: 12px 8px 2px; white-space: nowrap; }
   .convs { flex: 1; overflow: hidden; display: flex; flex-direction: column; gap: 1px; -webkit-mask-image: linear-gradient(#000 85%, transparent); mask-image: linear-gradient(#000 85%, transparent); }
-  .conv { height: 30px; }
+  .conv { height: 28px; }
   .conv > span:first-child { overflow: hidden; text-overflow: ellipsis; flex: 1; }
   .conv .more { display: grid; position: absolute; right: 4px; width: 24px; height: 24px; place-items: center; border-radius: 6px; background: inherit; }
   .conv:hover .more, .conv.on .more { background: color-mix(in srgb, var(--panel) 80%, var(--text) 9%); }
@@ -76,7 +78,8 @@
   /* Rail : la même barre, rétrécie aux icônes */
   .win[data-sb="rail"] .side { padding: 2px 0 10px; align-items: center; }
   .win[data-sb="rail"] .side .row, .win[data-sb="rail"] .newchat { width: 36px; height: 36px; justify-content: center; padding: 0; }
-  .win[data-sb="rail"] .newchat { background: none; border: 0; box-shadow: none; }
+  .win[data-sb="rail"] .toprow { flex-direction: column; align-items: center; margin-bottom: 2px; }
+  .win[data-sb="rail"] .newchat { flex: none; background: none; border: 0; box-shadow: none; }
   .win[data-sb="rail"] .newchat .plus { width: 26px; height: 26px; border-radius: 8px; }
   .win[data-sb="rail"] .side .row > :not(svg), .win[data-sb="rail"] .newchat > :not(.plus), .win[data-sb="rail"] .sec-h, .win[data-sb="rail"] .convs, .win[data-sb="rail"] .acct > :not(.av) { display: none; }
   .win[data-sb="rail"] .side .bottom { margin-top: auto; }
@@ -92,7 +95,7 @@
   .acct-pop .cloud { border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin: 2px 2px 6px; background: var(--panel); }
   .acct-pop .ct { display: flex; gap: 10px; align-items: center; font-size: 13.5px; }
   .acct-pop .ct small { display: block; color: var(--muted); font-size: 11.5px; }
-  .acct-pop .fl { width: 28px; height: 28px; border-radius: 8px; background: var(--text); color: var(--bg); display: grid; place-items: center; font-weight: 700; font-size: 13px; flex: none; }
+  .acct-pop .fl { width: 30px; height: 30px; flex: none; }
   .acct-pop .cloud p { margin: 8px 0 10px; font-size: 12px; color: var(--text-2); line-height: 1.4; }
   .acct-pop .ca { display: flex; gap: 6px; } .acct-pop .ca .btn { height: 28px; font-size: 12.5px; }
   .acct-pop .mi .k { margin-left: auto; color: var(--faint); font-size: 11px; }
@@ -112,7 +115,9 @@
   .start { min-height: 100%; display: flex; flex-direction: column; justify-content: center; padding: 40px 0 60px; }
   .start .who { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; }
   .start .who h1 { font: 400 30px/1.15 var(--font-display); margin: 0; letter-spacing: -.01em; }
-  .start .who p { margin: 2px 0 0; color: var(--muted); font-size: var(--fs-sm); }
+  .start .who h1 em { font-style: normal; text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 5px; }
+  .lnk { color: var(--text-2); text-decoration: underline; text-underline-offset: 2px; }
+  .start .who p { margin: 4px 0 0; color: var(--muted); font-size: var(--fs-sm); }
   .composer { border: 1px solid var(--border-strong); border-radius: 16px; background: var(--bg); box-shadow: var(--shadow-sm); }
   .composer textarea { width: 100%; border: 0; background: none; resize: none; outline: none; font: var(--fs-read)/1.5 var(--font-ui); color: var(--text); padding: 14px 16px 4px; }
   .composer textarea::placeholder { color: var(--faint); }
@@ -232,7 +237,7 @@
   <div class="tb-r"><span class="sp"></span><button class="eph" title="Rien n'est écrit sur le disque, la mémoire n'est pas mise à jour"><svg class="i" data-i="eyeOff"></svg>Éphémère</button><div class="wctl" data-wctl></div></div>
   <aside class="side" data-side></aside>
   <main class="sheet"><div class="content"><div class="col start">
-    <div class="who"><span class="mico chat xl" data-m="chat"></span><div><h1>Bonjour Lulu.</h1><p>Fabro Chat 1.1 · sur ton ordinateur</p></div></div>
+    <div class="who"><span class="mico chat xl" data-m="chat"></span><div><h1>Prêt à reprendre <em>Cahier Web</em>, Lulu ?</h1><p>Tu y as passé 6 chats cette semaine. <button class="lnk">Ouvrir le projet</button></p></div></div>
     <div class="composer">
       <textarea rows="3" placeholder="Demande ce que tu veux…"></textarea>
       <div class="cbar" data-cbar="Chat"></div>
@@ -257,7 +262,7 @@
   <div class="tb-r"><span class="sp"></span><button class="eph" title="Rien n'est écrit sur le disque, la mémoire n'est pas mise à jour"><svg class="i" data-i="eyeOff"></svg>Éphémère</button><div class="wctl" data-wctl></div></div>
   <aside class="side" data-side></aside>
   <main class="sheet"><div class="content"><div class="col start">
-    <div class="who"><span class="mico chat xl" data-m="chat"></span><div><h1>Bonjour Lulu.</h1><p>Fabro Chat 1.1 · sur ton ordinateur</p></div></div>
+    <div class="who"><span class="mico chat xl" data-m="chat"></span><div><h1>Prêt à reprendre <em>Cahier Web</em>, Lulu ?</h1><p>Tu y as passé 6 chats cette semaine. <button class="lnk">Ouvrir le projet</button></p></div></div>
     <div class="composer">
       <textarea rows="3" placeholder="Demande ce que tu veux…"></textarea>
       <div class="cbar" data-cbar="Chat"></div>
@@ -409,16 +414,16 @@ const winCtl = `<span><svg viewBox="0 0 10 10"><path d="M0 5h10"/></svg></span><
 const side = (active, conv) => {
   const r = (id, ic, label, k = '') => `<button class="row tip ${active === id ? 'on' : ''}" data-tip="${label}">${icon(ic)}<span>${label}</span>${k ? `<span class="k">${k}</span>` : ''}</button>`;
   const c = (t, i, run) => `<button class="row conv ${conv === i ? 'on' : ''}"><span>${t}</span>${run ? '<span class="run" title="En cours"></span>' : ''}<span class="more">${icon('dots')}</span></button>`;
-  return `<button class="newchat tip" data-tip="Nouveau chat"><span class="plus">${icon('plus')}</span><span>Nouveau chat</span><span class="k">Ctrl N</span></button>` +
-    `<div class="nav-g">` + r('search', 'search', 'Rechercher', 'Ctrl K') + r('chats', 'chat', 'Chats') + r('projects', 'folder', 'Projets') + r('artifacts', 'layers', 'Artefacts') + r('mods', 'puzzle', 'Mods') + `</div>` +
-    `<div class="convs"><div class="sec-h">Aujourd'hui</div>` + c("Plan d'un exposé sur les volcans", 0) + c('Comparer deux forfaits mobiles', 1, true) +
-    `<div class="sec-h">7 derniers jours</div>` + c('Budget vacances août', 2) + c('Corriger mon CV', 3) + c('Recette sans gluten', 4) + c('Lettre de résiliation box', 5) +
-    `<div class="sec-h">Plus ancien</div>` + c('Réviser les fonctions affines', 6) + c('Idées cadeau anniversaire', 7) + `</div>` +
+  return `<div class="toprow"><button class="newchat tip" data-tip="Nouveau chat"><span class="plus">${icon('plus')}</span><span>Nouveau chat</span><span class="k">Ctrl N</span></button><button class="ib tip" title="Rechercher (Ctrl K)">${icon('search')}</button></div>` +
+    `<div class="nav-g">` + r('chats', 'chat', 'Chats') + r('projects', 'folder', 'Projets') + r('artifacts', 'layers', 'Artefacts') + r('mods', 'puzzle', 'Mods') + `</div>` +
+    `<div class="convs"><div class="sec-h">Récents</div>` + c("Plan d'un exposé sur les volcans", 0) + c('Comparer deux forfaits mobiles', 1, true) +
+    c('Budget vacances août', 2) + c('Corriger mon CV', 3) + c('Recette sans gluten', 4) + c('Lettre de résiliation box', 5) +
+    c('Réviser les fonctions affines', 6) + c('Idées cadeau anniversaire', 7) + c('Cahier Web : page d\'accueil', 8) + `</div>` +
     `<div class="bottom"><button class="acct ${active === 'acct' ? 'open' : ''}"><span class="av">L</span><span class="nm">Lulu<small>Compte local</small></span>${icon('down')}</button></div>`;
 };
 const acctPop = `<div class="pop acct-pop">
   <div class="cloud">
-    <div class="ct"><span class="fl">F</span><span><b>Compte Fabro</b><small>Pas connecté</small></span></div>
+    <div class="ct"><img class="fl" src="../src/assets/icon.png" alt=""><span><b>Compte Fabro</b><small>Pas connecté</small></span></div>
     <p>Il faut un compte Fabro pour publier tes artefacts et pour utiliser Fabro Anywhere. Tes chats restent sur ton ordinateur.</p>
     <div class="ca"><button class="btn pri">Se connecter</button><button class="btn">Créer un compte</button></div>
   </div>
@@ -442,7 +447,7 @@ const cbar = (mode, model, stop) => `<button class="ib" title="Joindre">${icon('
 
 document.querySelectorAll('.win').forEach(w => {
   const tbl = w.querySelector('[data-tbl]');
-  if (tbl) tbl.innerHTML = `<div class="brand"><span class="logo">F</span><span>Fabro</span></div><button class="ib collapse" title="Réduire">${icon('panel')}</button>` +
+  if (tbl) tbl.innerHTML = `<div class="brand"><img class="logo" src="../src/assets/icon.png" alt=""><span>Fabro</span></div><button class="ib collapse" title="Réduire">${icon('panel')}</button>` +
     (w.dataset.sb === 'rail' ? `<button class="ib" title="Déployer">${icon('panel')}</button>` : '');
   w.querySelectorAll('[data-wctl]').forEach(e => e.innerHTML = winCtl);
   w.querySelectorAll('[data-side]').forEach(e => e.innerHTML = side(w.dataset.active, w.dataset.conv === undefined ? -1 : +w.dataset.conv));
