@@ -58,7 +58,7 @@ jobs:
           - { id: win-cuda12-x64, os: windows-2022, plat: windows, arch: x64, variant: cuda, ext: zip }
           - { id: win-cpu-x64, os: windows-2022, plat: windows, arch: x64, variant: cpu, ext: zip }
           - { id: linux-cpu-x64, os: ubuntu-22.04, plat: linux, arch: x64, variant: cpu, ext: tar.gz }
-          - { id: macos-metal-arm64, os: macos-14, plat: macos, arch: arm64, variant: metal, ext: tar.gz }
+          - { id: macos-metal-arm64, os: macos-latest, plat: macos, arch: arm64, variant: metal, ext: tar.gz }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 300
     steps:
