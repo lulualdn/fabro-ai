@@ -1,6 +1,6 @@
 [package]
 name = "fabro"
-version = "0.8.0"
+version = "0.9.0"
 edition = "2021"
 description = "Fabro"
 publish = false
@@ -16,7 +16,7 @@ tauri-build = { version = "2", features = [] }
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
 tauri-plugin-dialog = "2"
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["unstable"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 rusqlite = { version = "0.37", features = ["bundled", "serde_json", "backup"] }

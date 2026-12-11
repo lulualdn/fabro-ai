@@ -72,3 +72,11 @@
 - ExLlamaV3 : Installer (environ 5 Go, PyTorch CUDA), puis chercher « Qwen3 8B », choisir 4.0bpw, Télécharger, et l'utiliser depuis le menu des modèles. Premier chargement lent (compilation des noyaux).
 - Emplacements : déplacer ik_llama.cpp, ExLlamaV3 et Strata (programme et modèles) avec « Changer ».
 - Actions au survol d'un message : Copier / Modifier (message envoyé), Copier / Régénérer / + / − (réponse).
+
+## 0.9.0
+
+- Nouveau style : fond gris froid, feuille blanche, la couleur suit le modèle choisi (Chaton orange, Chat bleu, Guépard ocre, Lion brun). Polices Bricolage Grotesque (titres) et Instrument Sans. Vérifier le rendu sous Windows (polices, netteté) en clair et en sombre.
+- Panneau de droite (bouton « couches » en haut à droite) : onglets Aperçu et Navigateur. Un lien d'une réponse s'ouvre dedans ; un artefact aussi. Redimensionner par le bord gauche, ⤢ pour agrandir.
+- Navigateur de l'IA : en mode Agent, demander « va sur un site et cherche X dans son moteur de recherche ». La page doit s'afficher en direct dans le panneau. Vérifier sous WebView2 que la page se cache bien quand un menu s'ouvre par-dessus.
+- Réglages › Serveurs MCP › Catalogue : « Se connecter » sur Notion ou Linear ouvre ton navigateur, tu te connectes, la page dit « C'est fait », la carte passe à « Connecté ». Puis en mode Agent : « liste mes pages Notion ».
+- Réglages : passer vite d'une page à l'autre, ouvrir « Voir plus », changer des valeurs. Rien ne doit sauter ni rester vide ; une erreur affiche « Réessayer ».

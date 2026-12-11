@@ -52,6 +52,7 @@ document.addEventListener('click',function(e){var a=e.target.closest&&e.target.c
       // links of an artifact: the built-in browser (Ctrl+click or the « Liens » setting: the computer's browser)
       if (!/^https?:\/\//i.test(String(d.url || ''))) return;
       const ext = d.ext || (C.S.settings.links === 'external');
+      if (!ext && C.S.settings.links !== 'window' && window.FabroPeek) return window.FabroPeek.web(String(d.url));
       return fabro.tauri.core.invoke(ext ? 'open_external' : 'browse_open', { url: String(d.url), title: String(d.title || '') || undefined }).catch((err) => C.notice('Lien : ' + err));
     }
     const reply = (o) => frame && frame.contentWindow && frame.contentWindow.postMessage({ __fabro: 1, id: d.id, ...o }, '*');
@@ -96,9 +97,9 @@ document.addEventListener('click',function(e){var a=e.target.closest&&e.target.c
     const o = document.createElement('div'); o.className = 'art-over';
     o.innerHTML = `<div class="art-bar"><b>${C.esc(a.title)}</b><span class="sp"></span><button class="btn" data-cloud-pub="artifact" data-id="${id}" data-name="${C.esc(a.title)}">${C.icon('share')}Publier</button>
       <button class="ib" data-over-close title="Fermer (Échap)">${C.icon('close') || '×'}</button></div><iframe sandbox="allow-scripts allow-forms allow-modals allow-popups allow-downloads"></iframe>`;
-    (document.querySelector('.win') || document.body).appendChild(o);
+    if (window.FabroPeek && !(ctx && ctx.full)) window.FabroPeek.art(o); else (document.querySelector('.win') || document.body).appendChild(o);
     openId = id; frame = o.querySelector('iframe'); frame.srcdoc = withBridge(v.content || '');
-    const close = () => { o.remove(); openId = null; frame = null; removeEventListener('keydown', esc); };
+    const close = () => { o.remove(); if (o.classList.contains('in-peek') && window.FabroPeek) window.FabroPeek.close(); openId = null; frame = null; removeEventListener('keydown', esc); };
     const esc = (e) => { if (e.key === 'Escape') close(); };
     o.querySelector('[data-over-close]').onclick = close; addEventListener('keydown', esc);
   }

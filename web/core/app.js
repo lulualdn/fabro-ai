@@ -196,8 +196,8 @@ function generate(conv, reply, { preset, local, settings, mode, ephemeral, text,
       if (mode === 'basic' || mode === 'ultra') {
         const pbA = conv.project ? require('./projects').promptBlock(conv.project) : '';
         const memo = [pbA, !ephemeral && settings.memory !== false ? mem.promptBlock(ask, 2000) : ''].filter(Boolean).join('\n\n');
-        const hz = require('./harness'); const cn = require('./connectors'); const mtools = [...cn.tools(), ...await hz.mcpTools().catch(() => [])];
-        const st = await echo.run({ port: inst.port, preset, mode, request: text, memory: memo, tools: mtools, callTool: (n, a) => (cn.has(n) ? cn.call(n, a) : hz.mcpCall(n, a)), writerExtra: settings.artifacts !== false && WANTS_ART.test(text) ? require('./cahier').PROMPT : '', history: conv.messages.slice(0, -2), state, signal: ac.signal, ctxTokens: ctx,
+        const hz = require('./harness'); const cn = require('./connectors'); const bw = require('./browser'); const mtools = [...bw.tools(), ...cn.tools(), ...await hz.mcpTools().catch(() => [])];
+        const st = await echo.run({ port: inst.port, preset, mode, request: text, memory: memo, tools: mtools, callTool: (n, a) => (bw.has(n) ? bw.call(n, a) : cn.has(n) ? cn.call(n, a) : hz.mcpCall(n, a)), writerExtra: settings.artifacts !== false && WANTS_ART.test(text) ? require('./cahier').PROMPT : '', history: conv.messages.slice(0, -2), state, signal: ac.signal, ctxTokens: ctx,
           emit: (d) => {
             if (d.agent) { reply.agent = d.agent; emit({ agent: d.agent }); persist(); }
             if (d.tool) emit({ tool: d.tool });

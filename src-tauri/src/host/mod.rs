@@ -40,6 +40,8 @@ pub fn dispatch(body: &[u8]) -> Value {
         Some(("strata", f)) => crate::strata::call(f, a),
         Some(("alt", f)) => crate::alt::call(f, a),
         Some(("tabby", f)) => crate::tabby::call(f, a),
+        Some(("web", f)) => crate::web::call(f, a),
+        Some(("oauth", f)) => crate::oauth::call(f, a),
         _ => Err(format!("unknown op {op}")),
     };
     match res {

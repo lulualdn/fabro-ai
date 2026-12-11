@@ -229,6 +229,7 @@ fn which(a: &Value) -> Value {
 pub fn call(f: &str, a: &Value) -> Result<Value, String> {
     match f {
         "which" => Ok(which(a)),
+        "openUrl" => { crate::browse::open_external(a["url"].as_str().unwrap_or("").to_string())?; Ok(json!(true)) }
         "paths" => Ok(json!({
             "account": crate::accounts::current_id(),
             "shared": paths::shared_dir(), "data": paths::data_dir(), "output": paths::output_dir(),

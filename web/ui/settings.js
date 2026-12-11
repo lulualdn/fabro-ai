@@ -6,7 +6,7 @@
   let C; // context given by app.js: { S, $, $$, esc, icon, mico, preset, notice, renderView, loadModels, modelsPane, hookSlider, applyTheme, dialog, render }
   const inv = (ch, ...a) => fabro.invoke(ch, ...a);
   const tryInv = async (ch, def, ...a) => { try { const r = await inv(ch, ...a); return r == null ? def : r; } catch { return def; } };
-  const set = (patch) => { Object.assign(C.S.settings, patch); return inv('settings:set', patch).catch(() => {}); };
+  const set = (patch) => { Object.assign(C.S.settings, patch); return inv('settings:set', patch).catch((e) => C.notice('Réglage non enregistré : ' + e.message)); };
   const more = new Set(); // pages whose advanced block is open
 
   const NAV = [
@@ -46,7 +46,7 @@
     return head('Apparence')
       + group('Couleurs', `<div class="segs">${opt('t', 'auto', 'Automatique', t)}${opt('t', 'light', 'Clair', t)}${opt('t', 'dark', 'Sombre', t)}</div>`)
       + group('Style', `<div class="segs">${opt('s', '', 'Fabro', skin)}${opt('s', 'cli', 'Terminal (clavier)', skin)}${(get('themes.installed', [])).map((x) => opt('s', 'mod:' + x.id, C.esc(x.name), skin)).join('')}</div><p class="meta">D'autres styles dans Extensions › Thèmes.</p>`)
-      + group('Liens', `<div class="list">${field('links', get('links', 'inside'), 'Ouvrir les liens', { options: [['inside', 'Dans Fabro (barre : Réduire, Ouvrir dans mon navigateur)'], ['external', 'Dans mon navigateur']], help: 'Ctrl + clic ouvre toujours dans ton navigateur.' })}</div>`)
+      + group('Liens', `<div class="list">${field('links', get('links', 'inside'), 'Ouvrir les liens', { options: [['inside', 'Dans le panneau de droite'], ['window', 'Dans une fenêtre Fabro'], ['external', 'Dans mon navigateur']], help: 'Ctrl + clic ouvre toujours dans ton navigateur.' })}</div>`)
       + group('Mouvement', `<div class="list">${field('motionLevel', get('motionLevel', 'normal'), 'Animations', { options: [['off', 'Aucune'], ['calm', 'Discrètes'], ['normal', 'Normales']] })}</div>`)
       + group('', adv('look', `<div class="list">${range('uiScale', get('uiScale', 100), 'Taille de l\'interface', 85, 125, 5, (v) => v + ' %')}
         ${field('fontUi', get('fontUi', ''), 'Police de l\'interface', { ph: 'par défaut', w: 160 })}
@@ -179,10 +179,23 @@
       + group('Galerie', `<div class="themes">${card('', 'Fabro', '#f7f5f0', '#efece5', '#bf5b30')}${card('cli', 'Terminal', '#0f1115', '#1a1d23', '#7ee787')}${card('halloween', 'Halloween', '#1b1320', '#2a1d30', '#f28b30')}${l.map((t) => card('mod:' + t.id, t.name, t.colors[0], t.colors[1], t.colors[2])).join('')}</div>`)
       + (l.length ? group('Mes thèmes importés', `<div class="list">${l.map((t) => `<div class="li"><span>${C.esc(t.name)}</span><span class="sp"></span><button class="btn" data-cloud-pub="themes" data-id="${C.esc(t.id)}" data-name="${C.esc(t.name)}">Publier</button><button class="ib" data-ext-del="themes" data-id="${C.esc(t.id)}" title="Retirer">${ic('trash')}</button></div>`).join('')}</div>`) : '');
   };
+  // Catalogue : 20 serveurs connus, un clic pour ajouter ou se connecter.
+  async function mcpCatalog() {
+    const l = await tryInv('mcp:catalog', []); if (!l.length) return '';
+    const btn = (c) => c.connected && c.auth !== 'none' ? `<span class="ok">${ic('check')}Connecté</span><button class="btn" data-x="mcp-logout" data-id="${c.id}">Déconnecter</button>`
+      : c.added && c.auth === 'none' ? `<span class="ok">${ic('check')}Ajouté</span>`
+      : c.auth === 'none' ? `<button class="btn" data-x="mcp-cat-add" data-id="${c.id}">Ajouter</button>`
+      : c.auth === 'token' ? `<button class="btn" data-x="mcp-token" data-id="${c.id}">Ajouter un jeton</button>`
+      : `<button class="btn pri" data-x="mcp-login" data-id="${c.id}">Se connecter</button>`;
+    return group('Catalogue', `<p class="help">Sans compte : ajout direct. Avec compte : la page de connexion du service s'ouvre dans ton navigateur, Fabro ne voit jamais ton mot de passe.</p>
+      <div class="mcp-cat">${l.map((c) => `<div class="mc ${c.connected ? 'on' : ''}"><div class="mc-h"><span class="mc-ic">${C.esc(c.name[0])}</span><span><b>${C.esc(c.name)}</b><small>${C.esc(c.cat)} · ${c.auth === 'none' ? 'sans compte' : c.auth === 'token' ? 'jeton' : 'connexion'}</small></span></div>
+        <p>${C.esc(c.d)}</p><div class="mc-f" data-mcf="${c.id}">${btn(c)}</div></div>`).join('')}</div>`);
+  }
   P.mcp = async () => {
     const l = await tryInv('mcp:list', []);
     return head('Serveurs MCP', 'Des outils externes que les modes Agent peuvent utiliser (fichiers, GitHub, bases de données…). Un serveur ne démarre que si tu l\'actives.')
-      + `<div class="row-b"><button class="btn pri" data-x="mcp-add">${ic('plus')}Ajouter un serveur</button>${imp('un mcp.json (Claude, Cursor, VS Code…)', 'mcp-file')}</div>`
+      + `<div class="row-b"><button class="btn" data-x="mcp-add">${ic('plus')}Ajouter un serveur</button>${imp('un mcp.json (Claude, Cursor, VS Code…)', 'mcp-file')}</div>`
+      + await mcpCatalog()
       + group('Serveurs', `<div class="list">${l.map((x) => `<div class="li"><span class="dot ${x.status === 'ok' ? 'ok' : x.status === 'error' ? 'err' : ''}"></span><span><b>${C.esc(x.name)}</b><small class="help">${x.status === 'error' ? C.esc(x.error || 'erreur') : `${x.tools || 0} outils · ${C.esc(x.type || 'stdio')}`}</small></span><span class="sp"></span><button class="btn" data-x="mcp-check" data-id="${C.esc(x.id)}">Tester</button><button class="ib" data-ext-del="mcp" data-id="${C.esc(x.id)}" title="Retirer">${ic('trash')}</button><input type="checkbox" data-ext="mcp" data-id="${C.esc(x.id)}" ${x.enabled !== false ? 'checked' : ''}><i class="tg"></i></div>`).join('') || '<div class="li"><span class="meta">Aucun serveur.</span></div>'}</div>`)
 ;
   };
@@ -233,13 +246,28 @@ fabro.ai.stream(messages, (mot) => sortie.textContent += mot);</pre>`)
     el.innerHTML = `<div class="set"><nav>${NAV.map(([g, items]) => `<div class="ng">${g}</div>${items.map(([k, i, l]) => `<button class="row ${tab === k ? 'on' : ''}" data-tab="${k}">${ic(i, 'dot')}<span>${l}</span></button>`).join('')}`).join('')}</nav><div class="sbody" id="sbody"><div class="spin"></div></div></div>`;
     await page();
   }
+  // Une seule page à la fois : un clic rapide sur un autre onglet annule l'affichage de la précédente (pas de course),
+  // une erreur affiche un message et « Réessayer » au lieu d'une page vide, et un nouveau rendu du même onglet garde
+  // le défilement sans rejouer l'animation.
+  let seq = 0, shown = '';
   async function page() {
     const b = C.$('#sbody'); if (!b) return;
-    if (tab === 'models' && !modelKey) await C.loadModels();
-    if (['fabro', 'res', 'adv'].includes(tab) && C.legacy) { await C.legacy(tab, b); return; }
-    const fn = P[tab] || (window.FabroPages || {})[tab]; const html = fn ? await fn(C, { head, group, sw, field, adv, ic, get, tryInv, inv }) : '';
-    b.innerHTML = html; b.classList.remove('in'); void b.offsetWidth; b.classList.add('in');
-    if (C.$('#ctx')) C.hookSlider();
+    const my = ++seq, same = shown === tab + ':' + (modelKey || ''), top = b.scrollTop;
+    try {
+      if (tab === 'models' && !modelKey) await C.loadModels();
+      if (my !== seq) return;
+      if (['fabro', 'res', 'adv'].includes(tab) && C.legacy) { await C.legacy(tab, b); shown = tab; return; }
+      const fn = P[tab] || (window.FabroPages || {})[tab]; const html = fn ? await fn(C, { head, group, sw, field, adv, ic, get, tryInv, inv }) : '';
+      if (my !== seq || !b.isConnected) return;
+      b.innerHTML = html;
+      if (same) b.scrollTop = top; else { b.scrollTop = 0; b.classList.remove('in'); void b.offsetWidth; b.classList.add('in'); }
+      shown = tab + ':' + (modelKey || '');
+      if (C.$('#ctx')) C.hookSlider();
+    } catch (err) {
+      if (my !== seq) return;
+      b.innerHTML = `<div class="banner warn">${ic('warn', 'dot')}<span>Cette page n'a pas pu s'afficher : ${C.esc(err && err.message || String(err))}</span><button class="btn" data-x="page-retry">Réessayer</button></div>`;
+      shown = '';
+    }
   }
   function setPath(path, val) {
     const keys = path.split('.'); const top = keys[0];
@@ -258,7 +286,7 @@ fabro.ai.stream(messages, (mot) => sortie.textContent += mot);</pre>`)
     const t = e.target; if (!t.closest || !t.closest('#sbody')) return;
     if (t.dataset.k) {
       const val = t.type === 'checkbox' ? t.checked : t.type === 'number' || t.dataset.num != null ? (t.value === '' ? null : +t.value) : t.value;
-      setPath(t.dataset.k, val).then(() => { refreshPreview(); if (/^(motionLevel|uiScale|density|fontUi)$/.test(t.dataset.k)) C.applyTheme(); });
+      setPath(t.dataset.k, val).catch((err) => C.notice('Réglage non enregistré : ' + err.message)).then(() => { refreshPreview(); if (/^(motionLevel|uiScale|density|fontUi)$/.test(t.dataset.k)) C.applyTheme(); });
     }
     if (t.dataset.cbm === 'on') { const l = cbModels(); l[+t.dataset.i].on = t.checked; setPath('chatbar.models', l.map(({ key, on }) => ({ key, on }))); }
     if (t.dataset.ext) inv(t.dataset.ext + ':toggle', t.dataset.id, t.checked).catch(() => {});
@@ -348,6 +376,22 @@ fabro.ai.stream(messages, (mot) => sortie.textContent += mot);</pre>`)
         };
         return;
       }
+      if (x === 'page-retry') return page();
+      if (x === 'mcp-cat-add') { await inv('mcp:catalog-add', t.dataset.id); C.notice('Serveur ajouté. Ses outils sont proposés aux modes Agent.'); return page(); }
+      if (x === 'mcp-logout') { await inv('mcp:logout', t.dataset.id); return page(); }
+      if (x === 'mcp-login' || x === 'mcp-token') {
+        let token = '';
+        if (x === 'mcp-token') {
+          const c = (await tryInv('mcp:catalog', [])).find((y) => y.id === t.dataset.id) || {};
+          token = await new Promise((ok) => { const d = C.dialog(`<div class="hd"><b>${C.esc(c.name)} : jeton</b></div><p class="help">${C.esc(c.tokenHelp || '')}</p>
+            <input class="in" type="password" id="mcp-tok" placeholder="Colle ton jeton"><div class="row-b end"><button class="btn" data-tok="open">Créer un jeton</button><span class="sp"></span><button class="btn" data-tok="no">Annuler</button><button class="btn pri" data-tok="ok">Enregistrer</button></div>`);
+            d.addEventListener('click', (ev) => { const b = ev.target.closest('[data-tok]'); if (!b) return; if (b.dataset.tok === 'open') return fabro.tauri.core.invoke('open_external', { url: c.tokenUrl }); const v = d.querySelector('#mcp-tok').value; d.closest('.scrim') ? d.closest('.scrim').remove() : d.remove(); ok(b.dataset.tok === 'ok' ? v : ''); }); });
+          if (!token) return;
+        }
+        const f = C.$(`[data-mcf="${t.dataset.id}"]`); if (f) f.innerHTML = `<span class="help" data-mcmsg="${t.dataset.id}">${x === 'mcp-login' ? 'Ouverture de la page de connexion…' : 'Vérification…'}</span>`;
+        try { const r = await inv('mcp:connect', t.dataset.id, token); C.notice(r.message); } catch (err) { C.notice(err.message); }
+        return page();
+      }
       if (x === 'mcp-check') { await inv('ext:mcp-check', t.dataset.id); return page(); }
       if (x === 'api-key') { await inv('api:newKey'); C.S.settings = await inv('settings:get'); return page(); }
       if (x === 'api-copy') { await navigator.clipboard.writeText(get('api.key.value', '')); C.notice('Clé copiée.'); return; }
@@ -375,3 +419,4 @@ if (window.fabro && fabro.on) fabro.on('engines', (d) => {
   if (d.line) l.textContent = d.line.slice(0, 200);
   else if (d.step) l.textContent = d.step + (d.progress ? ` ${Math.round(d.progress * 100)} %` : '');
 });
+if (window.fabro && fabro.on) fabro.on('mcp:login', (d) => { const m = document.querySelector(`[data-mcmsg="${d.id}"]`); if (m) m.textContent = d.message; });

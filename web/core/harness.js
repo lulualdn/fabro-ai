@@ -78,7 +78,7 @@ function modImport(kind, { name, text }) {
 // ─────────────────────────────── MCP servers ───────────────────────────────
 // Config only + a live check (initialize, tools/list) over stdio or HTTP. Tools are offered to Agent modes.
 const mcpCache = new Map(); // id → { tools, at }
-function mcpList() { return Object.values(readJ(reg('mcp'), {})).map((s) => ({ ...s, tools: (mcpCache.get(s.id) || {}).tools?.length ?? s.toolsCount ?? 0 })); }
+function mcpList() { return Object.values(readJ(reg('mcp'), {})).map(({ auth, ...s }) => ({ ...s, connected: !!auth, tools: (mcpCache.get(s.id) || {}).tools?.length ?? s.toolsCount ?? 0 })); }
 function mcpAdd(cfg) {
   const idx = readJ(reg('mcp'), {});
   const add = (name, c) => {
@@ -119,9 +119,16 @@ async function rpcStdio(s, calls) {
 }
 async function rpcHttp(s, calls) {
   let sid = null, id = 0; const out = [];
-  const ask = async (method, params, notify) => {
-    const r = await self.host.call('http.request', { url: s.url, method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', ...(sid ? { 'Mcp-Session-Id': sid } : {}), ...s.headers },
-      body: JSON.stringify(notify ? { jsonrpc: '2.0', method, params } : { jsonrpc: '2.0', id: ++id, method, params }), timeoutMs: 20000 });
+  const cat = require('./mcp-catalog');
+  let auth = await cat.authHeaders(s);
+  const ask = async (method, params, notify, again) => {
+    const r = await self.host.call('http.request', { url: s.url, method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', ...(sid ? { 'Mcp-Session-Id': sid } : {}), ...s.headers, ...auth },
+      body: JSON.stringify(notify ? { jsonrpc: '2.0', method, params } : { jsonrpc: '2.0', id: ++id, method, params }), timeoutMs: 30000 });
+    if (r.status === 401) {
+      if (s.auth && s.auth.kind === 'oauth' && !again) { auth = await cat.authHeaders(s, true); return ask(method, params, notify, true); }
+      throw new Error(s.auth ? 'Connexion refusée : reconnecte-toi.' : 'Connexion requise : clique « Se connecter ».');
+    }
+    if (r.status >= 400 && !notify) throw new Error(`HTTP ${r.status} : ${String(r.body || '').slice(0, 160)}`);
     sid = sid || (r.headers && (r.headers['mcp-session-id'] || r.headers['Mcp-Session-Id'])) || null;
     if (notify) return null;
     const txt = String(r.body || ''); const line = txt.includes('data:') ? txt.split('\n').filter((l) => l.startsWith('data:')).map((l) => l.slice(5)).pop() : txt;
@@ -290,6 +297,7 @@ function init(ctx) {
   H('mods:list', () => modsList('mods'));
   H('themes:list', () => modsList('themes').map((t) => ({ ...t, colors: t.swatch || ['#fff', '#eee', '#bf5b30'] })));
   H('mcp:list', () => mcpList());
+  require('./mcp-catalog').init(module.exports);
   H('ext:import', (kind, file) => (kind === 'skills' ? skillImport(file) : kind === 'mcp' ? mcpAdd(file.text) : modImport(kind, file)));
   H('ext:mcp-add', (cfg) => mcpAdd(cfg));
   H('ext:mcp-check', async (id) => { await mcpCheck(id); return mcpList().find((s) => s.id === id); });
@@ -321,4 +329,6 @@ function init(ctx) {
   try { if ((store.getSettings().api || {}).auto) apiStart().catch(() => {}); } catch {}
 }
 
-module.exports = { init, skillsFor, mcpTools, mcpCall, nextRun, front };
+const mcpIndex = () => readJ(reg('mcp'), {});
+const mcpSave = (idx) => writeJ(reg('mcp'), idx);
+module.exports = { init, skillsFor, mcpTools, mcpCall, nextRun, front, mcpIndex, mcpSave, mcpCheck };

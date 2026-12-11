@@ -9,6 +9,6 @@ export FABRO_DATA="${FABRO_DATA:-$(mktemp -d)}" FABRO_NO_KEYCHAIN=1 FABRO_UI_TES
 Xvfb :77 -screen 0 1360x820x24 >/dev/null 2>&1 & XP=$!
 sleep 1
 DISPLAY=:77 WEBKIT_DISABLE_DMABUF_RENDERER=1 ./src-tauri/target/debug/fabro 2>&1 | while read -r l; do
-  case "$l" in SHOT\ end) pkill -f target/debug/fabro; break ;; SHOT\ *) n=${l#SHOT }; sleep 0.4; DISPLAY=:77 import -window root "$OUT/$n.png"; echo "shot $n" ;; esac
+  case "$l" in SHOT\ log:*) echo "${l#SHOT }" ;; SHOT\ end) pkill -f target/debug/fabro; break ;; SHOT\ *) n=${l#SHOT }; sleep 0.4; DISPLAY=:77 import -window root "$OUT/$n.png"; echo "shot $n" ;; esac
 done
 kill $XP 2>/dev/null || true; pkill -f target/debug/fabro || true

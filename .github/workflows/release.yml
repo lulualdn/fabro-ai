@@ -79,6 +79,9 @@ jobs:
   installer:
     # Fabro-Installer.exe: first install, and the bridge used by 0.1/0.2 on Windows (--update).
     needs: [prepare, app]
+    # Le Mac ne bloque pas : les machines macOS de GitHub sont souvent saturées. Windows et Linux sont exigés
+    # plus bas (publish télécharge leurs installeurs, et échoue s'ils manquent).
+    if: always() && needs.prepare.result == 'success'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -104,7 +107,7 @@ jobs:
 
   publish:
     needs: [prepare, app, installer]
-    if: always() && needs.app.result == 'success' && needs.installer.result == 'success'
+    if: always() && needs.installer.result == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

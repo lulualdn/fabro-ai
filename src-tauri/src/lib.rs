@@ -1,5 +1,7 @@
 mod alt;
 mod api;
+mod oauth;
+mod web;
 mod tabby;
 mod places;
 mod relay;
@@ -45,6 +47,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_dialog::init())
+        .setup(|app| { let _ = web::APP.set(app.handle().clone()); Ok(()) })
         .register_asynchronous_uri_scheme_protocol("fabro", |_ctx, req, responder| {
             // Off the main thread: a worker's sync XHR blocks only that worker.
             std::thread::spawn(move || {
@@ -60,7 +63,7 @@ pub fn run() {
                 responder.respond(cors(Response::builder()).header("Content-Type", "application/json").body(body).unwrap());
             });
         })
-        .invoke_handler(tauri::generate_handler![host_token, boot_info, selftest_done, ui_shot, update::update_check, update::update_install, browse::browse_open, browse::open_external, places::pick_folder])
+        .invoke_handler(tauri::generate_handler![host_token, boot_info, selftest_done, ui_shot, update::update_check, update::update_install, browse::browse_open, browse::open_external, web::web_bounds, web::web_nav, web::web_go, places::pick_folder])
         .build(tauri::generate_context!())
         .expect("error while building Fabro")
         .run(|_app, ev| {

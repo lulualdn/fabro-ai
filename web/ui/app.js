@@ -32,11 +32,13 @@
         <span class="crumb" data-tauri-drag-region>${crumb()}</span><span class="sp" data-tauri-drag-region></span>
         ${S.view === 'home' ? `<button class="eph ${S.ephemeral ? 'on' : ''}" data-act="eph" title="Rien n'est écrit sur le disque, la mémoire n'est pas mise à jour">${icon('eyeOff')}Éphémère</button>` : ''}
         ${S.view === 'chat' && S.conv && !S.conv.ephemeral ? `<button class="ib" data-act="conv-menu" title="Plus">${icon('dots')}</button>` : ''}
+        <button class="ib" data-act="peek" title="Panneau d'aperçu et navigateur">${icon('layers')}</button>
         <div class="wctl">${WCTL}</div></div>
       <aside class="side">${S.sb === 'hidden' ? '' : side()}</aside>
       <main class="sheet" id="sheet"></main>
     </div>`;
     renderView();
+    if (window.FabroPeek) window.FabroPeek.attach();
   }
   function crumb() {
     if (S.view === 'chat' && S.conv) return esc(S.conv.title || 'Nouveau chat') + (S.conv.ephemeral ? '<small>Éphémère</small>' : '');
@@ -595,6 +597,7 @@
     if (link && fabro.tauri) {
       e.preventDefault();
       const ext = e.ctrlKey || e.metaKey || (S.settings.links === 'external');
+      if (!ext && S.settings.links !== 'window' && window.FabroPeek) { window.FabroPeek.web(link.href); return; }
       fabro.tauri.core.invoke(ext ? 'open_external' : 'browse_open', { url: link.href, title: link.textContent.trim().slice(0, 80) || undefined }).catch((err) => notice('Lien : ' + err));
       return;
     }
@@ -626,6 +629,7 @@
     if (a === 'new') return newChat();
     if (a === 'sb-rail') return setSb('rail');
     if (a === 'sb-full') return setSb('full');
+    if (a === 'peek') { if (window.FabroPeek) window.FabroPeek.toggle(); return; }
     if (a === 'eph') { S.ephemeral = !S.ephemeral; t.classList.toggle('on', S.ephemeral); return; }
     if (a === 'send') return sendMsg();
     if (a === 'stop') return fabro.invoke('chat:stop', S.conv.id);
