@@ -8,9 +8,18 @@
     // Tauri: fabro://localhost/ on Linux/macOS, http://fabro.localhost/ on Windows.
     try { return T.core.convertFileSrc('', 'fabro'); } catch { return 'fabro://localhost/'; }
   };
+  let tokenP = null, base = null;
+  const token = () => (tokenP = tokenP || T.core.invoke('host_token'));
+  // Main-thread host call (async only): accounts at boot, before the core worker exists.
+  async function host(op, a) {
+    if (!base) { base = schemeBase(); if (!base.endsWith('/')) base += '/'; }
+    const r = await (await fetch(base + 'host', { method: 'POST', body: JSON.stringify({ t: await token(), op, a: a || {} }) })).json();
+    if (!r.ok) throw Object.assign(new Error(r.error), { code: (/^([A-Z_]+)/.exec(r.error || '') || [])[1] });
+    return r.v;
+  }
   function start(modules) {
     ready = new Promise(async (resolve, reject) => {
-      const token = await T.core.invoke('host_token');
+      const tok = await token();
       const info = await T.core.invoke('boot_info');
       worker = new Worker('core/worker.js');
       worker.onmessage = (m) => {
@@ -21,13 +30,13 @@
         if (d.ok) p.resolve(d.v); else p.reject(Object.assign(new Error(d.error), { code: d.code }));
       };
       worker.onerror = (e) => reject(new Error(e.message));
-      let base = schemeBase(); if (!base.endsWith('/')) base += '/';
-      worker.postMessage({ init: { base, token, version: info.version, modules } });
+      let b = schemeBase(); if (!b.endsWith('/')) b += '/';
+      worker.postMessage({ init: { base: b, token: tok, version: info.version, modules } });
     });
     return ready;
   }
   window.fabro = {
-    start,
+    start, host,
     invoke: async (ch, ...args) => { await ready; const id = ++seq; return new Promise((resolve, reject) => { pending.set(id, { resolve, reject }); worker.postMessage({ id, ch, args }); }); },
     on: (ev, f) => { (listeners.get(ev) || listeners.set(ev, []).get(ev)).push(f); return () => listeners.set(ev, listeners.get(ev).filter((x) => x !== f)); },
     tauri: T,

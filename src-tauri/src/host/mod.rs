@@ -29,6 +29,8 @@ pub fn dispatch(body: &[u8]) -> Value {
         Some(("http", f)) => http::call(f, a),
         Some(("sys", f)) => crate::sys::call(f, a),
         Some(("db", f)) => crate::db::call(f, a),
+        Some(("acct", f)) => crate::accounts::call(f, a),
+        Some(("migrate", f)) => crate::migrate::call(f, a),
         _ => Err(format!("unknown op {op}")),
     };
     match res {

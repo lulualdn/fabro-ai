@@ -1,4 +1,6 @@
+mod accounts;
 mod db;
+mod migrate;
 mod host;
 mod paths;
 mod sys;

@@ -43,3 +43,22 @@ self.ipc.handle('selftest:run', async () => {
   fs.rmSync(dir, { recursive: true, force: true });
   return res;
 });
+
+// Storage ported from 0.2 (db.js + store.js on SQLite).
+self.ipc.handle('selftest:store', async () => {
+  const res = [];
+  const ok = (name, cond, extra) => res.push({ name, ok: !!cond, extra });
+  try {
+    const db = require('./store/db');
+    const st = require('./store/settings');
+    db.saveConversation({ id: 'st1', title: 'Test élève', messages: [{ role: 'user', content: 'bonjour le monde' }] });
+    const found = db.searchConversations('eleve');
+    ok('db conversations + fts', found.some((r) => r.id === 'st1'), found.length);
+    db.deleteConversation('st1');
+    st.setSettings({ language: 'fr', engine: { ctx: 12288 } });
+    st.reset();
+    const s = st.getSettings();
+    ok('settings (compte + machine)', s.language === 'fr' && s.engine.ctx === 12288 && s.gen.temperature === 0.7);
+  } catch (e) { ok('store', false, e.stack || e.message); }
+  return res;
+});
