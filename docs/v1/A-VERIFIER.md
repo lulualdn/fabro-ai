@@ -33,3 +33,8 @@
 - Tâches automatiques : créer une tâche à 2 min d'ici en mode Chat, laisser Fabro ouvert, vérifier la notification et le chat créé.
 - Extensions : importer un SKILL.md (puis écrire /nom-du-skill dans un chat), un thème .json, un mcp.json de Claude Desktop ; « Tester » un serveur MCP (npx doit être installé), puis une demande en Agent Basic qui l'utilise.
 - Artefacts : importer une page HTML qui appelle `fabro.ai.chat("…")`, accepter la demande d'accès, voir la réponse.
+
+## 0.5.1
+
+- Indicateur pixelisé autour de l'icône du modèle : se remplit pendant le chargement, deux pixels tournent pendant la réflexion / recherche, une traînée tourne pendant l'écriture (plus vite si le modèle écrit vite) avec les tok/s en direct.
+- Liens des réponses : s'ouvrent dans une fenêtre Fabro avec une barre (Réduire, Ouvrir dans mon navigateur, Fermer). Ctrl + clic : ton navigateur. Réglage dans Apparence › Liens. Vérifier les 3 boutons sous WebView2.

@@ -1,4 +1,5 @@
 mod api;
+mod browse;
 mod accounts;
 mod db;
 mod download;
@@ -51,7 +52,7 @@ pub fn run() {
                 responder.respond(cors(Response::builder()).header("Content-Type", "application/json").body(body).unwrap());
             });
         })
-        .invoke_handler(tauri::generate_handler![host_token, boot_info, selftest_done, ui_shot, update::update_check, update::update_install])
+        .invoke_handler(tauri::generate_handler![host_token, boot_info, selftest_done, ui_shot, update::update_check, update::update_install, browse::browse_open, browse::open_external])
         .build(tauri::generate_context!())
         .expect("error while building Fabro")
         .run(|_app, ev| {

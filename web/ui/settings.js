@@ -45,6 +45,7 @@
     return head('Apparence')
       + group('Couleurs', `<div class="segs">${opt('t', 'auto', 'Automatique', t)}${opt('t', 'light', 'Clair', t)}${opt('t', 'dark', 'Sombre', t)}</div>`)
       + group('Style', `<div class="segs">${opt('s', '', 'Fabro', skin)}${opt('s', 'cli', 'Terminal (clavier)', skin)}${(get('themes.installed', [])).map((x) => opt('s', 'mod:' + x.id, C.esc(x.name), skin)).join('')}</div><p class="meta">D'autres styles dans Extensions › Thèmes.</p>`)
+      + group('Liens', `<div class="list">${field('links', get('links', 'inside'), 'Ouvrir les liens', { options: [['inside', 'Dans Fabro (barre : Réduire, Ouvrir dans mon navigateur)'], ['external', 'Dans mon navigateur']], help: 'Ctrl + clic ouvre toujours dans ton navigateur.' })}</div>`)
       + group('Mouvement', `<div class="list">${field('motionLevel', get('motionLevel', 'normal'), 'Animations', { options: [['off', 'Aucune'], ['calm', 'Discrètes'], ['normal', 'Normales']] })}</div>`)
       + group('', adv('look', `<div class="list">${range('uiScale', get('uiScale', 100), 'Taille de l\'interface', 85, 125, 5, (v) => v + ' %')}
         ${field('fontUi', get('fontUi', ''), 'Police de l\'interface', { ph: 'par défaut', w: 160 })}

@@ -118,7 +118,18 @@
     el.innerHTML = `<div class="content" id="scroll"><div class="col" id="msgs">${c.messages.map(msgHtml).join('')}</div></div>
       <div id="notice-slot"></div><div class="dock">${composer(1, 'Réponds…')}</div>`;
     hookComposer(); scrollEnd(true);
+    hookPulse();
   }
+  // Pixel indicator around the answering model's icon (ui/pulse.js): loading, thinking, writing + live tok/s.
+  let pulseState = 'loading';
+  function hookPulse() {
+    if (!window.FabroPulse) return;
+    if (!(S.streaming && S.conv && S.streaming === S.conv.id)) return window.FabroPulse.stop(true);
+    const by = $$('#msgs .msg:not(.user) .by').pop(); if (!by) return;
+    window.FabroPulse.attach(by.querySelector('.mico'), by.querySelector('small'));
+    window.FabroPulse.set(pulseState);
+  }
+  const pulse = (st) => { pulseState = st; if (window.FabroPulse) window.FabroPulse.set(st); };
   function msgHtml(m, i) {
     if (m.role === 'user') return `<div class="msg user"><div class="b">${esc(m.content).replace(/\n/g, '<br>')}</div></div>`;
     const p = preset(m.model || S.model);
@@ -208,14 +219,17 @@
     if (d.debug) { m.debug = d.debug; if (S.settings.debug && !S.streaming) render(); return; }
     if (d.agent) { m.agent = d.agent; paintAgent(m); return; }
     if (d.tool) return;
-    if (d.tok) { m.content += d.tok; pend = m.content; if (!raf) raf = requestAnimationFrame(paint); return; }
+    if (d.thinking) { pulse('thinking'); return; }
+    if (d.tok) { if (window.FabroPulse) { pulseState = 'writing'; window.FabroPulse.tok(); } m.content += d.tok; pend = m.content; if (!raf) raf = requestAnimationFrame(paint); return; }
     if (d.learned) { notice(`Fabro a retenu ${d.learned} chose${d.learned > 1 ? 's' : ''} sur toi. Tu peux le voir dans Mon Fabro.`); return; }
+    if (d.status === 'summarizing' || d.status === 'searching') pulse('thinking');
     if (d.status === 'summarizing') { const by = $$('.msg .by small').pop(); if (by) by.textContent = 'résumé de la conversation…'; return; }
     if (d.status === 'searching') { const by = $$('.msg .by small').pop(); if (by) by.textContent = 'recherche sur le web…'; return; }
-    if (d.status === 'loading' || d.status === 'thinking') { const by = $$('.msg .by small').pop(); if (by) by.textContent = d.status === 'loading' ? 'chargement du modèle…' : ''; return; }
+    if (d.status === 'loading' || d.status === 'thinking') { pulse(d.status); const by = $$('.msg .by small').pop(); if (by) by.textContent = d.status === 'loading' ? 'chargement du modèle…' : ''; return; }
     if (d.status === 'done' || d.status === 'error') {
       if (d.tokS) m.tokS = d.tokS; if (d.stopped) m.stopped = true; if (d.error) m.error = d.error; if (d.final) m.content = d.final;
       if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      if (window.FabroPulse) window.FabroPulse.stop(); pulseState = 'loading';
       S.streaming = null; render(); refreshConvs();
       if (d.status === 'done' && c.messages.length === 2 && !c.ephemeral) maybeFeedback();
       if (d.learned) notice(`Fabro a retenu ${d.learned} chose${d.learned > 1 ? 's' : ''} sur toi (Mon Fabro).`);
@@ -489,6 +503,13 @@
   document.addEventListener('click', async (e) => {
     const w = e.target.closest('[data-w]');
     if (w && win) { const k = w.dataset.w; if (k === 'min') win.minimize(); else if (k === 'max') win.toggleMaximize(); else win.close(); return; }
+    const link = e.target.closest('a[href^="http"]');
+    if (link && fabro.tauri) {
+      e.preventDefault();
+      const ext = e.ctrlKey || e.metaKey || (S.settings.links === 'external');
+      fabro.tauri.core.invoke(ext ? 'open_external' : 'browse_open', { url: link.href, title: link.textContent.trim().slice(0, 80) || undefined }).catch((err) => notice('Lien : ' + err));
+      return;
+    }
     const t = e.target.closest('[data-act],[data-go],[data-conv],[data-idea],[data-quick],[data-tab],[data-install],[data-hfi],[data-use],[data-set],[data-theme-t],[data-theme-s]');
     if (!t) return;
     const a = t.dataset.act;

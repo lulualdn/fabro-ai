@@ -402,3 +402,10 @@ pre.dbg { white-space: pre-wrap; font-size: 12px; background: var(--surface-2, #
   .empty { color: var(--muted); font-size: var(--fs-sm); }
   /* Thème Halloween (optionnel) */
   [data-skin="halloween"] .win { --bg: #1b1320; --panel: #140e18; --elev: #241a2b; --elev-2: #2a1f31; --text: #f3e9f5; --text-2: #d8c7dd; --muted: #a892ae; --faint: #6f5a76; --border: #33263b; --border-strong: #4a3754; --hover: rgba(242,139,48,.08); --accent: #f28b30; --accent-text: #f6a35a; --accent-soft: rgba(242,139,48,.14); --bubble: #2a1f31; --code-bg: #241a2b; }
+  /* Indicateur pixelisé autour de l'icône du modèle */
+  .pulse-host { position: relative; overflow: visible !important; }
+  .pulse { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none; image-rendering: pixelated; transition: opacity .35s; }
+  .pulse.out { opacity: 0; }
+  .msg .by small { font-variant-numeric: tabular-nums; }
+  .msg .by { overflow: visible; }
+  .msg .by .pulse-host { margin: 0 6px; }
