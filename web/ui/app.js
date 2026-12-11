@@ -22,7 +22,7 @@
   function render() {
     const root = $('#app');
     root.innerHTML = `<div class="win" data-sb="${S.sb}">
-      <div class="tb-l" data-tauri-drag-region>${S.sb === 'hidden' ? '' : `<div class="brand" data-tauri-drag-region><img class="logo" src="ui/logo.svg" alt=""><span>Fabro</span></div>
+      <div class="tb-l" data-tauri-drag-region>${S.sb === 'hidden' ? '' : `<div class="brand" data-tauri-drag-region><img class="logo" src="ui/logo.png" alt=""><span>Fabro</span></div>
         <button class="ib collapse" data-act="sb-rail" title="Réduire la barre">${icon('panel')}</button>${S.sb === 'rail' ? `<button class="ib" data-act="sb-full" title="Déployer la barre">${icon('panel')}</button>` : ''}`}</div>
       <div class="tb-r" data-tauri-drag-region>${S.sb === 'hidden' ? `<button class="ib" data-act="sb-full" title="Afficher la barre (Ctrl B)">${icon('panel')}</button><button class="ib" data-act="new" title="Nouveau chat">${icon('edit')}</button>` : ''}
         <span class="crumb" data-tauri-drag-region>${crumb()}</span><span class="sp" data-tauri-drag-region></span>
@@ -400,7 +400,7 @@
   }
   async function acctMenu(btn) {
     const st = await fabro.host('acct.status');
-    const p = pop(btn, `<div class="cloud"><div class="ct"><img class="fl" src="ui/logo.svg" alt=""><span><b>Compte Fabro</b><small>Pas connecté</small></span></div>
+    const p = pop(btn, `<div class="cloud"><div class="ct"><img class="fl" src="ui/logo.png" alt=""><span><b>Compte Fabro</b><small>Pas connecté</small></span></div>
       <p>Il faut un compte Fabro pour publier tes artefacts et pour utiliser Fabro Anywhere. Tes chats restent sur ton ordinateur.</p>
       <div class="ca"><button class="btn pri" disabled title="Bientôt">Se connecter</button><button class="btn" disabled title="Bientôt">Créer un compte</button></div></div>
       <div class="lbl">Comptes sur cet ordinateur</div>
@@ -426,7 +426,7 @@
   function picker(add, focusId) {
     fabro.host('acct.status').then((st) => {
       const sc = document.createElement('div'); sc.className = 'scrim picker';
-      sc.innerHTML = `<div class="dialog"><div class="hd"><img src="ui/logo.svg" style="width:36px;height:36px" alt=""><h3>${add ? 'Ajouter un compte' : 'Qui utilise Fabro ?'}</h3></div>
+      sc.innerHTML = `<div class="dialog"><div class="hd"><img src="ui/logo.png" style="width:36px;height:36px" alt=""><h3>${add ? 'Ajouter un compte' : 'Qui utilise Fabro ?'}</h3></div>
         ${add ? `<p>Chaque compte a ses chats, sa mémoire et ses réglages. Les modèles sont partagés.</p><input class="search-in" id="nm" placeholder="Prénom" maxlength="40"><input class="search-in" id="pw" type="password" placeholder="Mot de passe (facultatif)">
           <div class="actions"><button class="btn" data-x>Annuler</button><button class="btn pri" data-create>Créer</button></div>`
         : `<div class="list">${st.accounts.map((a) => `<button class="li" data-id="${a.id}" style="width:100%"><span class="av sm">${esc(a.name[0]).toUpperCase()}</span><span>${esc(a.name)}</span><span class="sp"></span>${a.hasPassword ? icon('lock') : ''}</button>`).join('')}</div>
@@ -531,7 +531,7 @@
   async function firstRun() {
     const steps = ['Carte graphique et mémoire', 'Vitesse du processeur', 'Vitesse du disque', 'Choix du modèle'];
     const sc = document.createElement('div'); sc.className = 'scrim picker';
-    sc.innerHTML = `<div class="dialog fr"><div class="hd"><img src="ui/logo.svg" style="width:36px;height:36px" alt=""><h3>Je règle Fabro pour ton ordinateur</h3></div>
+    sc.innerHTML = `<div class="dialog fr"><div class="hd"><img src="ui/logo.png" style="width:36px;height:36px" alt=""><h3>Je règle Fabro pour ton ordinateur</h3></div>
       <p>Ça prend une vingtaine de secondes. Rien ne part en ligne.</p><ol class="steps">${steps.map((t, i) => `<li data-s="${i}">${t}</li>`).join('')}</ol></div>`;
     document.body.appendChild(sc);
     const off = fabro.on('firstrun', (d) => { $$('[data-s]', sc).forEach((li) => { const k = +li.dataset.s; li.className = k < d.i ? 'done' : k === d.i ? 'cur' : ''; }); });
