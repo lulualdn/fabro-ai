@@ -1,0 +1,47 @@
+mod db;
+mod host;
+mod paths;
+mod sys;
+
+use tauri::http::{Response, StatusCode};
+
+#[tauri::command]
+fn host_token() -> String { host::TOKEN.clone() }
+
+#[tauri::command]
+fn boot_info() -> serde_json::Value {
+    serde_json::json!({ "version": env!("CARGO_PKG_VERSION"), "platform": sys::platform(), "selftest": std::env::var("FABRO_SELFTEST").is_ok() })
+}
+
+#[tauri::command]
+fn selftest_done(app: tauri::AppHandle, report: serde_json::Value) {
+    let fails = report.as_array().map(|l| l.iter().filter(|r| r["ok"] != true).count()).unwrap_or(1);
+    println!("SELFTEST {}", serde_json::to_string(&report).unwrap_or_default());
+    app.exit(if fails == 0 { 0 } else { 1 });
+}
+
+pub fn run() {
+    db::init_extensions();
+    tauri::Builder::default()
+        .register_asynchronous_uri_scheme_protocol("fabro", |_ctx, req, responder| {
+            // Off the main thread: a worker's sync XHR blocks only that worker.
+            std::thread::spawn(move || {
+                let cors = |b: tauri::http::response::Builder| b
+                    .header("Access-Control-Allow-Origin", "*")
+                    .header("Access-Control-Allow-Headers", "*")
+                    .header("Access-Control-Allow-Methods", "POST, OPTIONS");
+                if req.method() == "OPTIONS" {
+                    return responder.respond(cors(Response::builder()).status(StatusCode::NO_CONTENT).body(Vec::new()).unwrap());
+                }
+                let out = host::dispatch(req.body());
+                let body = serde_json::to_vec(&out).unwrap_or_default();
+                responder.respond(cors(Response::builder()).header("Content-Type", "application/json").body(body).unwrap());
+            });
+        })
+        .invoke_handler(tauri::generate_handler![host_token, boot_info, selftest_done])
+        .build(tauri::generate_context!())
+        .expect("error while building Fabro")
+        .run(|_app, ev| {
+            if let tauri::RunEvent::Exit = ev { host::proc::kill_all(); db::close_all(); }
+        });
+}

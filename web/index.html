@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fabro</title>
+<style>html,body{margin:0;height:100%;background:#f6f3ee;color:#1d1d1f;font:14px system-ui,sans-serif}@media (prefers-color-scheme:dark){html,body{background:#15171c;color:#e8e6e1}}#app{height:100%}</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="boot.js"></script>
+<script>
+  // 0.3 skeleton: the new UI arrives after the mockup is approved.
+  const t0 = performance.now();
+  fabro.start(['./selftest.js']).then(() => {
+    document.getElementById('app').textContent = `Fabro 0.3 — cœur prêt en ${Math.round(performance.now() - t0)} ms`;
+    fabro.tauri.core.invoke('boot_info').then((i) => { if (i.selftest) fabro.invoke('selftest:run').then((r) => fabro.tauri.core.invoke('selftest_done', { report: [{ name: 'boot', ok: true, extra: Math.round(performance.now()) + ' ms' }, ...r] }), (e) => fabro.tauri.core.invoke('selftest_done', { report: [{ name: 'run', ok: false, extra: e.message }] })); });
+  }, (e) => { document.getElementById('app').textContent = 'Erreur au démarrage : ' + e.message; });
+</script>
+</body>
+</html>

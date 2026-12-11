@@ -1,0 +1,45 @@
+// Checks every shim against the real Rust host. Run with FABRO_SELFTEST=1 (prints the report and quits).
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const crypto = require('crypto');
+const { DatabaseSync } = require('node:sqlite');
+const { spawn } = require('child_process');
+const { app } = require('electron');
+
+self.ipc.handle('selftest:run', async () => {
+  const res = [];
+  const ok = (name, cond, extra) => res.push({ name, ok: !!cond, extra });
+  const t = async (name, f) => { try { await f(); } catch (e) { ok(name, false, String(e.message || e)); } };
+  const dir = path.join(app.getPath('userData'), 'selftest');
+  await t('fs sync', () => {
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'a.txt'), 'héllo');
+    ok('fs sync', fs.readFileSync(path.join(dir, 'a.txt'), 'utf8') === 'héllo' && fs.existsSync(dir) && fs.readdirSync(dir).includes('a.txt'));
+  });
+  await t('fs binary', async () => {
+    await fs.promises.writeFile(path.join(dir, 'b.bin'), Buffer.from([0, 1, 255]));
+    const b = await fs.promises.readFile(path.join(dir, 'b.bin'));
+    ok('fs binary', b.length === 3 && b[2] === 255);
+  });
+  await t('fs scope', () => { let denied = false; try { fs.readFileSync(os.platform() === 'win32' ? 'C:\\Windows\\win.ini' : '/etc/hostname', 'utf8'); } catch (e) { denied = e.code === 'EACCES'; } ok('fs scope', denied); });
+  await t('sqlite', () => {
+    const db = new DatabaseSync(path.join(dir, 't.sqlite'));
+    db.exec("DROP TABLE IF EXISTS x; CREATE TABLE x (id INTEGER PRIMARY KEY, s TEXT, b BLOB); CREATE VIRTUAL TABLE IF NOT EXISTS f USING fts5(body)");
+    db.prepare('INSERT INTO x (s, b) VALUES (?, ?)').run('un', new Uint8Array(new Float32Array([1.5]).buffer));
+    const r = db.prepare('SELECT * FROM x WHERE s = :s').get({ s: 'un' });
+    const v = db.prepare('SELECT vec_version() v').get();
+    ok('sqlite', r && new Float32Array(r.b.buffer)[0] === 1.5 && /^v/.test(v.v), v.v);
+  });
+  await t('spawn', () => new Promise((resolve) => {
+    const cp = os.platform() === 'win32' ? spawn('cmd', ['/c', 'echo', 'pong']) : spawn('sh', ['-c', 'read x; echo "p$x"']);
+    let out = ''; cp.stdout.on('data', (d) => { out += d; });
+    if (os.platform() !== 'win32') cp.stdin.end('ong\n');
+    cp.on('close', (code) => { ok('spawn', /pong/.test(out) && code === 0, out.trim()); resolve(); });
+    cp.on('error', (e) => { ok('spawn', false, e.message); resolve(); });
+  }));
+  await t('crypto', () => ok('crypto', crypto.createHash('sha256').update('abc').digest('hex') === 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'));
+  await t('specs', () => { const s = self.host.callSync('sys.specs'); ok('specs', s.ramGB > 0 && s.cpu.threads > 0, `${s.cpu.model}, ${s.ramGB} Go, ${s.accel}`); });
+  fs.rmSync(dir, { recursive: true, force: true });
+  return res;
+});
