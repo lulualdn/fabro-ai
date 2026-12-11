@@ -260,3 +260,5 @@
 .mico.gen svg { width: 60%; height: 60%; }
 .mlbl { padding: 4px 10px; font-size: var(--fs-xs); color: var(--faint); }
 .li .meta { color: var(--faint); font-size: var(--fs-xs); margin-right: 8px; }
+.hfq { flex: 1; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; background: var(--bg); color: var(--text); font: inherit; margin-right: 8px; }
+.btn svg { vertical-align: -3px; }

@@ -19,6 +19,7 @@ let inited = false;
 async function init() {
   if (inited) return; inited = true;
   store.init(); db.init();
+  try { const r = require('./migrate-artifacts').convertOnce(); if (r.done || r.failed) console.log('kit', r); } catch (e) { console.warn('kit', e.message); }
   models.init((d) => self.ui('dl', d));
   await engine.init((s) => self.ui('engine', s));
 }
@@ -170,6 +171,15 @@ async function send({ convId, text, model = PRESETS.default, mode = 'chat', ephe
 
 // ── Handlers ────────────────────────────────────────────────────────────────
 H('models:others', async (force) => { await init(); await scanOthers(force); return otherModels(); });
+H('models:search', async (q) => { await init(); return (await models.searchRich(String(q || '').slice(0, 80), { limit: 12 })).filter((m) => !m.gated && !/asr|embed|rerank|guard|tts|whisper|mmproj|vision-encoder/i.test(m.repo)).map((m) => ({ repo: m.repo, downloads: m.downloads })); });
+// Any GGUF repo from Hugging Face: the quant the catalog prefers for this computer.
+H('models:installRepo', async (repo) => {
+  await init();
+  const r = await models.repoFiles(repo);
+  const f = r.files.find((x) => x.file === r.preferred) || r.files[0];
+  if (!f) throw new Error('Pas de fichier GGUF utilisable dans ce dépôt.');
+  return models.download({ repo, file: f.file });
+});
 H('app:init', async () => { await init(); return { settings: store.getSettings(), presets: PRESETS }; });
 H('models:fabro', async () => { await init(); return fabroModels(); });
 H('models:install', async (key) => { await init(); return install(key); });

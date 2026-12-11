@@ -1,8 +1,8 @@
-// Voice mode, the pure parts (src/renderer/voice-core.js) in plain node: end of speech, pre-roll, echo gate,
+// Voice mode, the pure parts (web/ui/kept/voice-core.js) in plain node: end of speech, pre-roll, echo gate,
 // chunking of a streamed answer, spoken form (no markdown / code / links / emoji, dates and units in words).
 // Run: node scripts/voice-test.js
 const assert = require('assert');
-const V = require('../src/renderer/voice-core.js');
+const V = require('../web/ui/kept/voice-core.js');
 let n = 0; const ok = (name, fn) => { fn(); n++; console.log('  ✓ ' + name); };
 
 // synthetic 16 kHz signal: noise floor, then a "voice", then silence

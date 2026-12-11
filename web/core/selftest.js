@@ -39,6 +39,10 @@ self.ipc.handle('selftest:run', async () => {
     cp.on('error', (e) => { ok('spawn', false, e.message); resolve(); });
   }));
   await t('crypto', () => ok('crypto', crypto.createHash('sha256').update('abc').digest('hex') === 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'));
+  await t('kit convert', () => {
+    const page = require('./kitconv/runtime').page('<div class="k-card"><h1>Vieux</h1><i data-icon="star"></i></div>', { legacy: true, type: 'document' });
+    ok('kit convert', /<html/i.test(page) && page.length > 2000 && /k-card/.test(page), page.length + ' octets');
+  });
   await t('specs', () => { const s = self.host.callSync('sys.specs'); ok('specs', s.ramGB > 0 && s.cpu.threads > 0, `${s.cpu.model}, ${s.ramGB} Go, ${s.accel}`); });
   fs.rmSync(dir, { recursive: true, force: true });
   return res;

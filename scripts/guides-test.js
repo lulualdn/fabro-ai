@@ -5,8 +5,8 @@ const fs = require('fs');
 const path = require('path');
 const g = require('../src/main/kit/guide');
 const parse = require('../src/main/kit/artparse');
-const legacy = require('../src/main/kit/legacy');
-const runtime = require('../src/main/kit/runtime');
+const legacy = require('../web/core/kitconv/legacy');
+const runtime = require('../web/core/kitconv/runtime');
 
 let n = 0; const ok = (m) => { n++; console.log('✓', m); };
 

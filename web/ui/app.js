@@ -190,7 +190,7 @@
   fabro.on('dl', (d) => {
     const st = S.dl[d.id]; if (!st && !(d.model)) return;
     const key = st ? st.key : null;
-    if (d.status === 'done' || d.status === 'verified') { $$('.install-card').forEach((x) => x.remove()); notice(`${key ? preset(key).name : 'Modèle'} est installé.`); loadModels().then(() => { if (S.view === 'settings') renderView(); }); return; }
+    if (d.status === 'done' || d.status === 'verified') { $$('.install-card').forEach((x) => x.remove()); notice(`${st && st.name ? st.name : key ? preset(key).name : 'Modèle'} est installé.`); loadModels().then(() => { if (S.view === 'settings') renderView(); }); return; }
     if (d.status === 'error') { notice('Téléchargement interrompu : ' + (d.error || '')); return; }
     const pct = d.total ? Math.round(d.received / d.total * 100) : 0;
     $$(`[data-prog="${key}"]`).forEach((e) => { e.textContent = `${pct} %`; });
@@ -245,7 +245,8 @@
       <div class="list">${(S.others || []).map((m) => `<div class="li">${mico(m.key, 'sm')}<span>${esc(m.name)}</span><span class="sp"></span><span class="meta">${esc(m.source)} · ${String(m.sizeGB).replace('.', ',')} Go</span>${m.key === S.model ? '<span class="tag">utilisé</span>' : `<button class="btn" data-use="${esc(m.key)}">Utiliser</button>`}</div>`).join('')
         || '<div class="li"><span class="meta">Aucun modèle Ollama ou LM Studio trouvé sur cet ordinateur.</span></div>'}
         <div class="li"><span>Chercher à nouveau dans Ollama et LM Studio</span><span class="sp"></span><button class="btn" data-act="rescan">${icon('refresh')}Chercher</button></div>
-        <div class="li"><span>Chercher un modèle sur Hugging Face…</span><span class="sp"></span><span class="meta">bientôt</span></div></div></div>`;
+        <div class="li"><input class="hfq" id="hfq" placeholder="Chercher un modèle GGUF sur Hugging Face…"><button class="btn" data-act="hf">${icon('search')}Chercher</button></div></div>
+      <div class="list" id="hfres"></div></div>`;
   }
   // Context slider: log scale 4k → 1M. Beyond native: greyed. Beyond VRAM: hatched + warning.
   function hookSlider() {
@@ -389,9 +390,18 @@
   document.addEventListener('click', async (e) => {
     const w = e.target.closest('[data-w]');
     if (w && win) { const k = w.dataset.w; if (k === 'min') win.minimize(); else if (k === 'max') win.toggleMaximize(); else win.close(); return; }
-    const t = e.target.closest('[data-act],[data-go],[data-conv],[data-idea],[data-tab],[data-install],[data-use],[data-set],[data-theme-t],[data-theme-s]');
+    const t = e.target.closest('[data-act],[data-go],[data-conv],[data-idea],[data-tab],[data-install],[data-hfi],[data-use],[data-set],[data-theme-t],[data-theme-s]');
     if (!t) return;
     const a = t.dataset.act;
+    if (a === 'hf') {
+      const q = $('#hfq').value.trim(); if (!q) return;
+      const box = $('#hfres'); box.innerHTML = '<div class="li"><span class="meta">Recherche…</span></div>';
+      try {
+        const l = await fabro.invoke('models:search', q);
+        box.innerHTML = l.map((m) => `<div class="li"><span>${esc(m.repo)}</span><span class="sp"></span><span class="meta">${m.downloads.toLocaleString('fr-FR')} téléchargements</span><span data-prog="${esc(m.repo)}"></span><button class="btn" data-hfi="${esc(m.repo)}">Installer</button></div>`).join('') || '<div class="li"><span class="meta">Rien trouvé.</span></div>';
+      } catch (err) { box.innerHTML = `<div class="li"><span class="meta">Hugging Face ne répond pas (${esc(err.message)}).</span></div>`; }
+      return;
+    }
     if (a === 'rescan') { t.disabled = true; S.others = await fabro.invoke('models:others', true).catch(() => []); notice(S.others.length ? `${S.others.length} modèle(s) trouvé(s).` : 'Aucun modèle trouvé.'); return renderView(); }
     if (a === 'conv-menu') { e.stopPropagation(); return convMenu(t, t.dataset.id || (S.conv && S.conv.id)); }
     if (t.dataset.conv) return openConv(t.dataset.conv);
@@ -399,6 +409,7 @@
     if (t.dataset.idea) { const ta = $('#input'); ta.value = t.dataset.idea + ' : '; ta.focus(); return; }
     if (t.dataset.tab) { setTab = t.dataset.tab; return renderView(); }
     if (t.dataset.install) return startInstall(t.dataset.install);
+    if (t.dataset.hfi) { const repo = t.dataset.hfi; t.remove(); try { const id = await fabro.invoke('models:installRepo', repo); S.dl[id] = { key: repo, name: repo.split('/')[1] }; } catch (err) { notice('Téléchargement impossible : ' + err.message); } return; }
     if (t.dataset.use) { S.model = t.dataset.use; save(); return renderView(); }
     if (t.dataset.themeT) { localStorage.setItem('fabro.theme', t.dataset.themeT); applyTheme(); return renderView(); }
     if (t.dataset.themeS != null) { localStorage.setItem('fabro.skin', t.dataset.themeS); applyTheme(); return renderView(); }

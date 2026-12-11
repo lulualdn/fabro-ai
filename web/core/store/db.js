@@ -214,6 +214,7 @@ function counts() {
 function close() { try { db && db.close(); } catch {} db = null; }
 
 module.exports = {
+  q,
   init, close, counts, saveConversation, getConversation, listConversations, patchConversation, deleteConversation, searchConversations,
   listMemories, addMemory, updateMemory, deleteMemory, clearMemories, saveArtifact, getArtifact, listArtifacts, deleteArtifact,
   saveProject, getProject, listProjects, deleteProject, listProjectFiles, addProjectFile, setProjectFile, deleteProjectFile,
