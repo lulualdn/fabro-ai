@@ -1,3 +1,4 @@
+mod api;
 mod accounts;
 mod db;
 mod download;

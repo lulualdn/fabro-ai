@@ -1,8 +1,9 @@
 // One call to the local llama-server (OpenAI-compatible). Streams when onTok is given.
-async function complete(port, { messages, temperature = 0.6, reasoning, maxTokens, signal, onTok, onThink, json = false }) {
+async function complete(port, { messages, temperature = 0.6, reasoning, maxTokens, signal, onTok, onThink, json = false, sampling }) {
   const body = { messages, stream: !!onTok, temperature, stream_options: onTok ? { include_usage: true } : undefined };
   if (reasoning) body.reasoning_effort = reasoning; else body.chat_template_kwargs = { enable_thinking: false }; // Qwen3-style templates: no hidden thinking for short roles
   if (maxTokens) body.max_tokens = maxTokens;
+  if (sampling) for (const [k, v] of Object.entries(sampling)) if (v !== null && v !== undefined && v !== '') body[k] = v;
   if (json) body.response_format = { type: 'json_object' };
   const t0 = performance.now();
   const r = await fetch(`http://127.0.0.1:${port}/v1/chat/completions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });

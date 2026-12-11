@@ -17,6 +17,8 @@ require('./firstrun');
 const PRESETS = JSON.parse(res.text(__dirname, '../presets/fabro-models.json'));
 const byKey = (k) => PRESETS.models.find((m) => m.key === k);
 const running = new Map(); // convId -> AbortController
+const doneHooks = new Map(); // convId -> [fn] (tasks: notify when finished)
+const onDone = (id, f) => { if (!running.has(id)) return f(); (doneHooks.get(id) || doneHooks.set(id, []).get(id)).push(f); };
 const H = (ch, fn) => self.ipc.handle(ch, (_e, ...a) => fn(...a));
 
 let inited = false;
@@ -43,10 +45,33 @@ async function otherModels() {
     .map((m) => ({ key: 'x:' + m.id, localId: m.id, name: m.name || m.file, source: SRC[m.source] || (m.imported ? 'Dossier' : 'Hugging Face'),
       sizeGB: +((m.sizeBytes || 0) / 1e9).toFixed(1), nativeCtx: m.ctxTrain || 8192, moe: !!m.moe, untested: true }));
 }
+// Réglages › Modèles › Régler : values chosen by the user for one model, on top of its preset.
+function withCfg(p, settings = store.getSettings()) {
+  const c = (settings.modelCfg || {})[p.key]; if (!c) return p;
+  const n = (v) => (v === '' || v === null || v === undefined ? undefined : +v);
+  const q = { ...p };
+  if (n(c.temp) !== undefined) q.temperature = n(c.temp);
+  if (c.reasoning) q.reasoning = c.reasoning;
+  if (c.system) q.userSystem = String(c.system);
+  if (n(c.maxTokens)) q.maxTokens = n(c.maxTokens);
+  q.sampling = { top_p: n(c.topP), top_k: n(c.topK), min_p: n(c.minP), repeat_penalty: n(c.repeat), seed: n(c.seed) };
+  const eng = {};
+  if (n(c.gpuLayers) !== undefined) eng.gpuLayers = n(c.gpuLayers);
+  if (n(c.threads)) eng.userThreads = n(c.threads);
+  if (n(c.batch)) eng.batch = n(c.batch);
+  if (n(c.ubatch)) eng.ubatch = n(c.ubatch);
+  if (c.kv && c.kv !== 'auto') eng.kvType = c.kv;
+  if (c.flash === false) eng.flashAttn = 'off';
+  if (c.moeCpu && c.moeCpu !== 'auto') eng.cpuMoe = c.moeCpu === 'all' ? 'on' : 'off';
+  if (c.mlock) eng.mlock = true;
+  if (c.args) eng.extraArgs = c.args;
+  q.engineOpts = eng;
+  return q;
+}
 async function presetOf(key) {
   if (String(key).startsWith('x:')) {
     const o = (await otherModels()).find((m) => m.key === key);
-    if (o) return { ...o, temp: 0.7, ctx: Math.min(8192, o.nativeCtx), size: o.sizeGB < 3 ? 'tiny' : o.sizeGB < 8 ? 'small' : 'large',
+    if (o) return { ...o, temperature: 0.7, ctx: Math.min(8192, o.nativeCtx), size: o.sizeGB < 3 ? 'tiny' : o.sizeGB < 8 ? 'small' : 'large',
       tools: ['web_search'], agent: false, based: o.name, license: 'Inconnue' };
   }
   return byKey(key) || byKey(PRESETS.default);
@@ -109,13 +134,13 @@ function systemPrompt(preset, settings) {
   ].filter(Boolean).join('\n');
 }
 
-async function send({ convId, text, model = PRESETS.default, mode = 'chat', ephemeral = false, project = null }) {
+async function send({ convId, text, model = PRESETS.default, mode = 'chat', ephemeral = false, project = null, title = null, taskId = null }) {
   await init();
   await scanOthers();
-  const preset = await presetOf(model);
   const settings = store.getSettings();
+  const preset = withCfg(await presetOf(model), settings);
   let conv = convId ? (ephemeral ? null : (() => { try { return db.getConversation(convId); } catch { return null; } })()) : null;
-  if (!conv) conv = { id: convId || uid(), title: titleOf(text), created: Date.now(), messages: [], model: preset.key, project, ephemeral };
+  if (!conv) conv = { id: convId || uid(), title: title || titleOf(text), taskId, created: Date.now(), messages: [], model: preset.key, project, ephemeral };
   // Refused or not installed: nothing is saved, the UI puts the text back in the chat bar.
   const refusal = refusalFor(preset, text);
   if (refusal) return { convId: conv.id, refusal, kept: false };
@@ -145,12 +170,13 @@ function generate(conv, reply, { preset, local, settings, mode, ephemeral, text,
     const dbg = { model: preset.name, mode, ctx, at: Date.now() };
     try {
       emit({ status: 'loading' });
-      inst = await engine.ensure(local, { ctx });
+      inst = await engine.ensure(local, { ctx, ...(preset.engineOpts || {}) });
       engine.acquire(inst);
       emit({ status: 'thinking' });
       if (mode === 'basic' || mode === 'ultra') {
         const memo = !ephemeral && settings.memory !== false ? mem.promptBlock(text, 2000) : '';
-        const st = await echo.run({ port: inst.port, preset, mode, request: text, memory: memo, history: conv.messages.slice(0, -2), state, signal: ac.signal, ctxTokens: ctx,
+        const hz = require('./harness'); const mtools = await hz.mcpTools().catch(() => []);
+        const st = await echo.run({ port: inst.port, preset, mode, request: text, memory: memo, tools: mtools, callTool: hz.mcpCall, history: conv.messages.slice(0, -2), state, signal: ac.signal, ctxTokens: ctx,
           emit: (d) => {
             if (d.agent) { reply.agent = d.agent; emit({ agent: d.agent }); persist(); }
             if (d.tool) emit({ tool: d.tool });
@@ -164,6 +190,8 @@ function generate(conv, reply, { preset, local, settings, mode, ephemeral, text,
         if (mode === 'ultra') self.ui('notify', { title: 'Fabro a fini', body: conv.title, convId: conv.id });
       } else {
         let sys = systemPrompt(preset, settings);
+        if (preset.userSystem) sys += '\n\n' + preset.userSystem;
+        { const sk = require('./harness').skillsFor(text); if (sk) { sys += '\n\n' + sk.text; dbg.skills = sk.names; } }
         if (!ephemeral && settings.memory !== false) { const mb = mem.promptBlock(text, preset.size === 'tiny' ? 400 : 1200); if (mb) sys += '\n\n' + mb; }
         if (NEEDS_WEB.test(text) && (preset.tools === '*' || (preset.tools || []).includes('web_search'))) {
           emit({ status: 'searching' });
@@ -193,7 +221,7 @@ function generate(conv, reply, { preset, local, settings, mode, ephemeral, text,
         }
         const msgs = [{ role: 'system', content: sys }, ...past];
         dbg.prompt = sys;
-        const r = await llm.complete(inst.port, { messages: msgs, temperature: preset.temperature, reasoning: preset.reasoning, signal: ac.signal,
+        const r = await llm.complete(inst.port, { messages: msgs, temperature: preset.temperature, reasoning: preset.reasoning, signal: ac.signal, maxTokens: preset.maxTokens, sampling: preset.sampling,
           onThink: (t) => emit({ thinking: t }), onTok: (t) => { reply.content += t; emit({ tok: t }); } });
         if (reply.sources && /\[\d\]/.test(reply.content)) { const add = '\n\n**Sources**\n' + reply.sources.map((x, i) => `${i + 1}. [${x.title}](${x.url})`).join('\n'); reply.content += add; emit({ tok: add }); }
         reply.tokS = r.tokS; dbg.promptTokens = r.promptTokens; dbg.tokens = r.tokens;
@@ -208,6 +236,8 @@ function generate(conv, reply, { preset, local, settings, mode, ephemeral, text,
       if (inst) engine.release(inst);
       running.delete(conv.id);
       persist(true);
+      for (const f of doneHooks.get(conv.id) || []) try { f(reply); } catch {}
+      doneHooks.delete(conv.id);
     }
   })();
 }
@@ -218,7 +248,7 @@ async function resume(convId) {
   const conv = db.getConversation(convId); if (!conv) throw new Error('Conversation introuvable');
   const reply = conv.messages[conv.messages.length - 1];
   if (!reply || !reply.agent || reply.agent.phase === 'done' || running.has(convId)) return { ok: false };
-  const preset = await presetOf(reply.model);
+  const preset = withCfg(await presetOf(reply.model));
   const local = await localFor(preset); if (!local) return { ok: false, needsInstall: preset.key };
   const st = reply.agent; delete st.interrupted; st.started = Date.now() - 1000; reply.content = ''; delete reply.error; delete reply.stopped;
   generate(conv, reply, { preset, local, settings: store.getSettings(), mode: reply.mode || st.mode, ephemeral: false, text: st.request, state: st });
@@ -263,4 +293,5 @@ H('settings:set', async (p) => { await init(); return store.setSettings(p); });
 H('home:phrase', async (name) => { await init(); return phrase.get({ name, convs: db.listConversations(), projects: db.listProjects(), presets: PRESETS, localFor, engine }); });
 H('specs', () => system.getSpecs());
 
+require('./harness').init({ send, presetOf, withCfg, localFor, PRESETS, onDone, otherModels: async () => { await scanOthers(); return otherModels(); } });
 module.exports = { send, fabroModels, PRESETS };

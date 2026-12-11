@@ -23,3 +23,13 @@
 - Avancé › Mode Debug : bouton sous chaque réponse (prompt, appels de la boucle, tokens/s).
 - Menu « … » d'un chat › Exporter : rapport HTML + JSON anonymisés dans Documents/Fabro/Exports.
 - Bandeau d'avis après un « − » : l'envoi échoue tant que le Worker n'est pas déployé (l'avis est gardé en local).
+
+## 0.5.0 « Harness »
+
+- Accueil : ligne d'état (modèle prêt, vitesse, tâches, souvenirs), Reprendre / Planifié, cartes « Démarrer avec ».
+- Réglages en 5 groupes. Barre de chat : arrondi, éléments affichés, modèles du menu et leur ordre ; la barre change tout de suite.
+- Modèles › Régler : température, instructions, contexte ; « Voir plus » : couches GPU, threads, batch, cache KV, flash attention, experts MoE, mlock, arguments llama-server. Vérifier sur la 3060 que Guépard démarre avec des valeurs forcées.
+- Serveur API (port 11435, clé obligatoire) : `curl` de la page avec la clé, puis un client OpenAI (Python ou autre). Tester aussi un modèle LM Studio / Ollama coché dans « Modèles servis ».
+- Tâches automatiques : créer une tâche à 2 min d'ici en mode Chat, laisser Fabro ouvert, vérifier la notification et le chat créé.
+- Extensions : importer un SKILL.md (puis écrire /nom-du-skill dans un chat), un thème .json, un mcp.json de Claude Desktop ; « Tester » un serveur MCP (npx doit être installé), puis une demande en Agent Basic qui l'utilise.
+- Artefacts : importer une page HTML qui appelle `fabro.ai.chat("…")`, accepter la demande d'accès, voir la réponse.

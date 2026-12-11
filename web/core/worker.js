@@ -4,7 +4,7 @@
 importScripts('host.js', 'require.js');
 
 const handlers = new Map();
-self.ipc = { handle: (ch, fn) => handlers.set(ch, fn), has: (ch) => handlers.has(ch) };
+self.ipc = { handle: (ch, fn) => handlers.set(ch, fn), has: (ch) => handlers.has(ch), call: (ch, ...a) => handlers.get(ch)({ sender: { send: (ev, data) => self.ui(ev, data) } }, ...a) };
 self.ui = (channel, data) => self.postMessage({ ev: channel, data });
 
 function setupGlobals(init) {

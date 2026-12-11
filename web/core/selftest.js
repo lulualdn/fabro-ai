@@ -43,6 +43,23 @@ self.ipc.handle('selftest:run', async () => {
     const p = path.join(dir, 'h.txt'); fs.writeFileSync(p, 'abc');
     ok('sha256 file', (await self.host.call('fs.sha256', { path: p })) === 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
   });
+  await t('harness', async () => {
+    const inv = (ch, ...a) => self.ipc.call(ch, ...a);
+    await inv('ext:import', 'skills', { name: 'SKILL.md', text: '---\nname: Rapport sourcé\ndescription: Structure un rapport avec des sources\n---\nToujours finir par une liste de sources.' });
+    const sk = require('./harness').skillsFor('fais un rapport sourcé sur le vélo');
+    await inv('ext:import', 'themes', { name: 'nord.json', text: JSON.stringify({ name: 'Nord', colors: { bg: '#eceff4', panel: '#d8dee9', accent: '#5e81ac' } }) });
+    const th = await inv('themes:list');
+    const task = await inv('tasks:save', { name: 'Test', prompt: 'x', mode: 'chat', every: 'day', at: '07:30' });
+    let stage = 'start'; try {
+    const st = await inv('api:start'); stage = 'key'; const key = await inv('api:key'); stage = 'get ' + typeof key + ' ' + String(key).length;
+    const r = await self.host.call('http.request', { url: `http://127.0.0.1:${st.port}/v1/models`, headers: { Authorization: 'Bearer ' + key } });
+    const bad = await self.host.call('http.request', { url: `http://127.0.0.1:${st.port}/v1/models` });
+    await inv('api:stop'); var R = r, B = bad; } catch (e) { throw new Error(stage + ': ' + e.message); }
+    const r = R, bad = B;
+    const models = JSON.parse(r.body).data.length;
+    ok('harness', sk && /Toujours finir/.test(sk.text) && th.some((x) => x.name === 'Nord') && task.nextAt > Date.now() && models >= 3 && bad.status === 401,
+      `skill ${!!sk}, thème ${th.length}, tâche ${new Date(task.nextAt).toLocaleString('fr-FR')}, api ${models} modèles, sans clé ${bad.status}`);
+  });
   await t('kit convert', () => {
     const page = require('./kitconv/runtime').page('<div class="k-card"><h1>Vieux</h1><i data-icon="star"></i></div>', { legacy: true, type: 'document' });
     ok('kit convert', /<html/i.test(page) && page.length > 2000 && /k-card/.test(page), page.length + ' octets');

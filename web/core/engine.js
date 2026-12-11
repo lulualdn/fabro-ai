@@ -99,7 +99,16 @@ function argsFor(model, o, pl, port, tuned, safe, meta) {
   if (safe) pairs = pairs.filter((p) => !['-ctk', '-ctv', '-cram', '-tb', '--poll', '-b', '-ub'].includes(p[0])).map((p) => (p[0] === '-fa' ? ['-fa', 'auto'] : p));
   // speculative decoding chosen by the arena (arena.js) for this model and build; never in safe mode
   if (!safe) { try { pairs.push(...require('./arena').pairsFor(model, o, meta && meta.tag).map((p) => p.slice())); } catch (e) { console.error('arena', e); } }
+  // Réglages › Modèles › Voir plus de paramètres (explicit user values)
+  if (!safe) {
+    const put = (f, v) => { pairs = pairs.filter((p) => p[0] !== f); if (v !== undefined) pairs.push(v === true ? [f] : [f, v]); };
+    if (o.batch > 0) put('-b', o.batch);
+    if (o.ubatch > 0) put('-ub', o.ubatch);
+    if (o.userThreads > 0) put('-t', o.userThreads);
+    if (o.mlock) put('--mlock', true);
+  }
   const { args, dropped } = autotune.materialize(pairs, port, tuned.caps);
+  if (!safe && o.extraArgs) args.push(...String(o.extraArgs).match(/"[^"]*"|\S+/g).map((a) => a.replace(/^"|"$/g, '')));
   if (model.mmproj && !fs.existsSync(model.mmproj)) { const i = args.indexOf('--mmproj'); if (i >= 0) args.splice(i, 2); }
   return { args, dropped };
 }
@@ -107,7 +116,7 @@ function argsFor(model, o, pl, port, tuned, safe, meta) {
 // ───────────────────────────── instances ─────────────────────────────
 // key → { key, model, opts, plan, port, proc, status, lastUsed, busy, startedAt }
 const instances = new Map();
-const keyFor = (model, o) => JSON.stringify([model.path, o.ctx, o.gpuLayers, o.threads, o.flashAttn, o.kvType, o.cpuMoe, o.variant, o.role || 'chat', o._bench ? 'bench' : '', o.spec || '']);
+const keyFor = (model, o) => JSON.stringify([model.path, o.ctx, o.gpuLayers, o.threads, o.flashAttn, o.kvType, o.cpuMoe, o.variant, o.role || 'chat', o._bench ? 'bench' : '', o.spec || '', o.batch || 0, o.ubatch || 0, o.userThreads || 0, !!o.mlock, o.extraArgs || '']);
 
 function loadedList() {
   return [...instances.values()].filter((i) => !i.opts._bench).map((i) => ({

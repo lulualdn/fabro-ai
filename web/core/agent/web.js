@@ -58,9 +58,10 @@ async function searxng(base, query, n, o) {
 }
 
 async function search(query, o = {}) {
-  const n = Math.max(1, Math.min(40, o.count || 20));
   const s = store.getSettings().search || {};
-  const base = s.searxngUrl || (self.searxngPort ? `http://127.0.0.1:${self.searxngPort}` : null);
+  const n = Math.max(1, Math.min(50, o.count || +s.count || 20));
+  if (s.lang && s.lang !== 'all' && !o.language) o = { ...o, language: s.lang };
+  const base = s.engine === 'duckduckgo' ? null : s.searxngUrl || (self.searxngPort ? `http://127.0.0.1:${self.searxngPort}` : null);
   if (base) { try { return { engine: 'searxng', results: await searxng(base, query, n, o) }; } catch (e) { console.warn('searxng', e.message); } }
   return { engine: 'duckduckgo', results: await duckduckgo(query, n) };
 }

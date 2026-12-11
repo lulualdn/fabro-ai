@@ -387,3 +387,18 @@ pre.dbg { white-space: pre-wrap; font-size: 12px; background: var(--surface-2, #
   .dialog.wide { width: 520px; }
   [data-density="compact"] .list .li { padding: 5px 0; }
   [data-density="comfy"] .list .li { padding: 11px 0; }
+  /* Artefacts */
+  .art-h { display: flex; align-items: center; } .art-h h3 { margin: 0; font-size: 20px; } .art-h .sp { flex: 1; }
+  .art-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin-top: 16px; }
+  .art-card { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--elev); transition: border-color .15s, transform .15s; }
+  .art-card:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+  .art-card .th { height: 120px; border-radius: 8px; overflow: hidden; background: var(--paper); border: 1px solid var(--border); position: relative; }
+  .art-card .th iframe { width: 400%; height: 400%; transform: scale(.25); transform-origin: 0 0; border: 0; pointer-events: none; }
+  .art-card b { font-size: var(--fs-sm); font-weight: 500; } .art-card small { color: var(--muted); font-size: var(--fs-xs); }
+  .art-view { display: flex; flex-direction: column; height: 100%; }
+  .art-bar { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--border); }
+  .art-bar .back { margin: 0; } .art-bar .sp { flex: 1; }
+  #art-frame { flex: 1; border: 0; background: var(--paper); }
+  .empty { color: var(--muted); font-size: var(--fs-sm); }
+  /* Thème Halloween (optionnel) */
+  [data-skin="halloween"] .win { --bg: #1b1320; --panel: #140e18; --elev: #241a2b; --elev-2: #2a1f31; --text: #f3e9f5; --text-2: #d8c7dd; --muted: #a892ae; --faint: #6f5a76; --border: #33263b; --border-strong: #4a3754; --hover: rgba(242,139,48,.08); --accent: #f28b30; --accent-text: #f6a35a; --accent-soft: rgba(242,139,48,.14); --bubble: #2a1f31; --code-bg: #241a2b; }

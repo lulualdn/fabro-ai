@@ -35,9 +35,7 @@
   const P = {};
 
   P.account = () => head('Mon compte', `${C.esc(C.S.account.name)} · compte local${C.S.account.hasPassword ? ' protégé par un mot de passe' : ''}.`)
-    + group('Compte local', `<div class="list"><div class="li"><span>Nom</span><span class="sp"></span><b>${C.esc(C.S.account.name)}</b></div>
-      <div class="li"><span>Mot de passe</span><span class="sp"></span><button class="btn" data-x="pw">${C.S.account.hasPassword ? 'Changer' : 'Ajouter'}</button></div>
-      <div class="li"><span>Verrouiller au bout de</span><span class="sp"></span><select data-k="lockAfter">${[[0, 'Jamais'], [5, '5 min'], [15, '15 min'], [60, '1 h']].map(([v, l]) => `<option value="${v}" ${+get('lockAfter', 0) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>`)
+    + group('Compte local', `<div class="list"><div class="li"><span>Nom</span><span class="sp"></span><b>${C.esc(C.S.account.name)}</b></div></div>`)
     + group('Compte Fabro', `<div class="banner">${ic('info')}<span>Il faut un compte Fabro pour publier tes artefacts et pour Fabro Anywhere. Tes chats restent sur ton ordinateur.</span></div>
       <div class="row-b"><button class="btn pri" disabled>Se connecter</button><button class="btn" disabled>Créer un compte</button><span class="meta">Prochaine mise à jour</span></div>`);
 
@@ -47,12 +45,10 @@
     return head('Apparence')
       + group('Couleurs', `<div class="segs">${opt('t', 'auto', 'Automatique', t)}${opt('t', 'light', 'Clair', t)}${opt('t', 'dark', 'Sombre', t)}</div>`)
       + group('Style', `<div class="segs">${opt('s', '', 'Fabro', skin)}${opt('s', 'cli', 'Terminal (clavier)', skin)}${(get('themes.installed', [])).map((x) => opt('s', 'mod:' + x.id, C.esc(x.name), skin)).join('')}</div><p class="meta">D'autres styles dans Extensions › Thèmes.</p>`)
-      + group('Mouvement', `<div class="list">${field('motionLevel', get('motionLevel', 'normal'), 'Animations', { options: [['off', 'Aucune'], ['calm', 'Discrètes'], ['normal', 'Normales']] })}
-        ${sw('stream.smooth', get('stream.smooth', true), 'Texte qui s\'écrit en douceur', 'Les mots apparaissent au fil de l\'eau plutôt que par paquets.')}</div>`)
+      + group('Mouvement', `<div class="list">${field('motionLevel', get('motionLevel', 'normal'), 'Animations', { options: [['off', 'Aucune'], ['calm', 'Discrètes'], ['normal', 'Normales']] })}</div>`)
       + group('', adv('look', `<div class="list">${range('uiScale', get('uiScale', 100), 'Taille de l\'interface', 85, 125, 5, (v) => v + ' %')}
         ${field('fontUi', get('fontUi', ''), 'Police de l\'interface', { ph: 'par défaut', w: 160 })}
-        ${field('density', get('density', 'normal'), 'Densité', { options: [['compact', 'Compacte'], ['normal', 'Normale'], ['comfy', 'Aérée']] })}
-        ${sw('sidebarRecents', get('sidebarRecents', true), 'Chats récents dans la barre latérale')}</div>`));
+        ${field('density', get('density', 'normal'), 'Densité', { options: [['compact', 'Compacte'], ['normal', 'Normale'], ['comfy', 'Aérée']] })}</div>`));
   };
 
   // Chat bar: live preview, radius, what is shown, which models and in which order.
@@ -76,21 +72,16 @@
           <button class="ib" data-cbm="up" data-i="${i}" title="Monter" ${i ? '' : 'disabled'}>${ic('up')}</button><button class="ib" data-cbm="down" data-i="${i}" title="Descendre" ${i < ms.length - 1 ? '' : 'disabled'}>${ic('down')}</button>
           <input type="checkbox" data-cbm="on" data-i="${i}" ${m.on ? 'checked' : ''}><i class="tg"></i></div>`).join('')}</div><p class="meta">Seuls les modèles cochés apparaissent dans le menu, dans cet ordre.</p>`)
       + group('', adv('chatbar', `<div class="list">${range('chatbar.maxRows', c.maxRows, 'Hauteur max (lignes)', 3, 30, 1)}
-        ${field('chatbar.placeholder', c.placeholder || '', 'Texte d\'invite', { ph: 'Demande ce que tu veux…', w: 220 })}
-        ${sw('chatbar.slash', c.slash !== false, 'Commandes « / » (skills, modes)')}</div>`));
+        ${field('chatbar.placeholder', c.placeholder || '', 'Texte d\'invite', { ph: 'Demande ce que tu veux…', w: 220 })}</div>`));
   };
 
   // Models: the Fabro range + what's on the computer + Hugging Face, then per-model engine settings.
   let modelKey = null;
   P.models = () => {
     if (modelKey) return P.model(modelKey);
-    return C.modelsPane() + group('Importer', `<div class="row-b">${imp('un fichier GGUF', 'gguf')}<button class="btn" data-act="rescan">${ic('refresh')}Chercher dans Ollama et LM Studio</button></div>`)
-      + group('Moteur', `<div class="list">${field('engine.kind', get('engine.kind', 'llama'), 'Moteur', { options: [['llama', 'llama.cpp (intégré)'], ['ollama', 'Ollama (si installé)']] })}
-        ${field('engine.build', get('engine.build', 'auto'), 'Version de llama.cpp', { options: [['auto', 'Choisie pour ta machine'], ['cuda', 'CUDA'], ['vulkan', 'Vulkan'], ['metal', 'Metal'], ['cpu', 'CPU']] })}</div>`
-        + adv('engine', `<div class="list">${sw('engine.keepLoaded', get('engine.keepLoaded', true), 'Garder le modèle chargé entre deux messages')}
-          ${field('engine.unloadAfter', get('engine.unloadAfter', 15), 'Décharger après (min)', { type: 'number', min: 0, w: 70 })}
-          ${field('engine.parallel', get('engine.parallel', 1), 'Requêtes en parallèle', { type: 'number', min: 1, max: 8, w: 70 })}
-          ${field('engine.extraArgs', get('engine.extraArgs', ''), 'Arguments llama-server en plus', { ph: '--mlock', w: 220 })}</div>`));
+    return C.modelsPane() + group('Moteur', `<div class="list">${field('engine.variant', get('engine.variant', ''), 'Calcul', { options: [['', 'Carte graphique si possible'], ['cpu', 'Processeur seulement']] })}</div>`
+        + adv('engine', `<div class="list">${field('engine.idleMinutes', get('engine.idleMinutes', 30), 'Libérer la mémoire après (min sans message)', { type: 'number', min: 1, w: 70 })}
+          ${field('engine.extraArgs', get('engine.extraArgs', ''), 'Arguments llama-server pour tous les modèles', { ph: '--mlock', w: 220 })}</div>`));
   };
   P.model = (key) => {
     const m = C.preset(key), cfg = (get('modelCfg', {})[key]) || {};
@@ -135,7 +126,6 @@
       ${field('agent.reads', get('agent.reads', 2), 'Pages lues en entier par recherche', { type: 'number', w: 70 })}
       ${field('agent.ultra.sources', get('agent.ultra.sources', 2), 'Sources par fait important (Ultra)', { type: 'number', w: 70 })}
       ${field('agent.rounds', get('agent.rounds', 1), 'Tours de relecture (Basic)', { type: 'number', w: 70 })}
-      ${sw('agent.subagents', get('agent.subagents', true), 'Sous-agents en Ultra')}
       ${field('search.searxngUrl', get('search.searxngUrl', ''), 'Adresse SearXNG', { ph: 'http://127.0.0.1:8888', w: 200 })}</div>`));
 
   // Extensions: list + Importer, same pattern for skills, mods, themes, MCP.
@@ -147,39 +137,38 @@
       + group('Installés', `<div class="list">${rows || '<div class="li"><span class="meta">Rien pour l\'instant.</span></div>'}</div>`);
   }
   P.skills = () => extPage('skills', 'Skills', 'Des savoir-faire que l\'IA charge quand une demande en a besoin (format SKILL.md, compatible Claude Code).',
-    `${imp('un skill', 'skill-file')}<button class="btn" data-x="skill-url">${ic('link')}Depuis une adresse</button><button class="btn" data-x="skill-find">${ic('search')}Trouver sur l'ordinateur</button>`);
+    `${imp('un skill (SKILL.md)', 'skill-file')}<button class="btn" data-x="skill-url">${ic('link')}Depuis une adresse</button>`);
   P.mods = () => extPage('mods', 'Mods', 'Des ajouts à l\'interface et à l\'IA. Un mod importé ne fait rien tant que tu ne l\'actives pas.',
-    `${imp('un mod', 'mod-file')}<button class="btn" data-x="mod-folder">${ic('folder')}Ouvrir le dossier des mods</button>`);
+    `${imp('un mod (.json, .css, .js)', 'mod-file')}`);
   P.themes = async () => {
     const l = await tryInv('themes:list', []);
     const cur = localStorage.getItem('fabro.skin') || '';
     const card = (id, name, sw1, sw2, sw3) => `<button class="theme-card ${cur === id ? 'on' : ''}" data-look-s="${id}"><span class="sw"><i style="background:${sw1}"></i><i style="background:${sw2}"></i><i style="background:${sw3}"></i></span><b>${C.esc(name)}</b></button>`;
     return head('Thèmes', 'Un thème change les couleurs, la police et les formes. Les thèmes sont des mods.')
-      + `<div class="row-b">${imp('un thème', 'theme-file')}<button class="btn" data-x="theme-new">${ic('edit')}Créer à partir du thème actuel</button></div>`
+      + `<div class="row-b">${imp('un thème (.json, .css)', 'theme-file')}</div>`
       + group('Galerie', `<div class="themes">${card('', 'Fabro', '#f7f5f0', '#efece5', '#bf5b30')}${card('cli', 'Terminal', '#0f1115', '#1a1d23', '#7ee787')}${card('halloween', 'Halloween', '#1b1320', '#2a1d30', '#f28b30')}${l.map((t) => card('mod:' + t.id, t.name, t.colors[0], t.colors[1], t.colors[2])).join('')}</div>`);
   };
   P.mcp = async () => {
     const l = await tryInv('mcp:list', []);
-    return head('Serveurs MCP', 'Des outils externes que l\'IA peut utiliser (fichiers, GitHub, bases de données…). Rien ne démarre sans ton accord.')
-      + `<div class="row-b"><button class="btn pri" data-x="mcp-add">${ic('plus')}Ajouter un serveur</button>${imp('depuis une autre app', 'mcp-find')}</div>`
-      + group('Serveurs', `<div class="list">${l.map((x) => `<div class="li"><span class="dot ${x.status === 'ok' ? 'ok' : x.status === 'error' ? 'err' : ''}"></span><span><b>${C.esc(x.name)}</b><small class="help">${x.tools || 0} outils · ${C.esc(x.type || 'stdio')}</small></span><span class="sp"></span><input type="checkbox" data-ext="mcp" data-id="${C.esc(x.id)}" ${x.enabled !== false ? 'checked' : ''}><i class="tg"></i></div>`).join('') || '<div class="li"><span class="meta">Aucun serveur.</span></div>'}</div>`)
-      + group('', adv('mcp', `<div class="list">${sw('mcp.askEachTime', get('mcp.askEachTime', true), 'Demander avant chaque action qui modifie quelque chose')}
-        ${field('mcp.timeout', get('mcp.timeout', 60), 'Délai max d\'un appel (s)', { type: 'number', w: 70 })}</div>`));
+    return head('Serveurs MCP', 'Des outils externes que les modes Agent peuvent utiliser (fichiers, GitHub, bases de données…). Un serveur ne démarre que si tu l\'actives.')
+      + `<div class="row-b"><button class="btn pri" data-x="mcp-add">${ic('plus')}Ajouter un serveur</button>${imp('un mcp.json (Claude, Cursor, VS Code…)', 'mcp-file')}</div>`
+      + group('Serveurs', `<div class="list">${l.map((x) => `<div class="li"><span class="dot ${x.status === 'ok' ? 'ok' : x.status === 'error' ? 'err' : ''}"></span><span><b>${C.esc(x.name)}</b><small class="help">${x.status === 'error' ? C.esc(x.error || 'erreur') : `${x.tools || 0} outils · ${C.esc(x.type || 'stdio')}`}</small></span><span class="sp"></span><button class="btn" data-x="mcp-check" data-id="${C.esc(x.id)}">Tester</button><button class="ib" data-ext-del="mcp" data-id="${C.esc(x.id)}" title="Retirer">${ic('trash')}</button><input type="checkbox" data-ext="mcp" data-id="${C.esc(x.id)}" ${x.enabled !== false ? 'checked' : ''}><i class="tg"></i></div>`).join('') || '<div class="li"><span class="meta">Aucun serveur.</span></div>'}</div>`)
+;
   };
 
   P.tasks = async () => {
     const l = await tryInv('tasks:list', []);
     const when = (t) => t.every === 'day' ? `Chaque jour à ${t.at}` : t.every === 'week' ? `Le ${t.days} à ${t.at}` : t.every === 'min' ? `Toutes les ${t.n} min` : `Le ${t.at}`;
-    return head('Tâches automatiques', 'Des demandes que Fabro fait seul, à heure fixe. Le résultat arrive dans un chat et en notification.')
+    return head('Tâches automatiques', 'Des demandes que Fabro fait seul, à heure fixe. Le résultat arrive dans un chat et en notification. Fabro doit être ouvert.')
       + `<div class="row-b"><button class="btn pri" data-x="task-new">${ic('plus')}Nouvelle tâche</button></div>`
       + group('Planifiées', `<div class="list">${l.map((t) => `<div class="li"><span class="mode-pill">${t.mode === 'ultra' ? 'Ultra' : t.mode === 'basic' ? 'Basic' : 'Chat'}</span><span><b>${C.esc(t.name)}</b><small class="help">${when(t)} · prochaine : ${C.esc(t.next || '—')}</small></span><span class="sp"></span>
-        <button class="btn" data-x="task-run" data-id="${t.id}">Lancer</button><input type="checkbox" data-ext="tasks" data-id="${t.id}" ${t.enabled !== false ? 'checked' : ''}><i class="tg"></i></div>`).join('') || '<div class="li"><span class="meta">Aucune tâche.</span></div>'}</div>`)
-      + group('', adv('tasks', `<div class="list">${sw('tasks.whileClosed', get('tasks.whileClosed', true), 'Lancer les tâches quand la fenêtre est fermée', 'Fabro reste dans la zone de notification.')}
-        ${sw('tasks.catchUp', get('tasks.catchUp', false), 'Rattraper les tâches manquées au démarrage')}
+        <button class="btn" data-x="task-run" data-id="${t.id}">Lancer</button><button class="ib" data-x="task-edit" data-id="${t.id}" title="Modifier">${ic('edit')}</button><button class="ib" data-ext-del="tasks" data-id="${t.id}" title="Supprimer">${ic('trash')}</button><input type="checkbox" data-ext="tasks" data-id="${t.id}" ${t.enabled !== false ? 'checked' : ''}><i class="tg"></i></div>`).join('') || '<div class="li"><span class="meta">Aucune tâche.</span></div>'}</div>`)
+      + group('', adv('tasks', `<div class="list">${sw('tasks.catchUp', get('tasks.catchUp', false), 'Rattraper les tâches manquées au démarrage')}
         ${field('tasks.maxParallel', get('tasks.maxParallel', 1), 'Tâches en même temps', { type: 'number', min: 1, max: 4, w: 70 })}</div>`));
   };
 
   P.api = async () => {
+    if (!get('api.key.value', '')) { await tryInv('api:key', null); C.S.settings = await tryInv('settings:get', C.S.settings); }
     const st = await tryInv('api:status', { running: false, port: get('api.port', 11435), requests: 0 });
     const port = get('api.port', 11435);
     return head('Serveur API', 'Fabro sert tes modèles avec une API compatible OpenAI : scripts, bots, autres apps.')
@@ -187,15 +176,14 @@
       + group('Réglages', `<div class="list">${field('api.port', port, 'Port', { type: 'number', w: 90 })}
         ${sw('api.auto', get('api.auto', false), 'Démarrer avec Fabro')}
         ${sw('api.key.on', get('api.key.on', true), 'Clé obligatoire', 'Les apps doivent envoyer la clé dans l\'en-tête Authorization.')}
-        <div class="li"><span>Clé</span><span class="sp"></span><code class="key">${C.esc(get('api.key.value', 'fabro-••••••••••••'))}</code><button class="btn" data-x="api-key">Nouvelle clé</button></div></div>`)
-      + group('Modèles servis', `<div class="list">${C.S.presets.models.map((m) => sw('api.models.' + m.key, get('api.models.' + m.key, m.key !== 'lion'), C.esc(m.name))).join('')}</div>`)
+        <div class="li"><span>Clé</span><span class="sp"></span><code class="key">${C.esc(get('api.key.value', '—'))}</code><button class="ib" data-x="api-copy" title="Copier">${ic('copy')}</button><button class="btn" data-x="api-key">Nouvelle clé</button></div></div>`)
+      + group('Modèles servis', `<div class="list">${[...C.S.presets.models, ...(C.S.others || [])].map((m) => sw('api.models.' + m.key, get('api.models.' + m.key, m.key !== 'lion' && !String(m.key).startsWith('x:')), C.esc(m.name), 'Nom dans l\'API : ' + (String(m.key).startsWith('x:') ? 'local-…' : 'fabro-' + m.key))).join('')}</div><p class="meta">Après un changement, arrête puis redémarre le serveur.</p>`)
       + group('Essayer', `<pre class="code">curl http://127.0.0.1:${port}/v1/chat/completions \\
   -H "Authorization: Bearer $FABRO_KEY" -H "Content-Type: application/json" \\
   -d '{"model":"fabro-chat","messages":[{"role":"user","content":"Bonjour"}]}'</pre>`)
       + group('', adv('api', `<div class="list">${sw('api.lan', get('api.lan', false), 'Ouvrir au réseau local', 'Attention : les autres appareils du réseau pourront l\'utiliser.')}
         ${field('api.cors', get('api.cors', ''), 'Origines autorisées (CORS)', { ph: '*', w: 200 })}
-        ${sw('api.tools', get('api.tools', false), 'Autoriser les outils de Fabro (recherche web…) via l\'API')}
-        ${sw('api.log', get('api.log', false), 'Journal des requêtes')}</div>`));
+</div>`));
   };
 
   P.artifacts = () => head('IA dans les artefacts', 'Tes apps et pages créées par Fabro peuvent appeler l\'IA locale : un quiz qui corrige, un tableau qui résume…')
@@ -205,9 +193,7 @@
       ${sw('artifactsAI.ask', get('artifactsAI.ask', true), 'Demander la première fois pour chaque artefact')}</div>`)
     + group('Dans le code d\'un artefact', `<pre class="code">const r = await fabro.ai.chat([{ role: 'user', content: 'Corrige : ' + reponse }]);
 fabro.ai.stream(messages, (mot) => sortie.textContent += mot);</pre>`)
-    + group('', adv('artifacts', `<div class="list">${sw('artifactsAI.web', get('artifactsAI.web', false), 'Autoriser la recherche web depuis un artefact')}
-      ${sw('artifactsAI.memory', get('artifactsAI.memory', false), 'Donner accès à Mon Fabro')}
-      ${field('artifactsAI.maxTokens', get('artifactsAI.maxTokens', 1024), 'Longueur max d\'une réponse', { type: 'number', w: 80 })}</div>`));
+    + group('', adv('artifacts', `<div class="list">${field('artifactsAI.maxTokens', get('artifactsAI.maxTokens', 1024), 'Longueur max d\'une réponse', { type: 'number', w: 80 })}</div>`));
 
   // ── render + events ──────────────────────────────────────────────────────
   let tab = 'models';
@@ -262,8 +248,39 @@ fabro.ai.stream(messages, (mot) => sortie.textContent += mot);</pre>`)
     const x = t.dataset.x;
     if (x === 'model-reset') { const c = { ...get('modelCfg', {}) }; delete c[t.dataset.key]; await set({ modelCfg: c }); return page(); }
     if (x === 'api-start' || x === 'api-stop') { try { await inv(x.replace('-', ':')); } catch (err) { C.notice('Serveur API : ' + err.message); } return page(); }
-    if (x === 'task-new') return window.FabroTasks ? window.FabroTasks.editor(C, null, page) : null;
-    if (x) { try { const r = await inv('ext:' + x, t.dataset.id); if (r && r.message) C.notice(r.message); } catch (err) { C.notice(err.message.replace(/^.*No handler.*$/, 'Pas encore branché.')); } return page(); }
+    if (x === 'task-new') return window.FabroTasks.editor(C, null, page);
+    if (x === 'task-run') { const r = await inv('tasks:run', t.dataset.id).catch((err) => ({ message: err.message })); C.notice(r.message); return; }
+    if (x === 'task-edit') { const l = await tryInv('tasks:list', []); return window.FabroTasks.editor(C, l.find((k) => k.id === t.dataset.id), page); }
+    const FILES = { 'skill-file': ['skills', '.md,.markdown,.txt'], 'mod-file': ['mods', '.json,.css,.js'], 'theme-file': ['themes', '.json,.css'], 'mcp-file': ['mcp', '.json'] };
+    try {
+      if (FILES[x]) {
+        const f = await window.FabroPick(FILES[x][1]); if (!f) return;
+        const r = await inv('ext:import', FILES[x][0], f); C.notice(r.message);
+        if (FILES[x][0] === 'themes' || FILES[x][0] === 'mods') C.applyTheme();
+        return page();
+      }
+      if (x === 'skill-url') {
+        const d = C.dialog(`<h3>Skill depuis une adresse</h3><p>Lien vers un fichier SKILL.md (GitHub ou autre).</p><input class="hfq" id="sk-url" placeholder="https://github.com/…/SKILL.md" style="width:100%"><div class="row-b end"><button class="btn pri" id="sk-go">Importer</button></div>`);
+        d.querySelector('#sk-go').onclick = async () => { try { const r = await inv('ext:skill-url', d.querySelector('#sk-url').value.trim()); d.remove(); C.notice(r.message); page(); } catch (err) { C.notice(err.message); } };
+        return;
+      }
+      if (x === 'mcp-add') {
+        const d = C.dialog(`<h3>Ajouter un serveur MCP</h3>
+          <label class="fl">Nom<input id="mc-name" placeholder="fichiers"></label>
+          <label class="fl">Commande (serveur local)<input id="mc-cmd" placeholder="npx -y @modelcontextprotocol/server-filesystem C:\\Users\\toi\\Documents"></label>
+          <label class="fl">ou adresse (serveur HTTP)<input id="mc-url" placeholder="https://…/mcp"></label>
+          <div class="row-b end"><button class="btn pri" id="mc-go">Ajouter</button></div>`, 'wide');
+        d.querySelector('#mc-go').onclick = async () => {
+          const q = (s) => d.querySelector(s).value.trim(); const parts = q('#mc-cmd').match(/"[^"]*"|\S+/g) || [];
+          const c = q('#mc-url') ? { url: q('#mc-url') } : { command: (parts[0] || '').replace(/"/g, ''), args: parts.slice(1).map((a) => a.replace(/^"|"$/g, '')) };
+          try { const r = await inv('ext:mcp-add', { mcpServers: { [q('#mc-name') || 'serveur']: c } }); d.remove(); C.notice(r.message); page(); } catch (err) { C.notice(err.message); }
+        };
+        return;
+      }
+      if (x === 'mcp-check') { await inv('ext:mcp-check', t.dataset.id); return page(); }
+      if (x === 'api-key') { await inv('api:newKey'); C.S.settings = await inv('settings:get'); return page(); }
+      if (x === 'api-copy') { await navigator.clipboard.writeText(get('api.key.value', '')); C.notice('Clé copiée.'); return; }
+    } catch (err) { C.notice(err.message); return; }
   });
   // Cards in the Models list open the per-model page.
   document.addEventListener('click', (e) => { const c = e.target.closest('.set .card h4, .set .card .mico, .set .cfg'); if (!c) return; const card = c.closest('[data-mkey]'); if (card) { modelKey = card.dataset.mkey; page(); } });

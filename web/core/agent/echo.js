@@ -39,8 +39,19 @@ function codeChecks(st, cfg) {
   return issues;
 }
 
-async function run({ port, preset, mode, request, history = [], state, signal, emit, ctxTokens = 8192, memory = '' }) {
-  const cfg = MODES[mode] || MODES.basic;
+async function run({ port, preset, mode, request, history = [], state, signal, emit, ctxTokens = 8192, memory = '', tools = [], callTool = null }) {
+  const toolLine = tools.length ? `\n{"action":"outil","nom":"…","args":{…}} : utilise un outil externe. Outils : ${tools.slice(0, 40).map((t) => `${t.name} (${String(t.description).slice(0, 90)}; args ${JSON.stringify(t.schema.properties ? Object.keys(t.schema.properties) : [])})`).join(' ; ')}` : '';
+  const cfg = { ...(MODES[mode] || MODES.basic) };
+  { // Réglages › Agent
+    const a = (require('../store').getSettings().agent) || {}, m = a[mode] || {}, n = (v) => (v === null || v === undefined || v === '' ? null : +v);
+    if (n(m.steps)) cfg.maxSteps = n(m.steps);
+    if (mode === 'basic' && n(m.secs)) cfg.maxSecs = n(m.secs);
+    if (mode === 'ultra' && n(m.mins)) cfg.maxSecs = n(m.mins) * 60;
+    if (mode === 'ultra' && n(m.sources)) cfg.minSources = n(m.sources);
+    if (n(a.reads)) cfg.reads = n(a.reads);
+    if (mode === 'basic' && n(a.rounds)) cfg.rounds = n(a.rounds);
+    const c = n(((require('../store').getSettings().search) || {}).count); if (c) cfg.results = c;
+  }
   const st = state || newState(request, mode);
   const budget = Math.max(3000, Math.min(24000, ctxTokens * 2)); // characters of notebook / page we can afford
   const save = () => emit({ agent: st });
@@ -81,7 +92,7 @@ async function run({ port, preset, mode, request, history = [], state, signal, e
         for (let a = 0; a < cfg.acts; a++) {
           if (Date.now() > deadline) break;
           const r = await call('exécutant',
-            `Tu es l'Exécutant. ${ctxLine}\nTu fais UNE étape du plan avec des outils, puis tu notes ce que tu as trouvé.\nActions possibles (une seule par réponse, en JSON) :\n{"action":"chercher","requete":"…"} : recherche web (${cfg.results} résultats)\n{"action":"lire","url":"…"} : lit une page entière\n{"action":"noter","texte":"…","sources":[1,2]} : ajoute au carnet un fait utile, avec les numéros de sources\n{"action":"fini"} : l'étape est faite\nNe réponds pas à la demande toi-même. Après une recherche, les meilleures pages sont lues en entier pour toi : note les faits qu'elles contiennent (pas ceux des extraits). Note chaque fait une seule fois.`,
+            `Tu es l'Exécutant. ${ctxLine}\nTu fais UNE étape du plan avec des outils, puis tu notes ce que tu as trouvé.\nActions possibles (une seule par réponse, en JSON) :\n{"action":"chercher","requete":"…"} : recherche web (${cfg.results} résultats)\n{"action":"lire","url":"…"} : lit une page entière\n{"action":"noter","texte":"…","sources":[1,2]} : ajoute au carnet un fait utile, avec les numéros de sources\n{"action":"fini"} : l'étape est faite${toolLine}\nNe réponds pas à la demande toi-même. Après une recherche, les meilleures pages sont lues en entier pour toi : note les faits qu'elles contiennent (pas ceux des extraits). Note chaque fait une seule fois.`,
             `Demande : ${request}\n\nPlan :\n${st.plan.map((p, i) => `${i + 1}. ${p.title}${i === st.step ? '  ← étape en cours' : ''}`).join('\n')}\n\nCarnet :\n${notebookText(st, budget / 3)}\n\nSources connues :\n${st.sources.map((s, i) => `[${i + 1}] ${s.title} — ${s.url}`).join('\n').slice(0, 3000) || '(aucune)'}\n\n${last ? 'Résultat de ta dernière action :\n' + last : ''}`,
             { json: true, max: 400 });
           const j = parseJson(r.text) || {};
@@ -122,8 +133,11 @@ async function run({ port, preset, mode, request, history = [], state, signal, e
             const refs = (Array.isArray(j.sources) ? j.sources : []).map((x) => +x).filter((x) => x >= 1 && x <= st.sources.length);
             st.notebook.push({ kind: 'note', step: st.step, text: clip(j.texte, 800) + (refs.length ? ' ' + refs.map((x) => `[${x}]`).join('') : ''), refs });
             last = 'Noté.'; save();
+          } else if (act === 'outil' && j.nom && callTool) {
+            try { const out = await callTool(String(j.nom), j.args || {}); st.notebook.push({ kind: 'lecture', step: st.step, text: `Outil ${clip(j.nom, 60)}` }); last = `Résultat de ${j.nom} :\n${clip(out, budget / 2)}`; }
+            catch (e) { last = `L'outil ${j.nom} a échoué : ${e.message}`; }
           } else if (act === 'fini' || !act) break;
-          else last = 'Action inconnue. Utilise chercher, lire, noter ou fini.';
+          else last = 'Action inconnue. Utilise chercher, lire, noter' + (tools.length ? ', outil' : '') + ' ou fini.';
         }
         step.status = 'done'; st.step++; save();
       }

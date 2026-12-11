@@ -33,6 +33,7 @@ pub fn dispatch(body: &[u8]) -> Value {
         Some(("dl", f)) => crate::download::call(f, a),
         Some(("acct", f)) => crate::accounts::call(f, a),
         Some(("migrate", f)) => crate::migrate::call(f, a),
+        Some(("api", f)) => crate::api::call(f, a),
         _ => Err(format!("unknown op {op}")),
     };
     match res {

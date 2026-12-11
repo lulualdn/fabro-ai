@@ -57,7 +57,7 @@
     if (S.view === 'settings') return settings(el);
     if (S.view === 'chats' || S.view === 'search') return chatsView(el);
     if (S.view === 'projects') return simple(el, 'Projets', S.projects.length ? S.projects.map((p) => `<div class="li"><span>${esc(p.name)}</span><span class="sp"></span><span style="color:var(--muted)">${p.chats} chats</span></div>`).join('') : '<p class="lead">Pas encore de projet. Les projets regroupent des chats et des fichiers.</p>');
-    if (S.view === 'artifacts') return simple(el, 'Artefacts', '<p class="lead">Tes documents, tableaux et pages créés par Fabro arriveront ici avec les modes Agent.</p>');
+    if (S.view === 'artifacts') return window.FabroArtifacts.view(el, { S, esc, icon, dialog, renderView, notice });
     if (S.view === 'mods') return modsView(el);
   }
   function simple(el, title, body) { el.innerHTML = `<div class="content"><div class="col" style="padding-top:28px"><h3 style="margin:0 0 12px;font-size:20px">${title}</h3><div class="list">${body}</div></div></div>`; }
@@ -154,7 +154,7 @@
   }
   function dialog(html, cls = '') {
     const sc = document.createElement('div'); sc.className = 'scrim';
-    sc.innerHTML = `<div class="dialog ${cls}">${html}<div class="actions"><button class="btn" data-r="0">Fermer</button></div></div>`;
+    sc.innerHTML = `<div class="dialog ${cls}">${html}${/class="row-b end"/.test(html) ? '' : '<div class="actions"><button class="btn" data-r="0">Fermer</button></div>'}</div>`;
     sc.onclick = (e) => { if (e.target === sc || e.target.closest('[data-r]')) sc.remove(); };
     $('.win').appendChild(sc); return sc;
   }
@@ -388,7 +388,8 @@
     de.dataset.motion = st.motion === false ? 'off' : (st.motionLevel || 'normal');
     de.dataset.density = st.density || 'normal';
     de.style.zoom = st.uiScale && st.uiScale !== 100 ? st.uiScale / 100 : '';
-    de.style.setProperty('--font-ui-user', st.fontUi ? `"${st.fontUi}", ` : '');
+    if (st.fontUi) de.style.setProperty('--font-ui', `"${st.fontUi}", -apple-system, "Segoe UI", sans-serif`); else de.style.removeProperty('--font-ui');
+    if (window.FabroMods) window.FabroMods.apply();
   }
 
   // ── Menus ─────────────────────────────────────────────────────────────────
@@ -478,7 +479,7 @@
   }
 
   // ── Navigation & events ───────────────────────────────────────────────────
-  function go(v) { S.view = v; if (v !== 'chat') S.conv = null; render(); }
+  function go(v) { if (v === 'artifacts' && window.FabroArtifacts) window.FabroArtifacts.close(); S.view = v; if (v !== 'chat') S.conv = null; render(); }
   async function openConv(id) { try { S.conv = await fabro.invoke('conv:get', id); S.view = 'chat'; render(); } catch (e) { notice(e.message); } }
   async function refreshConvs() { S.convs = await fabro.invoke('conv:list'); const side = $('.side'); if (side && S.sb !== 'hidden') side.innerHTML = side_(); }
   const side_ = side;
