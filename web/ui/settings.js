@@ -1,0 +1,278 @@
+// Fabro — Réglages. Five groups (Général, IA, Extensions, Automatisation, Système); every page shows the
+// essentials, and what needs knowing sits behind « Voir plus de paramètres ».
+// Talks to the core only through fabro.invoke; a missing handler falls back to defaults (nothing breaks).
+/* global fabro */
+(() => {
+  let C; // context given by app.js: { S, $, $$, esc, icon, mico, preset, notice, renderView, loadModels, modelsPane, hookSlider, applyTheme, dialog, render }
+  const inv = (ch, ...a) => fabro.invoke(ch, ...a);
+  const tryInv = async (ch, def, ...a) => { try { const r = await inv(ch, ...a); return r == null ? def : r; } catch { return def; } };
+  const set = (patch) => { Object.assign(C.S.settings, patch); return inv('settings:set', patch).catch(() => {}); };
+  const more = new Set(); // pages whose advanced block is open
+
+  const NAV = [
+    ['Général', [['account', 'user', 'Mon compte'], ['look', 'paint', 'Apparence'], ['chatbar', 'chat', 'Barre de chat']]],
+    ['IA', [['models', 'cpu', 'Modèles'], ['agent', 'sparkle', 'Agent'], ['fabro', 'brain', 'Mon Fabro']]],
+    ['Extensions', [['skills', 'book', 'Skills'], ['mods', 'puzzle', 'Mods'], ['themes', 'paint', 'Thèmes'], ['mcp', 'plug', 'Serveurs MCP']]],
+    ['Automatisation', [['tasks', 'clock', 'Tâches automatiques'], ['api', 'server', 'Serveur API'], ['artifacts', 'layers', 'IA dans les artefacts']]],
+    ['Système', [['res', 'chart', 'Ressources'], ['adv', 'wrench', 'Avancé']]],
+  ];
+  const ic = (n, alt) => (C.icon(n) || C.icon(alt || 'dot') || '');
+
+  // ── small building blocks ────────────────────────────────────────────────
+  const head = (t, lead) => `<h3>${t}</h3>${lead ? `<p class="lead">${lead}</p>` : ''}`;
+  const group = (t, body, extra = '') => `<div class="group">${t ? `<h5>${t}${extra}</h5>` : ''}${body}</div>`;
+  const sw = (key, on, label, help) => `<label class="li sw"><span>${label}${help ? `<small class="help">${help}</small>` : ''}</span><span class="sp"></span><input type="checkbox" data-k="${key}" ${on ? 'checked' : ''}><i class="tg"></i></label>`;
+  const field = (key, val, label, o = {}) => `<label class="li fld"><span>${label}${o.help ? `<small class="help">${o.help}</small>` : ''}</span><span class="sp"></span>${
+    o.options ? `<select data-k="${key}">${o.options.map(([v, l]) => `<option value="${v}" ${String(v) === String(val) ? 'selected' : ''}>${l}</option>`).join('')}</select>`
+      : `<input data-k="${key}" type="${o.type || 'text'}" value="${C.esc(val ?? '')}" ${o.min != null ? `min="${o.min}"` : ''} ${o.max != null ? `max="${o.max}"` : ''} ${o.step != null ? `step="${o.step}"` : ''} placeholder="${C.esc(o.ph || '')}" style="width:${o.w || 110}px">`}</label>`;
+  const range = (key, val, label, min, max, step, fmt = (v) => v) => `<label class="li rng"><span>${label}</span><span class="sp"></span><input type="range" data-k="${key}" data-num min="${min}" max="${max}" step="${step}" value="${val}"><output>${fmt(val)}</output></label>`;
+  const moreBtn = (id, label = 'Voir plus de paramètres') => `<button class="more-btn ${more.has(id) ? 'open' : ''}" data-more="${id}">${ic('down')}${more.has(id) ? 'Moins de paramètres' : label}</button>`;
+  const adv = (id, body) => moreBtn(id) + (more.has(id) ? `<div class="adv">${body}</div>` : '');
+  const imp = (what, act) => `<button class="btn" data-x="${act}">${ic('upload', 'plus')}Importer ${what}</button>`;
+  const get = (path, def) => path.split('.').reduce((o, k) => (o == null ? o : o[k]), C.S.settings) ?? def;
+
+  // ── pages ────────────────────────────────────────────────────────────────
+  const P = {};
+
+  P.account = () => head('Mon compte', `${C.esc(C.S.account.name)} · compte local${C.S.account.hasPassword ? ' protégé par un mot de passe' : ''}.`)
+    + group('Compte local', `<div class="list"><div class="li"><span>Nom</span><span class="sp"></span><b>${C.esc(C.S.account.name)}</b></div>
+      <div class="li"><span>Mot de passe</span><span class="sp"></span><button class="btn" data-x="pw">${C.S.account.hasPassword ? 'Changer' : 'Ajouter'}</button></div>
+      <div class="li"><span>Verrouiller au bout de</span><span class="sp"></span><select data-k="lockAfter">${[[0, 'Jamais'], [5, '5 min'], [15, '15 min'], [60, '1 h']].map(([v, l]) => `<option value="${v}" ${+get('lockAfter', 0) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>`)
+    + group('Compte Fabro', `<div class="banner">${ic('info')}<span>Il faut un compte Fabro pour publier tes artefacts et pour Fabro Anywhere. Tes chats restent sur ton ordinateur.</span></div>
+      <div class="row-b"><button class="btn pri" disabled>Se connecter</button><button class="btn" disabled>Créer un compte</button><span class="meta">Prochaine mise à jour</span></div>`);
+
+  P.look = () => {
+    const t = localStorage.getItem('fabro.theme') || 'auto', skin = localStorage.getItem('fabro.skin') || '';
+    const opt = (k, v, l, cur) => `<button class="seg-b ${cur === v ? 'on' : ''}" data-look-${k}="${v}">${l}</button>`;
+    return head('Apparence')
+      + group('Couleurs', `<div class="segs">${opt('t', 'auto', 'Automatique', t)}${opt('t', 'light', 'Clair', t)}${opt('t', 'dark', 'Sombre', t)}</div>`)
+      + group('Style', `<div class="segs">${opt('s', '', 'Fabro', skin)}${opt('s', 'cli', 'Terminal (clavier)', skin)}${(get('themes.installed', [])).map((x) => opt('s', 'mod:' + x.id, C.esc(x.name), skin)).join('')}</div><p class="meta">D'autres styles dans Extensions › Thèmes.</p>`)
+      + group('Mouvement', `<div class="list">${field('motionLevel', get('motionLevel', 'normal'), 'Animations', { options: [['off', 'Aucune'], ['calm', 'Discrètes'], ['normal', 'Normales']] })}
+        ${sw('stream.smooth', get('stream.smooth', true), 'Texte qui s\'écrit en douceur', 'Les mots apparaissent au fil de l\'eau plutôt que par paquets.')}</div>`)
+      + group('', adv('look', `<div class="list">${range('uiScale', get('uiScale', 100), 'Taille de l\'interface', 85, 125, 5, (v) => v + ' %')}
+        ${field('fontUi', get('fontUi', ''), 'Police de l\'interface', { ph: 'par défaut', w: 160 })}
+        ${field('density', get('density', 'normal'), 'Densité', { options: [['compact', 'Compacte'], ['normal', 'Normale'], ['comfy', 'Aérée']] })}
+        ${sw('sidebarRecents', get('sidebarRecents', true), 'Chats récents dans la barre latérale')}</div>`));
+  };
+
+  // Chat bar: live preview, radius, what is shown, which models and in which order.
+  const CB_PARTS = [['plus', 'Bouton + (fichiers)'], ['mode', 'Sélecteur de mode'], ['model', 'Sélecteur de modèle'], ['mic', 'Dictée'], ['eph', 'Bouton éphémère'], ['tokens', 'Compteur de tokens']];
+  const cb = () => ({ radius: 16, show: { plus: true, mode: true, model: true, mic: true, eph: false, tokens: false }, enter: 'send', maxRows: 12, ...(C.S.settings.chatbar || {}) });
+  function cbModels() {
+    const all = [...C.S.presets.models.map((m) => ({ key: m.key, name: m.name })), ...(C.S.others || []).map((m) => ({ key: m.key, name: m.name }))];
+    const order = (C.S.settings.chatbar && C.S.settings.chatbar.models) || all.map((m) => ({ key: m.key, on: !String(m.key).startsWith('x:') }));
+    const known = new Set(order.map((x) => x.key));
+    return [...order.filter((x) => all.some((m) => m.key === x.key)), ...all.filter((m) => !known.has(m.key)).map((m) => ({ key: m.key, on: false }))]
+      .map((x) => ({ ...x, name: (all.find((m) => m.key === x.key) || {}).name }));
+  }
+  P.chatbar = () => {
+    const c = cb(), ms = cbModels();
+    return head('Barre de chat', 'Par défaut, elle reste comme elle est. Change ce que tu veux, l\'aperçu suit.')
+      + `<div class="cb-prev" id="cb-prev">${window.FabroChatbar ? window.FabroChatbar.preview(c) : ''}</div>`
+      + group('Forme', `<div class="list">${range('chatbar.radius', c.radius, 'Arrondi', 0, 28, 1, (v) => v + ' px')}
+        ${field('chatbar.enter', c.enter, 'Touche Entrée', { options: [['send', 'Envoie (Maj+Entrée : nouvelle ligne)'], ['newline', 'Nouvelle ligne (Ctrl+Entrée : envoie)']] })}</div>`)
+      + group('Ce qui est affiché', `<div class="list">${CB_PARTS.map(([k, l]) => sw('chatbar.show.' + k, c.show[k], l)).join('')}</div>`)
+      + group('Modèles du menu', `<div class="list sortable" id="cb-models">${ms.map((m, i) => `<div class="li" data-i="${i}"><span class="grip" title="Glisser">${ic('grip', 'menu')}</span>${C.mico(m.key, 'sm')}<span>${C.esc(m.name)}</span><span class="sp"></span>
+          <button class="ib" data-cbm="up" data-i="${i}" title="Monter" ${i ? '' : 'disabled'}>${ic('up')}</button><button class="ib" data-cbm="down" data-i="${i}" title="Descendre" ${i < ms.length - 1 ? '' : 'disabled'}>${ic('down')}</button>
+          <input type="checkbox" data-cbm="on" data-i="${i}" ${m.on ? 'checked' : ''}><i class="tg"></i></div>`).join('')}</div><p class="meta">Seuls les modèles cochés apparaissent dans le menu, dans cet ordre.</p>`)
+      + group('', adv('chatbar', `<div class="list">${range('chatbar.maxRows', c.maxRows, 'Hauteur max (lignes)', 3, 30, 1)}
+        ${field('chatbar.placeholder', c.placeholder || '', 'Texte d\'invite', { ph: 'Demande ce que tu veux…', w: 220 })}
+        ${sw('chatbar.slash', c.slash !== false, 'Commandes « / » (skills, modes)')}</div>`));
+  };
+
+  // Models: the Fabro range + what's on the computer + Hugging Face, then per-model engine settings.
+  let modelKey = null;
+  P.models = () => {
+    if (modelKey) return P.model(modelKey);
+    return C.modelsPane() + group('Importer', `<div class="row-b">${imp('un fichier GGUF', 'gguf')}<button class="btn" data-act="rescan">${ic('refresh')}Chercher dans Ollama et LM Studio</button></div>`)
+      + group('Moteur', `<div class="list">${field('engine.kind', get('engine.kind', 'llama'), 'Moteur', { options: [['llama', 'llama.cpp (intégré)'], ['ollama', 'Ollama (si installé)']] })}
+        ${field('engine.build', get('engine.build', 'auto'), 'Version de llama.cpp', { options: [['auto', 'Choisie pour ta machine'], ['cuda', 'CUDA'], ['vulkan', 'Vulkan'], ['metal', 'Metal'], ['cpu', 'CPU']] })}</div>`
+        + adv('engine', `<div class="list">${sw('engine.keepLoaded', get('engine.keepLoaded', true), 'Garder le modèle chargé entre deux messages')}
+          ${field('engine.unloadAfter', get('engine.unloadAfter', 15), 'Décharger après (min)', { type: 'number', min: 0, w: 70 })}
+          ${field('engine.parallel', get('engine.parallel', 1), 'Requêtes en parallèle', { type: 'number', min: 1, max: 8, w: 70 })}
+          ${field('engine.extraArgs', get('engine.extraArgs', ''), 'Arguments llama-server en plus', { ph: '--mlock', w: 220 })}</div>`));
+  };
+  P.model = (key) => {
+    const m = C.preset(key), cfg = (get('modelCfg', {})[key]) || {};
+    const v = (k, d) => (cfg[k] ?? d);
+    const id = 'model:' + key;
+    return `<button class="back" data-model="">${ic('left', 'down')}Modèles</button>`
+      + `<div class="mhead">${C.mico(key, 'lg')}<div><h3>${C.esc(m.name)}</h3><p class="lead">${m.base ? 'Basé sur ' + C.esc(m.base) + ' · ' + C.esc(m.license || '') : C.esc(m.source || '')}</p></div></div>`
+      + group('Réponses', `<div class="list">${range(`modelCfg.${key}.temp`, v('temp', m.temperature ?? 0.7), 'Température', 0, 2, 0.05, (x) => (+x).toFixed(2))}
+        ${m.reasoning ? field(`modelCfg.${key}.reasoning`, v('reasoning', m.reasoning), 'Réflexion', { options: [['low', 'Courte'], ['medium', 'Moyenne'], ['high', 'Longue']] }) : ''}
+        <label class="li col"><span>Instructions pour ce modèle<small class="help">Ajoutées au prompt système, seulement pour ce modèle.</small></span><textarea data-k="modelCfg.${key}.system" rows="3" placeholder="Ex. : réponds toujours avec des exemples.">${C.esc(v('system', ''))}</textarea></label></div>`)
+      + group('Contexte', `<div class="slider" id="ctx" data-key="${key}" data-native="${m.nativeCtx || 32768}" data-reco="${m.ctx || 8192}"></div>`)
+      + group('', adv(id, `<h6>Moteur</h6><div class="list">
+          ${field(`modelCfg.${key}.gpuLayers`, v('gpuLayers', ''), 'Couches sur la carte graphique', { type: 'number', ph: 'auto', w: 80, help: 'Vide : calculé pour ta machine.' })}
+          ${field(`modelCfg.${key}.threads`, v('threads', ''), 'Threads processeur', { type: 'number', ph: 'auto', w: 80 })}
+          ${field(`modelCfg.${key}.batch`, v('batch', ''), 'Batch', { type: 'number', ph: '2048', w: 80 })}
+          ${field(`modelCfg.${key}.ubatch`, v('ubatch', ''), 'Micro-batch', { type: 'number', ph: '512', w: 80 })}
+          ${field(`modelCfg.${key}.kv`, v('kv', 'auto'), 'Cache KV', { options: [['auto', 'Auto (q8 si ça donne plus de contexte)'], ['f16', 'f16'], ['q8_0', 'q8_0'], ['q4_0', 'q4_0']] })}
+          ${sw(`modelCfg.${key}.flash`, v('flash', true), 'Flash attention')}
+          ${m.moe ? field(`modelCfg.${key}.moeCpu`, v('moeCpu', 'auto'), 'Experts MoE en RAM', { options: [['auto', 'Auto'], ['0', 'Aucun'], ['all', 'Tous']], help: 'Libère la carte graphique pour le contexte.' }) : ''}
+          ${sw(`modelCfg.${key}.mlock`, v('mlock', false), 'Verrouiller en mémoire (mlock)')}</div>
+        <h6>Échantillonnage</h6><div class="list">
+          ${field(`modelCfg.${key}.topP`, v('topP', ''), 'top_p', { type: 'number', step: 0.05, ph: '0.95', w: 80 })}
+          ${field(`modelCfg.${key}.topK`, v('topK', ''), 'top_k', { type: 'number', ph: '40', w: 80 })}
+          ${field(`modelCfg.${key}.minP`, v('minP', ''), 'min_p', { type: 'number', step: 0.01, ph: '0.05', w: 80 })}
+          ${field(`modelCfg.${key}.repeat`, v('repeat', ''), 'Pénalité de répétition', { type: 'number', step: 0.05, ph: '1.0', w: 80 })}
+          ${field(`modelCfg.${key}.seed`, v('seed', ''), 'Graine', { type: 'number', ph: 'aléatoire', w: 90 })}
+          ${field(`modelCfg.${key}.maxTokens`, v('maxTokens', ''), 'Longueur max de réponse', { type: 'number', ph: 'illimitée', w: 90 })}</div>
+        <h6>Avancé</h6><div class="list">
+          ${field(`modelCfg.${key}.args`, v('args', ''), 'Arguments llama-server', { ph: '--rope-scaling yarn', w: 240 })}
+          ${field(`modelCfg.${key}.template`, v('template', 'auto'), 'Modèle de chat', { options: [['auto', 'Celui du fichier'], ['chatml', 'ChatML'], ['gemma', 'Gemma'], ['llama3', 'Llama 3']] })}
+          <div class="li"><span>Remettre les réglages d'origine</span><span class="sp"></span><button class="btn" data-x="model-reset" data-key="${key}">Réinitialiser</button></div></div>`));
+  };
+
+  P.agent = () => head('Agent', 'Comment travaillent les modes Agent Basic et Agent Ultra.')
+    + group('Recherche web', `<div class="list">${field('search.engine', get('search.engine', 'auto'), 'Moteur', { options: [['auto', 'Auto (SearXNG local, sinon DuckDuckGo)'], ['searxng', 'SearXNG'], ['duckduckgo', 'DuckDuckGo']] })}
+      ${field('search.count', get('search.count', 20), 'Résultats par recherche', { type: 'number', min: 5, max: 50, w: 70 })}
+      ${field('search.lang', get('search.lang', 'fr'), 'Langue', { options: [['fr', 'Français'], ['en', 'Anglais'], ['all', 'Toutes']] })}</div>`)
+    + group('Limites', `<div class="list">${field('agent.basic.secs', get('agent.basic.secs', 180), 'Durée max Agent Basic (s)', { type: 'number', w: 80 })}
+      ${field('agent.ultra.mins', get('agent.ultra.mins', 30), 'Durée max Agent Ultra (min)', { type: 'number', w: 80 })}</div>`)
+    + group('', adv('agent', `<div class="list">${field('agent.basic.steps', get('agent.basic.steps', 3), 'Étapes max (Basic)', { type: 'number', w: 70 })}
+      ${field('agent.ultra.steps', get('agent.ultra.steps', 8), 'Étapes max (Ultra)', { type: 'number', w: 70 })}
+      ${field('agent.reads', get('agent.reads', 2), 'Pages lues en entier par recherche', { type: 'number', w: 70 })}
+      ${field('agent.ultra.sources', get('agent.ultra.sources', 2), 'Sources par fait important (Ultra)', { type: 'number', w: 70 })}
+      ${field('agent.rounds', get('agent.rounds', 1), 'Tours de relecture (Basic)', { type: 'number', w: 70 })}
+      ${sw('agent.subagents', get('agent.subagents', true), 'Sous-agents en Ultra')}
+      ${field('search.searxngUrl', get('search.searxngUrl', ''), 'Adresse SearXNG', { ph: 'http://127.0.0.1:8888', w: 200 })}</div>`));
+
+  // Extensions: list + Importer, same pattern for skills, mods, themes, MCP.
+  async function extPage(kind, title, lead, actions) {
+    const l = await tryInv(kind + ':list', []);
+    const rows = l.map((x) => `<div class="li">${ic(x.icon || 'puzzle')}<span><b>${C.esc(x.name)}</b>${x.desc ? `<small class="help">${C.esc(x.desc)}</small>` : ''}</span><span class="sp"></span>${x.source ? `<span class="meta">${C.esc(x.source)}</span>` : ''}
+      <input type="checkbox" data-ext="${kind}" data-id="${C.esc(x.id)}" ${x.enabled !== false ? 'checked' : ''}><i class="tg"></i><button class="ib" data-ext-del="${kind}" data-id="${C.esc(x.id)}" title="Retirer">${ic('trash')}</button></div>`).join('');
+    return head(title, lead) + `<div class="row-b">${actions}</div>`
+      + group('Installés', `<div class="list">${rows || '<div class="li"><span class="meta">Rien pour l\'instant.</span></div>'}</div>`);
+  }
+  P.skills = () => extPage('skills', 'Skills', 'Des savoir-faire que l\'IA charge quand une demande en a besoin (format SKILL.md, compatible Claude Code).',
+    `${imp('un skill', 'skill-file')}<button class="btn" data-x="skill-url">${ic('link')}Depuis une adresse</button><button class="btn" data-x="skill-find">${ic('search')}Trouver sur l'ordinateur</button>`);
+  P.mods = () => extPage('mods', 'Mods', 'Des ajouts à l\'interface et à l\'IA. Un mod importé ne fait rien tant que tu ne l\'actives pas.',
+    `${imp('un mod', 'mod-file')}<button class="btn" data-x="mod-folder">${ic('folder')}Ouvrir le dossier des mods</button>`);
+  P.themes = async () => {
+    const l = await tryInv('themes:list', []);
+    const cur = localStorage.getItem('fabro.skin') || '';
+    const card = (id, name, sw1, sw2, sw3) => `<button class="theme-card ${cur === id ? 'on' : ''}" data-look-s="${id}"><span class="sw"><i style="background:${sw1}"></i><i style="background:${sw2}"></i><i style="background:${sw3}"></i></span><b>${C.esc(name)}</b></button>`;
+    return head('Thèmes', 'Un thème change les couleurs, la police et les formes. Les thèmes sont des mods.')
+      + `<div class="row-b">${imp('un thème', 'theme-file')}<button class="btn" data-x="theme-new">${ic('edit')}Créer à partir du thème actuel</button></div>`
+      + group('Galerie', `<div class="themes">${card('', 'Fabro', '#f7f5f0', '#efece5', '#bf5b30')}${card('cli', 'Terminal', '#0f1115', '#1a1d23', '#7ee787')}${card('halloween', 'Halloween', '#1b1320', '#2a1d30', '#f28b30')}${l.map((t) => card('mod:' + t.id, t.name, t.colors[0], t.colors[1], t.colors[2])).join('')}</div>`);
+  };
+  P.mcp = async () => {
+    const l = await tryInv('mcp:list', []);
+    return head('Serveurs MCP', 'Des outils externes que l\'IA peut utiliser (fichiers, GitHub, bases de données…). Rien ne démarre sans ton accord.')
+      + `<div class="row-b"><button class="btn pri" data-x="mcp-add">${ic('plus')}Ajouter un serveur</button>${imp('depuis une autre app', 'mcp-find')}</div>`
+      + group('Serveurs', `<div class="list">${l.map((x) => `<div class="li"><span class="dot ${x.status === 'ok' ? 'ok' : x.status === 'error' ? 'err' : ''}"></span><span><b>${C.esc(x.name)}</b><small class="help">${x.tools || 0} outils · ${C.esc(x.type || 'stdio')}</small></span><span class="sp"></span><input type="checkbox" data-ext="mcp" data-id="${C.esc(x.id)}" ${x.enabled !== false ? 'checked' : ''}><i class="tg"></i></div>`).join('') || '<div class="li"><span class="meta">Aucun serveur.</span></div>'}</div>`)
+      + group('', adv('mcp', `<div class="list">${sw('mcp.askEachTime', get('mcp.askEachTime', true), 'Demander avant chaque action qui modifie quelque chose')}
+        ${field('mcp.timeout', get('mcp.timeout', 60), 'Délai max d\'un appel (s)', { type: 'number', w: 70 })}</div>`));
+  };
+
+  P.tasks = async () => {
+    const l = await tryInv('tasks:list', []);
+    const when = (t) => t.every === 'day' ? `Chaque jour à ${t.at}` : t.every === 'week' ? `Le ${t.days} à ${t.at}` : t.every === 'min' ? `Toutes les ${t.n} min` : `Le ${t.at}`;
+    return head('Tâches automatiques', 'Des demandes que Fabro fait seul, à heure fixe. Le résultat arrive dans un chat et en notification.')
+      + `<div class="row-b"><button class="btn pri" data-x="task-new">${ic('plus')}Nouvelle tâche</button></div>`
+      + group('Planifiées', `<div class="list">${l.map((t) => `<div class="li"><span class="mode-pill">${t.mode === 'ultra' ? 'Ultra' : t.mode === 'basic' ? 'Basic' : 'Chat'}</span><span><b>${C.esc(t.name)}</b><small class="help">${when(t)} · prochaine : ${C.esc(t.next || '—')}</small></span><span class="sp"></span>
+        <button class="btn" data-x="task-run" data-id="${t.id}">Lancer</button><input type="checkbox" data-ext="tasks" data-id="${t.id}" ${t.enabled !== false ? 'checked' : ''}><i class="tg"></i></div>`).join('') || '<div class="li"><span class="meta">Aucune tâche.</span></div>'}</div>`)
+      + group('', adv('tasks', `<div class="list">${sw('tasks.whileClosed', get('tasks.whileClosed', true), 'Lancer les tâches quand la fenêtre est fermée', 'Fabro reste dans la zone de notification.')}
+        ${sw('tasks.catchUp', get('tasks.catchUp', false), 'Rattraper les tâches manquées au démarrage')}
+        ${field('tasks.maxParallel', get('tasks.maxParallel', 1), 'Tâches en même temps', { type: 'number', min: 1, max: 4, w: 70 })}</div>`));
+  };
+
+  P.api = async () => {
+    const st = await tryInv('api:status', { running: false, port: get('api.port', 11435), requests: 0 });
+    const port = get('api.port', 11435);
+    return head('Serveur API', 'Fabro sert tes modèles avec une API compatible OpenAI : scripts, bots, autres apps.')
+      + `<div class="api-state ${st.running ? 'on' : ''}"><span class="dot ${st.running ? 'ok' : ''}"></span><b>${st.running ? 'En marche' : 'Arrêté'}</b><span class="meta">${st.running ? `http://127.0.0.1:${port}/v1 · ${st.requests} requêtes` : ''}</span><span class="sp"></span><button class="btn ${st.running ? '' : 'pri'}" data-x="${st.running ? 'api-stop' : 'api-start'}">${st.running ? 'Arrêter' : 'Démarrer'}</button></div>`
+      + group('Réglages', `<div class="list">${field('api.port', port, 'Port', { type: 'number', w: 90 })}
+        ${sw('api.auto', get('api.auto', false), 'Démarrer avec Fabro')}
+        ${sw('api.key.on', get('api.key.on', true), 'Clé obligatoire', 'Les apps doivent envoyer la clé dans l\'en-tête Authorization.')}
+        <div class="li"><span>Clé</span><span class="sp"></span><code class="key">${C.esc(get('api.key.value', 'fabro-••••••••••••'))}</code><button class="btn" data-x="api-key">Nouvelle clé</button></div></div>`)
+      + group('Modèles servis', `<div class="list">${C.S.presets.models.map((m) => sw('api.models.' + m.key, get('api.models.' + m.key, m.key !== 'lion'), C.esc(m.name))).join('')}</div>`)
+      + group('Essayer', `<pre class="code">curl http://127.0.0.1:${port}/v1/chat/completions \\
+  -H "Authorization: Bearer $FABRO_KEY" -H "Content-Type: application/json" \\
+  -d '{"model":"fabro-chat","messages":[{"role":"user","content":"Bonjour"}]}'</pre>`)
+      + group('', adv('api', `<div class="list">${sw('api.lan', get('api.lan', false), 'Ouvrir au réseau local', 'Attention : les autres appareils du réseau pourront l\'utiliser.')}
+        ${field('api.cors', get('api.cors', ''), 'Origines autorisées (CORS)', { ph: '*', w: 200 })}
+        ${sw('api.tools', get('api.tools', false), 'Autoriser les outils de Fabro (recherche web…) via l\'API')}
+        ${sw('api.log', get('api.log', false), 'Journal des requêtes')}</div>`));
+  };
+
+  P.artifacts = () => head('IA dans les artefacts', 'Tes apps et pages créées par Fabro peuvent appeler l\'IA locale : un quiz qui corrige, un tableau qui résume…')
+    + group('', `<div class="list">${sw('artifactsAI.on', get('artifactsAI.on', true), 'Autoriser les artefacts à utiliser l\'IA')}
+      ${field('artifactsAI.model', get('artifactsAI.model', 'chat'), 'Modèle utilisé', { options: C.S.presets.models.map((m) => [m.key, m.name]) })}
+      ${field('artifactsAI.perMin', get('artifactsAI.perMin', 20), 'Appels max par minute', { type: 'number', w: 70 })}
+      ${sw('artifactsAI.ask', get('artifactsAI.ask', true), 'Demander la première fois pour chaque artefact')}</div>`)
+    + group('Dans le code d\'un artefact', `<pre class="code">const r = await fabro.ai.chat([{ role: 'user', content: 'Corrige : ' + reponse }]);
+fabro.ai.stream(messages, (mot) => sortie.textContent += mot);</pre>`)
+    + group('', adv('artifacts', `<div class="list">${sw('artifactsAI.web', get('artifactsAI.web', false), 'Autoriser la recherche web depuis un artefact')}
+      ${sw('artifactsAI.memory', get('artifactsAI.memory', false), 'Donner accès à Mon Fabro')}
+      ${field('artifactsAI.maxTokens', get('artifactsAI.maxTokens', 1024), 'Longueur max d\'une réponse', { type: 'number', w: 80 })}</div>`));
+
+  // ── render + events ──────────────────────────────────────────────────────
+  let tab = 'models';
+  async function render(el, ctx, t) {
+    C = ctx; if (t) tab = t;
+    el.innerHTML = `<div class="set"><nav>${NAV.map(([g, items]) => `<div class="ng">${g}</div>${items.map(([k, i, l]) => `<button class="row ${tab === k ? 'on' : ''}" data-tab="${k}">${ic(i, 'dot')}<span>${l}</span></button>`).join('')}`).join('')}</nav><div class="sbody" id="sbody"><div class="spin"></div></div></div>`;
+    await page();
+  }
+  async function page() {
+    const b = C.$('#sbody'); if (!b) return;
+    if (tab === 'models' && !modelKey) await C.loadModels();
+    if (['fabro', 'res', 'adv'].includes(tab) && C.legacy) { await C.legacy(tab, b); return; }
+    const html = await P[tab]();
+    b.innerHTML = html; b.classList.remove('in'); void b.offsetWidth; b.classList.add('in');
+    if (C.$('#ctx')) C.hookSlider();
+  }
+  function setPath(path, val) {
+    const keys = path.split('.'); const top = keys[0];
+    const obj = JSON.parse(JSON.stringify(C.S.settings[top] ?? {}));
+    if (keys.length === 1) return set({ [top]: val });
+    let o = obj; for (const k of keys.slice(1, -1)) o = o[k] = (o[k] && typeof o[k] === 'object') ? o[k] : {};
+    o[keys[keys.length - 1]] = val; return set({ [top]: obj });
+  }
+  function refreshPreview() { const p = C.$('#cb-prev'); if (p && window.FabroChatbar) p.innerHTML = window.FabroChatbar.preview(cb()); }
+
+  document.addEventListener('input', (e) => {
+    const t = e.target; if (!t.closest || !t.closest('#sbody')) return;
+    if (t.type === 'range') { const o = t.parentNode.querySelector('output'); if (o) o.textContent = /temp/.test(t.dataset.k) ? (+t.value).toFixed(2) : t.value + (/radius/.test(t.dataset.k) ? ' px' : /uiScale/.test(t.dataset.k) ? ' %' : ''); if (t.dataset.k === 'chatbar.radius') { C.S.settings.chatbar = { ...cb(), radius: +t.value }; refreshPreview(); } }
+  });
+  document.addEventListener('change', (e) => {
+    const t = e.target; if (!t.closest || !t.closest('#sbody')) return;
+    if (t.dataset.k) {
+      const val = t.type === 'checkbox' ? t.checked : t.type === 'number' || t.dataset.num != null ? (t.value === '' ? null : +t.value) : t.value;
+      setPath(t.dataset.k, val).then(() => { refreshPreview(); if (/^(motionLevel|uiScale|density|fontUi)$/.test(t.dataset.k)) C.applyTheme(); });
+    }
+    if (t.dataset.cbm === 'on') { const l = cbModels(); l[+t.dataset.i].on = t.checked; setPath('chatbar.models', l.map(({ key, on }) => ({ key, on }))); }
+    if (t.dataset.ext) inv(t.dataset.ext + ':toggle', t.dataset.id, t.checked).catch(() => {});
+  });
+  document.addEventListener('click', async (e) => {
+    const t = e.target.closest('[data-tab],[data-more],[data-model],[data-cbm],[data-x],[data-look-t],[data-look-s],[data-ext-del]');
+    if (!t || !t.closest('.set')) return;
+    if (t.dataset.tab) { tab = t.dataset.tab; modelKey = null; C.$$('.set nav .row').forEach((r) => r.classList.toggle('on', r.dataset.tab === tab)); return page(); }
+    if (t.dataset.more) { more.has(t.dataset.more) ? more.delete(t.dataset.more) : more.add(t.dataset.more); return page(); }
+    if (t.dataset.model != null) { modelKey = t.dataset.model || null; return page(); }
+    if (t.dataset.cbm === 'up' || t.dataset.cbm === 'down') {
+      const l = cbModels(), i = +t.dataset.i, j = t.dataset.cbm === 'up' ? i - 1 : i + 1; [l[i], l[j]] = [l[j], l[i]];
+      await setPath('chatbar.models', l.map(({ key, on }) => ({ key, on }))); return page();
+    }
+    if (t.dataset.lookT != null) { localStorage.setItem('fabro.theme', t.dataset.lookT); C.applyTheme(); return page(); }
+    if (t.dataset.lookS != null) { localStorage.setItem('fabro.skin', t.dataset.lookS); C.applyTheme(); return page(); }
+    if (t.dataset.extDel) { await inv(t.dataset.extDel + ':remove', t.dataset.id).catch(() => {}); return page(); }
+    const x = t.dataset.x;
+    if (x === 'model-reset') { const c = { ...get('modelCfg', {}) }; delete c[t.dataset.key]; await set({ modelCfg: c }); return page(); }
+    if (x === 'api-start' || x === 'api-stop') { try { await inv(x.replace('-', ':')); } catch (err) { C.notice('Serveur API : ' + err.message); } return page(); }
+    if (x === 'task-new') return window.FabroTasks ? window.FabroTasks.editor(C, null, page) : null;
+    if (x) { try { const r = await inv('ext:' + x, t.dataset.id); if (r && r.message) C.notice(r.message); } catch (err) { C.notice(err.message.replace(/^.*No handler.*$/, 'Pas encore branché.')); } return page(); }
+  });
+  // Cards in the Models list open the per-model page.
+  document.addEventListener('click', (e) => { const c = e.target.closest('.set .card h4, .set .card .mico, .set .cfg'); if (!c) return; const card = c.closest('[data-mkey]'); if (card) { modelKey = card.dataset.mkey; page(); } });
+
+  window.FabroSettings = { render, open: (t) => { tab = t; modelKey = null; } };
+})();
+// Toggles outside a <label>: clicking the switch flips the checkbox before it.
+document.addEventListener('click', (e) => {
+  const tg = e.target.closest('.tg'); if (!tg || tg.closest('label')) return;
+  const cb = tg.previousElementSibling; if (!cb || cb.type !== 'checkbox') return;
+  cb.checked = !cb.checked; cb.dispatchEvent(new Event('change', { bubbles: true }));
+});

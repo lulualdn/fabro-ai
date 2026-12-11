@@ -4,7 +4,8 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const icon = (n) => { const d = ICON_DATA[n]; return d ? `<svg class="i" viewBox="${d[0]}">${d[1]}</svg>` : ''; };
+  const ALIAS = { paint: 'brush', clock: 'calendar', doc: 'file', grip: 'dots', left: 'back', menu: 'dots', 'eye-off': 'eye', dot: 'pending' };
+  const icon = (n) => { const d = ICON_DATA[n] || ICON_DATA[ALIAS[n]]; return d ? `<svg class="i" viewBox="${d[0]}">${d[1]}</svg>` : ''; };
   const mico = (k, cls = '') => String(k).startsWith('x:') ? `<span class="mico gen ${cls}">${icon('cpu')}</span>` : `<span class="mico ${cls}"><img src="ui/models/${k}.png" alt=""></span>`;
   const win = window.__TAURI__ && window.__TAURI__.window ? window.__TAURI__.window.getCurrentWindow() : null;
 
@@ -61,26 +62,47 @@
   }
   function simple(el, title, body) { el.innerHTML = `<div class="content"><div class="col" style="padding-top:28px"><h3 style="margin:0 0 12px;font-size:20px">${title}</h3><div class="list">${body}</div></div></div>`; }
 
-  function composer(rows, placeholder) {
+  const CBD = { radius: 16, show: { plus: true, mode: true, model: true, mic: true, eph: false, tokens: false }, enter: 'send', maxRows: 12 };
+  const cbs = () => { const c = { ...CBD, ...(S.settings.chatbar || {}) }; c.show = { ...CBD.show, ...(c.show || {}) }; return c; };
+  function composer(rows, placeholder, c = cbs(), demo = false) {
     const p = preset(S.model);
-    const busy = S.streaming && S.conv && S.streaming === S.conv.id;
-    return `<div class="composer"><textarea id="input" rows="${rows}" placeholder="${placeholder}"></textarea>
-      <div class="cbar"><button class="ib" title="Joindre (bientôt)" disabled>${icon('plus')}</button>
-      <button class="chip" data-act="mode-menu">${{ chat: 'Chat', basic: 'Agent Basic', ultra: 'Agent Ultra' }[S.mode]}${icon('down')}</button>
-      <span class="sp"></span>
-      <button class="chip" data-act="model-menu">${mico(p.key)}${esc(p.name)}${icon('down')}</button>
-      <button class="ib" title="Dicter (bientôt)" disabled>${icon('mic')}</button>
-      <button class="send ${busy ? '' : 'off'}" id="send" data-act="${busy ? 'stop' : 'send'}" title="${busy ? 'Arrêter' : 'Envoyer'}">${icon(busy ? 'stop' : 'up')}</button></div></div>`;
+    const busy = !demo && S.streaming && S.conv && S.streaming === S.conv.id;
+    const sh = c.show;
+    return `<div class="composer" style="--cb-r:${c.radius}px"><textarea ${demo ? 'disabled' : 'id="input"'} rows="${rows}" placeholder="${esc(c.placeholder || placeholder)}"></textarea>
+      <div class="cbar">${sh.plus ? `<button class="ib" title="Joindre (bientôt)" disabled>${icon('plus')}</button>` : ''}
+      ${sh.mode ? `<button class="chip" data-act="mode-menu">${{ chat: 'Chat', basic: 'Agent Basic', ultra: 'Agent Ultra' }[S.mode]}${icon('down')}</button>` : ''}
+      ${sh.eph ? `<button class="chip ${S.ephemeral ? 'on' : ''}" data-act="eph" title="Éphémère">${icon('eye-off') || icon('lock')}</button>` : ''}
+      <span class="sp"></span>${sh.tokens ? '<span class="tokc">0 / ' + Math.round((p.ctx || 8192) / 1024) + 'k</span>' : ''}
+      ${sh.model ? `<button class="chip" data-act="model-menu">${mico(p.key)}${esc(p.name)}${icon('down')}</button>` : ''}
+      ${sh.mic ? `<button class="ib" title="Dicter (bientôt)" disabled>${icon('mic')}</button>` : ''}
+      <button class="send ${busy ? '' : 'off'}" ${demo ? '' : 'id="send"'} data-act="${busy ? 'stop' : 'send'}" title="${busy ? 'Arrêter' : 'Envoyer'}">${icon(busy ? 'stop' : 'up')}</button></div></div>`;
   }
+  window.FabroChatbar = { preview: (c) => composer(2, 'Demande ce que tu veux…', { ...CBD, ...c, show: { ...CBD.show, ...(c.show || {}) } }, true) };
 
+  function stModel() {
+    const p = preset(S.model), st = (S.models || []).find((m) => m.key === p.key) || (S.others || []).find((m) => m.key === p.key);
+    const ok = st && (st.installed || String(p.key).startsWith('x:'));
+    return `<i class="dot ${ok ? 'ok' : ''}"></i>${!S.models || !S.models.length ? 'Vérification…' : ok ? 'Prêt' : 'À installer'} · ${esc(p.name)}${st && st.tokS ? ` · ~${st.tokS} tok/s` : ''}`;
+  }
   async function home(el) {
     const p = preset(S.model);
+    const quick = [['basic', 'search', 'Recherche approfondie', 'Agent Basic lit les pages et cite ses sources.'], ['ultra', 'sparkle', 'Rapport complet', 'Agent Ultra travaille jusqu\'à 30 min, tu peux fermer.'], ['chat', 'doc', 'Résumer un fichier', 'Glisse un PDF, un Word ou un tableur.'], ['task', 'clock', 'Tâche automatique', 'Une demande que Fabro refait seul chaque jour.']];
     el.innerHTML = `<div class="content"><div class="col start">
-      <div class="who">${mico(p.key, 'xl')}<div><h1 id="phrase">&nbsp;</h1><p id="phrase-sub">${esc(p.name)} · sur ton ordinateur</p></div></div>
-      ${composer(3, 'Demande ce que tu veux…')}
-      <div class="below"><div><h6>Reprendre</h6><div class="resume">${S.convs.slice(0, 3).map((c) => `<button data-conv="${c.id}">${esc(c.title)}<small>${ago(c.updatedAt)}</small></button>`).join('') || '<span style="color:var(--faint);font-size:var(--fs-sm)">Tes chats apparaîtront ici.</span>'}</div></div>
-      <div class="ideas"><h6>Idées</h6>${['Résume un PDF', 'Explique-moi un concept', 'Écris un mail difficile'].map((t) => `<button data-idea="${t}">${t}</button>`).join('')}</div></div>
-      <div class="foot-hint">Tout tourne sur ton ordinateur. Rien ne part en ligne sans toi.</div></div></div>`;
+      <div class="who rise">${mico(p.key, 'xl')}<div><h1 id="phrase">&nbsp;</h1><p id="phrase-sub">${esc(p.name)} · sur ton ordinateur</p></div></div>
+      <div class="rise" style="--d:1">${composer(3, 'Demande ce que tu veux…')}</div>
+      <div class="status-row rise" style="--d:2"><span class="stc" id="st-model">${stModel()}</span>
+        <span class="stc">${icon('cpu')}${esc((S.specs && S.specs.accel) || 'CPU')}</span><span class="stc" id="st-tasks">${icon('clock')}<span>—</span></span><span class="stc" id="st-mem">${icon('brain')}<span>—</span></span></div>
+      <div class="hgrid">
+        <section class="rise" style="--d:3"><h6>Reprendre</h6><div class="resume">${S.convs.slice(0, 4).map((c) => `<button data-conv="${c.id}">${c.running ? '<i class="dot run"></i>' : ''}<span>${esc(c.title)}</span><small>${ago(c.updatedAt)}</small></button>`).join('') || '<span class="empty">Tes chats apparaîtront ici.</span>'}</div></section>
+        <section class="rise" style="--d:4"><h6>Planifié</h6><div class="resume" id="h-tasks"><span class="empty">Aucune tâche. <button class="lnk" data-act="new-task">En créer une</button></span></div></section>
+      </div>
+      <section class="rise" style="--d:5"><h6>Démarrer avec</h6><div class="quick">${quick.map(([m, i, t, d]) => `<button data-quick="${m}">${icon(i) || icon('dot')}<b>${t}</b><small>${d}</small></button>`).join('')}</div></section>
+      <div class="foot-hint rise" style="--d:6">Tout tourne sur ton ordinateur. Rien ne part en ligne sans toi.</div></div></div>`;
+    fabro.invoke('tasks:list').then((l) => {
+      const h = $('#h-tasks'), c = $('#st-tasks span'); if (c) c.textContent = l.length ? `${l.length} tâche${l.length > 1 ? 's' : ''}` : 'Aucune tâche';
+      if (h && l.length) h.innerHTML = l.slice(0, 4).map((t) => `<button data-act="tasks"><span>${esc(t.name)}</span><small>${esc(t.next || '')}</small></button>`).join('');
+    }).catch(() => { const c = $('#st-tasks span'); if (c) c.textContent = 'Aucune tâche'; });
+    fabro.invoke('mem:list').then((M) => { const c = $('#st-mem span'); if (c) c.textContent = `${M.items.length} souvenirs`; }).catch(() => {});
     hookComposer();
     try {
       const ph = await fabro.invoke('home:phrase', S.account && S.account.name);
@@ -148,9 +170,9 @@
 
   function hookComposer() {
     const ta = $('#input'); if (!ta) return;
-    const grow = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, 260) + 'px'; const b = $('#send'); if (b && b.dataset.act === 'send') b.classList.toggle('off', !ta.value.trim()); };
+    const grow = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, cbs().maxRows * 22) + 'px'; const b = $('#send'); if (b && b.dataset.act === 'send') b.classList.toggle('off', !ta.value.trim()); };
     ta.addEventListener('input', grow);
-    ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendMsg(); } });
+    ta.addEventListener('keydown', (e) => { if (e.key !== 'Enter' || e.isComposing) return; const nl = cbs().enter === 'newline'; if (nl ? (e.ctrlKey || e.metaKey) : !e.shiftKey) { e.preventDefault(); sendMsg(); } });
     setTimeout(() => ta.focus(), 0);
   }
 
@@ -286,13 +308,8 @@
 
   // ── Settings ──────────────────────────────────────────────────────────────
   let setTab = 'models';
-  async function settings(el) {
-    const tabs = [['account', 'user', 'Mon compte'], ['models', 'cpu', 'Mes modèles'], ['fabro', 'brain', 'Mon Fabro'], ['res', 'chart', 'Ressources'], ['adv', 'wrench', 'Avancé']];
-    el.innerHTML = `<div class="set"><nav><h2>Réglages</h2>${tabs.map(([k, i, l]) => `<button class="row ${setTab === k ? 'on' : ''}" data-tab="${k}">${icon(i)}<span>${l}</span></button>`).join('')}</nav><div class="sbody" id="sbody"></div></div>`;
-    const b = $('#sbody');
-    if (setTab === 'models') { await loadModels(); b.innerHTML = modelsPane(); hookSlider(); return; }
-    if (setTab === 'account') { b.innerHTML = `<h3>Mon compte</h3><p class="lead">${esc(S.account.name)} · compte local${S.account.hasPassword ? ' protégé par un mot de passe' : ''}.</p>
-      <div class="group"><h5>Compte Fabro</h5><div class="banner">${icon('info')}<span>Il faut un compte Fabro pour publier tes artefacts et pour utiliser Fabro Anywhere. Ça arrive dans une prochaine mise à jour. Tes chats restent sur ton ordinateur.</span></div></div>`; return; }
+  async function legacySet(tab, b) {
+    const setTab = tab;
     if (setTab === 'fabro') {
       const M = await fabro.invoke('mem:list').catch(() => ({ cats: {}, items: [] }));
       const groups = Object.entries(M.cats).map(([k, label]) => { const l = M.items.filter((m) => m.cat === k); return `<div class="group"><h5>${esc(label)} <span class="meta">${l.length}</span></h5><div class="list">${l.map((m) => `<div class="li"><span>${esc(m.text)}</span><span class="sp"></span><span class="meta">${m.origin === 'deduit' ? 'déduit' : 'dit par toi'} · ${new Date(m.date).toLocaleDateString('fr-FR')}</span><button class="ib" data-act="mem-edit" data-id="${m.id}" data-text="${esc(m.text)}" title="Modifier">${icon('edit')}</button><button class="ib" data-act="mem-del" data-id="${m.id}" title="Oublier">${icon('trash')}</button></div>`).join('') || '<div class="li"><span class="meta">Rien pour l\'instant.</span></div>'}</div></div>`; }).join('');
@@ -308,17 +325,20 @@
       <div class="list"><label class="li"><span>Mode Debug<small class="meta" style="display:block">Sous chaque réponse : prompt assemblé, appels de la boucle Écho, tokens/s, contexte.</small></span><span class="sp"></span><input type="checkbox" data-set="debug" ${S.settings.debug ? 'checked' : ''}></label>
       <div class="li"><span>Exporter une conversation<small class="meta" style="display:block">Menu « … » d'un chat › Exporter. Rapport HTML + JSON technique, chemins et dossier perso masqués.</small></span></div></div>`;
   }
+  function settings(el) {
+    return window.FabroSettings.render(el, { S, $, $$, esc, icon, mico, preset, notice, renderView, loadModels, modelsPane, hookSlider, applyTheme, dialog, legacy: legacySet, go }, setTab);
+  }
   function modelsPane() {
     const cur = S.model;
-    const cards = S.models.map((m) => `<div class="card ${m.key === cur ? 'cur' : ''}">${mico(m.key)}<div><h4>${esc(m.name)}${m.key === S.presets.default ? ' <span class="tag">par défaut</span>' : ''}</h4>
+    const cards = S.models.map((m) => `<div class="card ${m.key === cur ? 'cur' : ''}" data-mkey="${m.key}">${mico(m.key)}<div><h4>${esc(m.name)}${m.key === S.presets.default ? ' <span class="tag">par défaut</span>' : ''}</h4>
       <div class="base">Basé sur ${esc(m.base)} · ${esc(m.license)}</div><p>${esc(m.blurb)}</p>
-      <div class="f">${m.installed ? '<span class="ok">Installé</span>· ' : ''}${String(m.sizeGB).replace('.', ',')} Go · ~${m.tokS} tok/s${m.installed ? '' : ' estimés'}<span style="flex:1"></span>
+      <div class="f">${m.installed ? '<span class="ok">Installé</span>· ' : ''}${String(m.sizeGB).replace('.', ',')} Go · ~${m.tokS} tok/s${m.installed ? '' : ' estimés'}<span style="flex:1"></span><button class="btn cfg" title="Réglages du modèle">${icon('wrench')}Régler</button>
       ${m.installed ? (m.key === cur ? '' : `<button class="btn" data-use="${m.key}">Utiliser</button>`) : `<span data-prog="${m.key}" style="margin-right:6px"></span><button class="btn" data-install="${m.key}">Installer</button>`}</div></div></div>`).join('');
     const p = S.models.find((m) => m.key === cur) || S.models[1];
     return `<h3>Mes modèles</h3><p class="lead">Testés avec Fabro et réglés pour ton ordinateur.</p><div class="cards">${cards}</div>
       <div class="group"><h5>Fenêtre de contexte — ${esc(p.name)}</h5><div class="slider" id="ctx" data-key="${p.key}" data-native="${p.nativeCtx}" data-reco="${p.ctx}"></div></div>
       <div class="group"><h5>Non testés</h5><div class="banner warn">${icon('warning')}<span>Pas testés avec Fabro. On ne garantit pas leur comportement (outils, langue, longueur).</span></div>
-      <div class="list">${(S.others || []).map((m) => `<div class="li">${mico(m.key, 'sm')}<span>${esc(m.name)}</span><span class="sp"></span><span class="meta">${esc(m.source)} · ${String(m.sizeGB).replace('.', ',')} Go</span>${m.key === S.model ? '<span class="tag">utilisé</span>' : `<button class="btn" data-use="${esc(m.key)}">Utiliser</button>`}</div>`).join('')
+      <div class="list">${(S.others || []).map((m) => `<div class="li" data-mkey="${esc(m.key)}">${mico(m.key, 'sm')}<span>${esc(m.name)}</span><span class="sp"></span><button class="ib cfg" title="Réglages">${icon('wrench')}</button><span class="meta">${esc(m.source)} · ${String(m.sizeGB).replace('.', ',')} Go</span>${m.key === S.model ? '<span class="tag">utilisé</span>' : `<button class="btn" data-use="${esc(m.key)}">Utiliser</button>`}</div>`).join('')
         || '<div class="li"><span class="meta">Aucun modèle Ollama ou LM Studio trouvé sur cet ordinateur.</span></div>'}
         <div class="li"><span>Chercher à nouveau dans Ollama et LM Studio</span><span class="sp"></span><button class="btn" data-act="rescan">${icon('refresh')}Chercher</button></div>
         <div class="li"><input class="hfq" id="hfq" placeholder="Chercher un modèle GGUF sur Hugging Face…"><button class="btn" data-act="hf">${icon('search')}Chercher</button></div></div>
@@ -359,18 +379,16 @@
     q.oninput = async () => { const t = q.value.trim(); if (!t) return show(S.convs); const r = await fabro.invoke('conv:search', t); show(r.map((x) => ({ id: x.id || x.convId, title: x.title, snippet: DOMPurify.sanitize(x.snippet || esc(x.title)) }))); };
   }
 
-  function modsView(el) {
-    const theme = document.documentElement.dataset.theme, skin = document.documentElement.dataset.skin || '';
-    const opt = (k, v, l, cur) => `<button class="btn ${cur === v ? 'pri' : ''}" data-theme-${k}="${v}">${l}</button>`;
-    el.innerHTML = `<div class="content"><div class="col" style="padding-top:28px"><h3 style="margin:0 0 4px;font-size:20px">Mods</h3><p class="lead">Les thèmes sont des mods. D'autres mods arriveront plus tard.</p>
-      <div class="group"><h5>Couleurs</h5><div style="display:flex;gap:6px">${opt('t', 'auto', 'Automatique', localStorage.getItem('fabro.theme') || 'auto')}${opt('t', 'light', 'Clair', localStorage.getItem('fabro.theme'))}${opt('t', 'dark', 'Sombre', localStorage.getItem('fabro.theme'))}</div></div>
-      <div class="group"><h5>Style</h5><div style="display:flex;gap:6px">${opt('s', '', 'Fabro', skin)}${opt('s', 'cli', 'Terminal (clavier)', skin)}</div></div></div></div>`;
-  }
+  function modsView(el) { setTab = 'mods'; return settings(el); }
   function applyTheme() {
     const t = localStorage.getItem('fabro.theme') || 'auto';
     document.documentElement.dataset.theme = t === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : t;
     const s = localStorage.getItem('fabro.skin') || ''; if (s) document.documentElement.dataset.skin = s; else delete document.documentElement.dataset.skin;
-    document.documentElement.dataset.motion = (S.settings.motion === false) ? 'off' : 'on';
+    const st = S.settings || {}, de = document.documentElement;
+    de.dataset.motion = st.motion === false ? 'off' : (st.motionLevel || 'normal');
+    de.dataset.density = st.density || 'normal';
+    de.style.zoom = st.uiScale && st.uiScale !== 100 ? st.uiScale / 100 : '';
+    de.style.setProperty('--font-ui-user', st.fontUi ? `"${st.fontUi}", ` : '');
   }
 
   // ── Menus ─────────────────────────────────────────────────────────────────
@@ -387,8 +405,12 @@
     return p;
   }
   function modelMenu(btn) {
-    const p = pop(btn, S.presets.models.map((m) => { const st = S.models.find((x) => x.key === m.key); return `<button class="mi ${m.key === S.model ? 'on' : ''}" data-pick="${m.key}">${mico(m.key)}<span><b>${esc(m.name)}</b><small>${esc(m.short)}${st && !st.installed ? ' · à installer' : ''}</small></span>${m.key === S.model ? `<span class="ck">${icon('check')}</span>` : ''}</button>`; }).join('') +
-      ((S.others || []).length ? `<hr><div class="mlbl">Sur ton ordinateur · non testés</div>` + S.others.slice(0, 6).map((m) => `<button class="mi ${m.key === S.model ? 'on' : ''}" data-pick="${esc(m.key)}">${mico(m.key)}<span><b>${esc(m.name)}</b><small>${esc(m.source)} · ${String(m.sizeGB).replace('.', ',')} Go</small></span>${m.key === S.model ? `<span class="ck">${icon('check')}</span>` : ''}</button>`).join('') : '') +
+    const ord = (S.settings.chatbar && S.settings.chatbar.models) || null;
+    const all = [...S.presets.models, ...(S.others || [])];
+    const shown = ord ? ord.filter((x) => x.on).map((x) => all.find((m) => m.key === x.key)).filter(Boolean) : S.presets.models;
+    const fab = shown.filter((m) => !String(m.key).startsWith('x:')), oth = ord ? shown.filter((m) => String(m.key).startsWith('x:')) : (S.others || []).slice(0, 6);
+    const p = pop(btn, fab.map((m) => { const st = S.models.find((x) => x.key === m.key); return `<button class="mi ${m.key === S.model ? 'on' : ''}" data-pick="${m.key}">${mico(m.key)}<span><b>${esc(m.name)}</b><small>${esc(m.short || '')}${st && !st.installed ? ' · à installer' : ''}</small></span>${m.key === S.model ? `<span class="ck">${icon('check')}</span>` : ''}</button>`; }).join('') +
+      (oth.length ? `<hr><div class="mlbl">Sur ton ordinateur · non testés</div>` + oth.map((m) => `<button class="mi ${m.key === S.model ? 'on' : ''}" data-pick="${esc(m.key)}">${mico(m.key)}<span><b>${esc(m.name)}</b><small>${esc(m.source)} · ${String(m.sizeGB).replace('.', ',')} Go</small></span>${m.key === S.model ? `<span class="ck">${icon('check')}</span>` : ''}</button>`).join('') : '') +
       `<hr><button class="mi" data-pick="untested"><span style="width:28px"></span><span><b>Non testés…</b><small>Autres modèles, sans garantie</small></span></button>`);
     p.onclick = (e) => { const b = e.target.closest('[data-pick]'); if (!b) return; p.remove(); if (b.dataset.pick === 'untested') { setTab = 'models'; go('settings'); return; } S.model = b.dataset.pick; save(); renderView(); };
   }
@@ -466,7 +488,7 @@
   document.addEventListener('click', async (e) => {
     const w = e.target.closest('[data-w]');
     if (w && win) { const k = w.dataset.w; if (k === 'min') win.minimize(); else if (k === 'max') win.toggleMaximize(); else win.close(); return; }
-    const t = e.target.closest('[data-act],[data-go],[data-conv],[data-idea],[data-tab],[data-install],[data-hfi],[data-use],[data-set],[data-theme-t],[data-theme-s]');
+    const t = e.target.closest('[data-act],[data-go],[data-conv],[data-idea],[data-quick],[data-tab],[data-install],[data-hfi],[data-use],[data-set],[data-theme-t],[data-theme-s]');
     if (!t) return;
     const a = t.dataset.act;
     if (a === 'hf') {
@@ -482,8 +504,10 @@
     if (a === 'conv-menu') { e.stopPropagation(); return convMenu(t, t.dataset.id || (S.conv && S.conv.id)); }
     if (t.dataset.conv) return openConv(t.dataset.conv);
     if (t.dataset.go) return go(t.dataset.go);
+    if (t.dataset.quick) { const q = t.dataset.quick; if (q === 'task') { setTab = 'tasks'; return go('settings'); } S.mode = q; save(); renderView(); setTimeout(() => { const ta = $('#input'); if (ta) ta.focus(); }, 0); return; }
+    if (a === 'new-task' || a === 'tasks') { setTab = 'tasks'; return go('settings'); }
     if (t.dataset.idea) { const ta = $('#input'); ta.value = t.dataset.idea + ' : '; ta.focus(); return; }
-    if (t.dataset.tab) { setTab = t.dataset.tab; return renderView(); }
+    if (t.dataset.tab) { setTab = t.dataset.tab; return; }
     if (t.dataset.install) return startInstall(t.dataset.install);
     if (t.dataset.hfi) { const repo = t.dataset.hfi; t.remove(); try { const id = await fabro.invoke('models:installRepo', repo); S.dl[id] = { key: repo, name: repo.split('/')[1] }; } catch (err) { notice('Téléchargement impossible : ' + err.message); } return; }
     if (t.dataset.use) { S.model = t.dataset.use; save(); return renderView(); }
@@ -579,6 +603,7 @@
       [S.convs, S.projects, S.specs] = await Promise.all([fabro.invoke('conv:list'), fabro.invoke('projects:list'), fabro.invoke('specs')]);
       render();
       await loadModels().catch(() => {});
+      { const c = $('#st-model'); if (c) c.innerHTML = stModel(); }
       if (!(S.settings.tune && S.settings.tune.done)) firstRun();
       setTimeout(checkUpdate, 4000);
     },

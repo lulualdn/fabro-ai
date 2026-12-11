@@ -1,0 +1,27 @@
+const { chromium } = require('playwright');
+const path = require('path');
+const OUT = process.env.OUT; const DSF = +(process.env.DSF || 2);
+(async () => {
+  const b = await chromium.launch();
+  const pg = await b.newPage({ viewport: { width: 1280, height: 820 }, deviceScaleFactor: DSF });
+  const errs = []; pg.on('pageerror', (e) => errs.push(e.message)); pg.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
+  await pg.goto('file://' + path.resolve('/home/user/fabro-ai/maquettes/v3/index.html'));
+  await pg.waitForSelector('.win'); await pg.waitForTimeout(900);
+  const shot = async (n) => { await pg.waitForTimeout(450); await pg.screenshot({ path: `${OUT}/${n}.png` }); };
+  await shot('01-accueil');
+  const set = async (tab) => { await pg.evaluate((t) => { window.FabroSettings.open(t); }, tab); await pg.keyboard.press('Control+Comma'); await pg.waitForTimeout(200); await pg.click(`[data-tab="${tab}"]`); await pg.waitForTimeout(300); };
+  await set('chatbar'); await shot('02-barre-de-chat');
+  await pg.click('[data-more="chatbar"]'); await pg.waitForTimeout(200);
+  await set('models'); await shot('03-modeles');
+  await pg.click('.card[data-mkey="chat"] .cfg'); await pg.waitForTimeout(300); await pg.click('.more-btn'); await shot('04-modele-moteur');
+  await set('skills'); await shot('05-skills');
+  await set('themes'); await shot('06-themes');
+  await set('mcp'); await shot('07-mcp');
+  await set('tasks'); await shot('08-taches');
+  await pg.click('[data-x="task-new"]'); await shot('09-nouvelle-tache'); await pg.click('.scrim [data-r]');
+  await set('api'); await shot('10-serveur-api');
+  await set('artifacts'); await shot('11-ia-artefacts');
+  await set('agent'); await pg.click('[data-more="agent"]'); await shot('12-agent');
+  console.log(errs.join('\n') || 'no errors');
+  await b.close();
+})();
