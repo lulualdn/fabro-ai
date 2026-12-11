@@ -24,9 +24,21 @@ class Buffer extends Uint8Array {
     if (enc === 'latin1' || enc === 'binary') { let s = ''; for (const x of u) s += String.fromCharCode(x); return s; }
     return td.decode(u);
   }
-  slice(a, b) { const s = this.subarray(a, b); return new Buffer(s.buffer, s.byteOffset, s.byteLength); }
+  slice(a, b) { const s = super.subarray(a, b); return new Buffer(s.buffer, s.byteOffset, s.byteLength); }
+  subarray(a, b) { const s = super.subarray(a, b); return new Buffer(s.buffer, s.byteOffset, s.byteLength); }
   equals(o) { if (o.length !== this.length) return false; for (let i = 0; i < o.length; i++) if (o[i] !== this[i]) return false; return true; }
   toJSON() { return { type: 'Buffer', data: Array.from(this) }; }
-  readUInt32LE(o) { return new DataView(this.buffer, this.byteOffset).getUint32(o, true); }
+  _dv() { return new DataView(this.buffer, this.byteOffset, this.byteLength); }
+  readUInt8(o = 0) { return this[o]; } readInt8(o = 0) { return this._dv().getInt8(o); }
+  readUInt16LE(o = 0) { return this._dv().getUint16(o, true); } readInt16LE(o = 0) { return this._dv().getInt16(o, true); }
+  readUInt32LE(o = 0) { return this._dv().getUint32(o, true); } readInt32LE(o = 0) { return this._dv().getInt32(o, true); }
+  readUInt32BE(o = 0) { return this._dv().getUint32(o, false); } readUInt16BE(o = 0) { return this._dv().getUint16(o, false); }
+  readFloatLE(o = 0) { return this._dv().getFloat32(o, true); } readDoubleLE(o = 0) { return this._dv().getFloat64(o, true); }
+  readBigUInt64LE(o = 0) { return this._dv().getBigUint64(o, true); } readBigInt64LE(o = 0) { return this._dv().getBigInt64(o, true); }
+  writeUInt32LE(v, o = 0) { this._dv().setUint32(o, v, true); return o + 4; } writeUInt16LE(v, o = 0) { this._dv().setUint16(o, v, true); return o + 2; }
+  writeUInt8(v, o = 0) { this[o] = v; return o + 1; } writeFloatLE(v, o = 0) { this._dv().setFloat32(o, v, true); return o + 4; }
+  indexOf(x, from = 0) { if (typeof x === 'number') return super.indexOf(x, from); const n = typeof x === 'string' ? Buffer.from(x) : x; outer: for (let i = from; i <= this.length - n.length; i++) { for (let j = 0; j < n.length; j++) if (this[i + j] !== n[j]) continue outer; return i; } return -1; }
+  includes(x, from) { return this.indexOf(x, from) !== -1; }
+  write(str, off = 0) { const u = te.encode(str); this.set(u.subarray(0, this.length - off), off); return Math.min(u.length, this.length - off); }
 }
 module.exports = { Buffer };

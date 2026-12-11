@@ -73,6 +73,29 @@ pub fn call(f: &str, a: &Value) -> Result<Value, String> {
             }
             Ok(Value::Null)
         }
+        "readAt" => {
+            use std::io::{Read, Seek, SeekFrom};
+            let p = check(path)?;
+            let mut fh = std::fs::File::open(&p).map_err(|e| err(e, path))?;
+            fh.seek(SeekFrom::Start(a["offset"].as_u64().unwrap_or(0))).map_err(|e| err(e, path))?;
+            let mut b = vec![0u8; a["length"].as_u64().unwrap_or(0).min(64 << 20) as usize];
+            let mut n = 0;
+            while n < b.len() { let k = fh.read(&mut b[n..]).map_err(|e| err(e, path))?; if k == 0 { break; } n += k; }
+            b.truncate(n);
+            Ok(json!(B64.encode(b)))
+        }
+        "realpath" => { let p = check(path)?; Ok(json!(p.canonicalize().map_err(|e| err(e, path))?)) }
+        "statfs" => {
+            // Free / total bytes of the disk holding `path` (longest mount point that prefixes it).
+            let p = check(path)?;
+            let p = p.canonicalize().unwrap_or(p);
+            let disks = sysinfo::Disks::new_with_refreshed_list();
+            let d = disks.iter().filter(|d| p.starts_with(d.mount_point())).max_by_key(|d| d.mount_point().as_os_str().len());
+            match d {
+                Some(d) => Ok(json!({ "bavail": d.available_space(), "blocks": d.total_space(), "bsize": 1, "kind": format!("{:?}", d.kind()) })),
+                None => Err(format!("ENOENT: no disk for {path}")),
+            }
+        }
         "exists" => Ok(json!(check(path).map(|p| p.exists()).unwrap_or(false))),
         "stat" => {
             let p = check(path)?;

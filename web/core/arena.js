@@ -22,7 +22,7 @@ const keyOf = (model, tag) => `${model.path}|${tag || ''}`;
 const helpCache = new Map();
 function helpText(bin) {
   if (helpCache.has(bin)) return helpCache.get(bin);
-  const p = new Promise((resolve) => execFile(bin, ['--help'], { timeout: 20000, windowsHide: true, cwd: path.dirname(bin), maxBuffer: 4 << 20 }, (e, so, se) => resolve(String(so || '') + String(se || ''))));
+  const p = typeof self !== 'undefined' && self.host ? self.host.call('engine.help').catch(() => '') : new Promise((resolve) => execFile(bin, ['--help'], { timeout: 20000, windowsHide: true, cwd: path.dirname(bin), maxBuffer: 4 << 20 }, (e, so, se) => resolve(String(so || '') + String(se || ''))));
   helpCache.set(bin, p); return p;
 }
 function specOptions(text) {

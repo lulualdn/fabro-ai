@@ -10,4 +10,5 @@ const dataDir = () => P().data || P().shared;
 const inData = (...p) => path.join(dataDir(), ...p);
 const inShared = (...p) => path.join(sharedDir(), ...p);
 const outputDir = () => P().output;
-module.exports = { sharedDir, dataDir, inData, inShared, outputDir };
+const accountId = () => P().account || process.env.FABRO_ACCOUNT || null;
+module.exports = { sharedDir, dataDir, inData, inShared, outputDir, accountId };

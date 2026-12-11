@@ -215,6 +215,7 @@ pub fn disk_bench(dir: &std::path::Path) -> Value {
 pub fn call(f: &str, a: &Value) -> Result<Value, String> {
     match f {
         "paths" => Ok(json!({
+            "account": crate::accounts::current_id(),
             "shared": paths::shared_dir(), "data": paths::data_dir(), "output": paths::output_dir(),
             "home": dirs::home_dir(), "temp": std::env::temp_dir().join("fabro"),
             "platform": platform(), "arch": arch(), "sep": std::path::MAIN_SEPARATOR.to_string(),

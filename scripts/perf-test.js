@@ -7,12 +7,13 @@ Module._load = function (req, ...r) {
   if (req === 'electron') return { app: { getPath: () => tmp, isPackaged: false, getVersion: () => '0.0.0' }, powerMonitor: { on() {}, isOnBatteryPower: () => false } };
   return orig.call(this, req, ...r);
 };
-const store = require('../src/main/store'); store.init();
-const governor = require('../src/main/governor');
-const autotune = require('../src/main/autotune');
-const memory = require('../src/main/memory');
-const system = require('../src/main/system');
-const storage = require('../src/main/storage');
+process.env.FABRO_DATA = tmp;
+const store = require('../web/core/store'); store.init();
+const governor = require('../web/core/governor');
+const autotune = require('../web/core/autotune');
+const memory = require('../web/core/memory');
+const system = require('../web/core/system');
+const storage = require('../web/core/storage');
 
 let n = 0; const ok = (name) => { n++; console.log('  ✓', name); };
 

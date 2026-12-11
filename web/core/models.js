@@ -1,5 +1,4 @@
 // Model catalog, recommendations, Hugging Face GGUF search/download, Ollama listing.
-const { app } = require('electron');
 const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
@@ -33,7 +32,7 @@ const CATALOG = [
 const QUANT_RE = /(IQ\d_[A-Z]+|Q\d_K_[SMLX]{1,2}|Q\d_K|Q\d_\d|Q\d_0|MXFP4(?:_MOE)?|BF16|F16|F32|TQ\d_\d)/i;
 const QUANT_PREF = ['Q4_K_M', 'MXFP4', 'MXFP4_MOE', 'Q4_K_XL', 'Q4_K_S', 'IQ4_XS', 'Q4_0', 'Q5_K_M', 'Q6_K', 'Q8_0'];
 
-const modelsDir = () => path.join(app.getPath('userData'), 'models');
+const modelsDir = () => path.join(require('./paths').sharedDir(), 'models');
 const indexFile = () => path.join(modelsDir(), 'index.json');
 let emit = () => {};
 const downloads = new Map();
@@ -151,7 +150,7 @@ async function writeIndex(list) {
   await fsp.mkdir(modelsDir(), { recursive: true }); await store.writeJSON(indexFile(), list);
   // For the Windows uninstaller ("also delete my data"): Fabro-made model folders outside the app data.
   try {
-    const ud = app.getPath('userData');
+    const ud = require('./paths').sharedDir();
     const dirs = [...new Set(list.filter((m) => !m.imported && m.path).map((m) => path.dirname(m.path)))].filter((d) => path.relative(ud, d).startsWith('..') && /__/.test(path.basename(d)));
     await fsp.writeFile(path.join(ud, 'uninstall-paths.txt'), dirs.join('\r\n') + (dirs.length ? '\r\n' : ''), 'utf8');
   } catch {}

@@ -1,5 +1,7 @@
 mod accounts;
 mod db;
+mod download;
+mod engine;
 mod migrate;
 mod host;
 mod paths;
@@ -12,7 +14,7 @@ fn host_token() -> String { host::TOKEN.clone() }
 
 #[tauri::command]
 fn boot_info() -> serde_json::Value {
-    serde_json::json!({ "version": env!("CARGO_PKG_VERSION"), "platform": sys::platform(), "selftest": std::env::var("FABRO_SELFTEST").is_ok() })
+    serde_json::json!({ "version": env!("CARGO_PKG_VERSION"), "platform": sys::platform(), "selftest": std::env::var("FABRO_SELFTEST").ok() })
 }
 
 #[tauri::command]
@@ -44,6 +46,6 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building Fabro")
         .run(|_app, ev| {
-            if let tauri::RunEvent::Exit = ev { host::proc::kill_all(); db::close_all(); }
+            if let tauri::RunEvent::Exit = ev { host::proc::kill_all(); engine::stop_all(); db::close_all(); }
         });
 }

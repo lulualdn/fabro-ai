@@ -68,8 +68,10 @@ async function capabilities(meta, env) {
       const j = JSON.parse(await fsp.readFile(file, 'utf8'));
       if (j.tag === meta.tag && j.mtime === st.mtimeMs && j.flags && j.flags.length > 20) return { flags: new Set(j.flags), faValue: j.faValue, nglWords: j.nglWords, count: j.flags.length };
     } catch {}
-    const text = await new Promise((resolve) => execFile(meta.bin, ['--help'], { cwd: path.dirname(meta.bin), env, timeout: 20000, windowsHide: true, maxBuffer: 8 << 20 },
-      (err, out, errOut) => resolve(String(out || '') + String(errOut || ''))));
+    // 0.3: the host runs `--help` with the build's own library paths (engine.rs); plain Node runs it here.
+    const text = typeof self !== 'undefined' && self.host ? await self.host.call('engine.help').catch(() => '')
+      : await new Promise((resolve) => execFile(meta.bin, ['--help'], { cwd: path.dirname(meta.bin), env, timeout: 20000, windowsHide: true, maxBuffer: 8 << 20 },
+        (err, out, errOut) => resolve(String(out || '') + String(errOut || ''))));
     const caps = parseHelp(text);
     if (caps.count < 20) return null; // could not read the help: legacy flags only
     try { const st = await fsp.stat(meta.bin); await fsp.writeFile(file, JSON.stringify({ tag: meta.tag, mtime: st.mtimeMs, flags: [...caps.flags], faValue: caps.faValue, nglWords: caps.nglWords })); } catch {}

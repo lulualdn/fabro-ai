@@ -16,6 +16,7 @@ pub fn call(f: &str, a: &Value) -> Result<Value, String> {
         .timeout_global(Some(Duration::from_millis(timeout)))
         .http_status_as_error(false)
         .max_redirects(8)
+        .tls_config(crate::download::tls())
         .build().into();
     let body = a["body"].as_str().map(|b| if a["bodyEnc"] == "base64" { B64.decode(b).unwrap_or_default() } else { b.as_bytes().to_vec() });
     let mut req = ureq::http::Request::builder().method(method.as_str()).uri(url);

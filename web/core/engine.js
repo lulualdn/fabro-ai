@@ -1,20 +1,18 @@
-// Built-in inference engine: llama.cpp `llama-server`, downloaded for the
-// user's hardware (CUDA / Vulkan / Metal / CPU) and kept up to date.
-const { app, powerMonitor } = require('electron');
+// Built-in inference engine: llama.cpp `llama-server` (0.3: the process side lives in Rust, src-tauri/src/engine.rs —
+// install, fallbacks, launch, /health, stop). This module keeps 0.2's planning (autotune / governor / memory /
+// arena) and its fallback chain, and asks the host to run the resulting argv.
 const os = require('os');
 const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
-const net = require('net');
-const { spawn, execFile } = require('child_process');
-const extractZip = require('extract-zip');
 const system = require('./system');
-const { downloadFile } = require('./download');
 const store = require('./store');
 const memory = require('./memory');
 const monitor = require('./monitor');
 const governor = require('./governor');
 const autotune = require('./autotune');
+const H = (op, a) => self.host.call('engine.' + op, a);
+const hostErr = (e) => { let j = null; try { j = JSON.parse(e.message); } catch {} return j ? new EngineError(j.code || 'UNKNOWN', j.message || j.code, j.detail) : e; };
 
 // Errors carry a stable code the UI turns into a readable card with actions.
 class EngineError extends Error {
@@ -22,9 +20,6 @@ class EngineError extends Error {
 }
 const isNetErr = (e) => /fetch failed|ENOTFOUND|ECONNRESET|ETIMEDOUT|EAI_AGAIN|network/i.test(String(e && (e.cause && e.cause.code || e.message)));
 
-const root = () => path.join(app.getPath('userData'), 'engine');
-const metaFile = () => path.join(root(), 'current.json');
-const EXE = process.platform === 'win32' ? 'llama-server.exe' : 'llama-server';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 let emit = () => {};
@@ -32,253 +27,32 @@ const state = { status: 'idle', version: null, variant: null, model: null, port:
 function set(p) { Object.assign(state, p); emit({ ...state }); }
 
 const starting = new Map();
-let logTail = [], busy = false;
+let busy = false;
 
-async function readMeta() {
-  try { const m = JSON.parse(await fsp.readFile(metaFile(), 'utf8')); return fs.existsSync(m.bin) ? m : null; }
-  catch { return null; }
-}
+async function readMeta() { return H('meta').catch(() => null); }
+async function writeMeta() { await H('markVerified'); }
+const badTags = () => ((store.getSettings().engine || {}).badTags) || [];
 
-const GH = { 'User-Agent': 'Fabro', Accept: 'application/vnd.github+json', ...(process.env.GITHUB_TOKEN ? { Authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : {}) };
-
-// 1) GitHub API: recent releases with their asset lists (drafts skipped).
-async function apiReleases() {
-  const r = await fetch('https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=10', { headers: GH });
-  const body = await r.json().catch(() => null);
-  if (!r.ok || !Array.isArray(body)) {
-    const why = body && body.message ? body.message : `HTTP ${r.status}`;
-    throw new EngineError(/rate limit/i.test(why) ? 'RATE_LIMIT' : 'GITHUB', `GitHub API: ${why}`);
-  }
-  return body.filter((x) => !x.draft);
-}
-
-// 2) Fallback without the API (rate limits, proxies): tags from the public
-//    Atom feed, then probe the predictable download URLs.
-async function feedTags() {
-  const r = await fetch('https://github.com/ggml-org/llama.cpp/releases.atom', { headers: { 'User-Agent': 'Fabro' } });
-  if (!r.ok) throw new Error(`releases feed HTTP ${r.status}`);
-  const xml = await r.text();
-  return [...new Set([...xml.matchAll(/releases\/tag\/(b\d+)/g)].map((m) => m[1]))].slice(0, 6);
-}
-async function probe(tag, name) {
-  const url = `https://github.com/ggml-org/llama.cpp/releases/download/${tag}/${name}`;
-  try {
-    const r = await fetch(url, { method: 'HEAD', redirect: 'follow', headers: { 'User-Agent': 'Fabro' } });
-    if (!r.ok) return null;
-    return { name, browser_download_url: url, size: Number(r.headers.get('content-length') || 0) };
-  } catch { return null; }
-}
-
-// All usable (release, build) pairs for this machine, best first.
-// `skip` = candidate ids or variants already known not to work here.
-function wantedCandidates(specs, skip) {
-  const forceCpu = (store.getSettings().engine || {}).variant === 'cpu';
-  return candidates(specs).filter((c) => !skip.includes(c.id) && !skip.includes(c.variant) && (!forceCpu || c.variant === 'cpu'));
-}
-
-async function pickBuilds(skip = []) {
-  const specs = await system.getSpecs();
-  const cands = wantedCandidates(specs, skip);
-  const notes = [];
-  let netDown = false, rateLimited = false;
-  const out = [];
-  try {
-    const bad = new Set(((store.getSettings().engine || {}).badTags) || []);
-    const releases = (await apiReleases()).filter((r) => !bad.has(r.tag_name));
-    for (const c of cands) {
-      for (const rel of releases) {
-        const asset = (rel.assets || []).find((x) => c.re.test(x.name));
-        if (!asset) continue;
-        const v = (asset.name.match(/cuda-([\d.]+)-/) || [])[1];
-        const extra = c.cudart ? (rel.assets || []).find((x) => x.name === `cudart-llama-bin-win-cuda-${v}-x64.zip`) : null;
-        out.push({ tag: rel.tag_name, pick: c, asset, extra });
-        break; // newest release that has this build
-      }
-    }
-    if (out.length) return out;
-    notes.push(`${releases.length} releases via API`);
-  } catch (e) {
-    notes.push(e.message);
-    if (e.code === 'RATE_LIMIT') rateLimited = true;
-    if (isNetErr(e)) netDown = true;
-  }
-
-  try {
-    const badT = new Set(((store.getSettings().engine || {}).badTags) || []);
-    const tags = (await feedTags()).filter((t) => !badT.has(t));
-    for (const c of cands) {
-      found: for (const tag of tags) {
-        for (const name of c.names(tag)) {
-          const asset = await probe(tag, name);
-          if (!asset) continue;
-          let extra = null;
-          if (c.cudart) extra = await probe(tag, `cudart-llama-bin-win-cuda-${(name.match(/cuda-([\d.]+)-/) || [])[1]}-x64.zip`);
-          out.push({ tag, pick: c, asset, extra });
-          break found;
-        }
-      }
-    }
-    if (out.length) return out;
-    notes.push(`${tags.length} tags via feed`);
-  } catch (e) { notes.push(e.message); if (isNetErr(e)) netDown = true; }
-
-  const where = `${specs.platform} ${specs.arch}, ${specs.accel}`;
-  if (netDown) throw new EngineError('NETWORK', 'Cannot reach GitHub to download the engine', notes.join('; '));
-  if (rateLimited) throw new EngineError('RATE_LIMIT', 'GitHub rate limit reached', notes.join('; '));
-  throw new EngineError('NO_BUILD', `No compatible engine build for this computer (${where})`, notes.join('; '));
-}
-
-// Ordered list of builds to try, best first. `re` matches API asset names,
-// `names(tag)` spells the file names to probe when the API is unavailable.
-const CUDA13 = ['13.3', '13.4', '13.2', '13.1', '13.0', '13.5', '13.6'];
-// Anchored on "llama-" so the separate cudart-llama-… DLL packs never match.
-const R = (tail) => new RegExp(`^llama-[^/]*-bin-${tail}$`);
-function candidates(specs) {
-  const { platform: p, arch: a, accel } = specs;
-  const both = (base) => [`${base}.zip`, `${base}.tar.gz`];
-  if (p === 'win32') {
-    if (a === 'arm64') return [
-      { id: 'cpu-arm64', re: R('win-cpu-arm64\\.zip'), variant: 'cpu', names: (t) => [`llama-${t}-bin-win-cpu-arm64.zip`] },
-      { id: 'cpu', re: R('win-cpu-x64\\.zip'), variant: 'cpu', names: (t) => [`llama-${t}-bin-win-cpu-x64.zip`] }];
-    const l = [];
-    if (accel === 'cuda') {
-      // CUDA 12 first (works with older drivers), then CUDA 13+
-      l.push({ id: 'cuda12', re: R('win-cuda-12[\\d.]*-x64\\.zip'), variant: 'cuda', cudart: true, names: (t) => [`llama-${t}-bin-win-cuda-12.4-x64.zip`] });
-      l.push({ id: 'cuda13', re: R('win-cuda-1[3-9][\\d.]*-x64\\.zip'), variant: 'cuda', cudart: true, names: (t) => CUDA13.map((v) => `llama-${t}-bin-win-cuda-${v}-x64.zip`) });
-    }
-    if (accel !== 'cpu') l.push({ id: 'vulkan', re: R('win-vulkan-x64\\.zip'), variant: 'vulkan', names: (t) => [`llama-${t}-bin-win-vulkan-x64.zip`] });
-    l.push({ id: 'cpu', re: R('win-cpu-x64\\.zip'), variant: 'cpu', names: (t) => [`llama-${t}-bin-win-cpu-x64.zip`] });
-    return l;
-  }
-  if (p === 'darwin') {
-    return a === 'arm64'
-      ? [{ id: 'metal', re: R('macos-arm64\\.(zip|tar\\.gz)'), variant: 'metal', names: (t) => both(`llama-${t}-bin-macos-arm64`) }]
-      : [{ id: 'cpu', re: R('macos-x64\\.(zip|tar\\.gz)'), variant: 'cpu', names: (t) => both(`llama-${t}-bin-macos-x64`) }];
-  }
-  const arch = a === 'arm64' ? 'arm64' : 'x64';
-  const l = [];
-  if (accel !== 'cpu') l.push({ id: 'vulkan', re: R(`ubuntu-vulkan-${arch}\\.(zip|tar\\.gz)`), variant: 'vulkan', names: (t) => both(`llama-${t}-bin-ubuntu-vulkan-${arch}`) });
-  l.push({ id: 'cpu', re: R(`ubuntu-${arch}\\.(zip|tar\\.gz)`), variant: 'cpu', names: (t) => both(`llama-${t}-bin-ubuntu-${arch}`) });
-  return l;
-}
-
-async function extract(file, dest) {
-  if (file.endsWith('.zip')) return extractZip(file, { dir: dest });
-  await new Promise((res, rej) => execFile('tar', ['-xzf', file, '-C', dest], (e) => (e ? rej(e) : res())));
-}
-
-async function findBinary(dir) {
-  for (const e of await fsp.readdir(dir, { withFileTypes: true })) {
-    const full = path.join(dir, e.name);
-    if (e.isFile() && e.name === EXE) return full;
-    if (e.isDirectory()) { const f = await findBinary(full); if (f) return f; }
-  }
-  return null;
-}
-
-// Runs `llama-server --version` to make sure the build actually loads here
-// (missing GPU driver / DLL = broken build for this machine).
-function binEnv(bin, dir) {
-  const binDir = path.dirname(bin);
-  const env = { ...process.env };
-  if (process.platform === 'win32') env.PATH = [binDir, dir, env.PATH].join(';');
-  else if (process.platform === 'linux') env.LD_LIBRARY_PATH = [binDir, env.LD_LIBRARY_PATH].filter(Boolean).join(':');
-  return env;
-}
-function selfTest(bin, dir) {
-  return new Promise((resolve) => {
-    execFile(bin, ['--version'], { cwd: path.dirname(bin), env: binEnv(bin, dir), timeout: 20000, windowsHide: true },
-      (err, stdout, stderr) => resolve({ ok: !err, out: String(stdout || '') + String(stderr || ''), err }));
-  });
-}
-async function listFiles(dir, base = dir, acc = []) {
-  for (const e of await fsp.readdir(dir, { withFileTypes: true })) {
-    const full = path.join(dir, e.name);
-    if (e.isDirectory()) await listFiles(full, base, acc); else acc.push(path.relative(base, full));
-    if (acc.length > 40) break;
-  }
-  return acc;
-}
-
-async function installOne({ tag, pick, asset, extra }) {
-  const dir = path.join(root(), `${tag}-${pick.id}`);
-  await fsp.rm(dir, { recursive: true, force: true });
-  await fsp.mkdir(dir, { recursive: true });
-  const files = [asset];
-  if (extra) files.push(extra); // CUDA runtime DLLs ship separately
-  const known = files.reduce((n, f) => n + (f.size || 0), 0);
-  let done = 0;
-  for (const f of files) {
-    const tmp = path.join(root(), f.name);
-    try {
-      await downloadFile(f.browser_download_url, tmp, {
-        onProgress: (n, t) => set({ progress: Math.min(1, (done + n) / (known || (done + (t || n)) || 1)), build: pick.id }),
-      });
-    } catch (e) {
-      throw new EngineError(isNetErr(e) ? 'NETWORK' : 'DOWNLOAD', `Engine download failed: ${e.message}`, f.name);
-    }
-    try { done += (await fsp.stat(tmp)).size; } catch { done += f.size || 0; }
-    try { await extract(tmp, dir); }
-    catch (e) { throw new EngineError('BROKEN_BUILD', `Could not unpack ${f.name}: ${e.message}`, f.name); }
-    await fsp.rm(tmp, { force: true });
-  }
-  const bin = await findBinary(dir);
-  if (!bin) {
-    const seen = await listFiles(dir).catch(() => []);
-    throw new EngineError('NO_BINARY', `${EXE} not found in ${asset.name}`, seen.slice(0, 20).join(', '));
-  }
-  if (process.platform !== 'win32') await fsp.chmod(bin, 0o755);
-  const test = await selfTest(bin, dir);
-  if (!test.ok) throw new EngineError('BROKEN_BUILD', `The ${pick.id} engine does not start on this computer`, test.out.slice(-600) || String(test.err && test.err.message));
-  return { tag, variant: pick.variant, build: pick.id, dir, bin, installedAt: Date.now() };
-}
-
-// Installs the best working build, falling back build after build.
+// Installs the best working build (Rust walks the fallback list); progress is polled from the host.
 async function install({ skip = [] } = {}) {
   busy = true;
   set({ status: 'installing', progress: 0, error: null, errorCode: null });
-  const tried = [];
+  const forceCpu = (store.getSettings().engine || {}).variant === 'cpu';
+  const tick = setInterval(() => H('status').then((s) => { if (s.status === 'installing') set({ progress: s.progress, build: s.build }); }).catch(() => {}), 300);
   try {
-    const builds = await pickBuilds(skip);
-    let last = null;
-    for (const b of builds) {
-      set({ status: 'installing', progress: 0, build: b.pick.id });
-      try {
-        const old = await readMeta();
-        const meta = await installOne(b);
-        // Keep the previous working build for one-click / automatic rollback.
-        if (old && old.dir !== meta.dir && fs.existsSync(old.bin)) { const { prev, ...o } = old; meta.prev = o; }
-        await writeMeta(meta);
-        const keep = new Set([meta.dir, meta.prev && meta.prev.dir].filter(Boolean));
-        for (const e of await fsp.readdir(root(), { withFileTypes: true })) {
-          if (e.isDirectory() && !keep.has(path.join(root(), e.name))) await fsp.rm(path.join(root(), e.name), { recursive: true, force: true }).catch(() => {});
-        }
-        set({ status: instances.size ? 'ready' : 'idle', version: meta.tag, variant: meta.variant, prevVersion: meta.prev ? meta.prev.tag : null, progress: null, error: null, errorCode: null });
-        return meta;
-      } catch (e) {
-        last = e; tried.push(`${b.pick.id}: ${e.code || ''} ${e.message}`);
-        if (e.code === 'NETWORK') break; // no point trying other builds offline
-      }
-    }
-    const err = last || new EngineError('NO_BUILD', 'No engine build could be installed');
-    err.detail = [err.detail, ...tried].filter(Boolean).join('\n');
-    throw err;
+    const meta = await H('install', { skip, badTags: badTags(), forceCpu }).catch((e) => { throw hostErr(e); });
+    set({ status: instances.size ? 'ready' : 'idle', version: meta.tag, variant: meta.variant, prevVersion: meta.prev ? meta.prev.tag : null, progress: null, error: null, errorCode: null });
+    return meta;
   } catch (e) {
     set({ status: 'error', error: e.message, errorCode: e.code || 'UNKNOWN', errorDetail: e.detail || '', progress: null });
     throw e;
-  } finally { busy = false; }
+  } finally { clearInterval(tick); busy = false; }
 }
 
 async function ensureInstalled() { return (await readMeta()) || install(); }
-
-function freePort() {
-  return new Promise((resolve, reject) => {
-    const s = net.createServer();
-    s.unref();
-    s.on('error', reject);
-    s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => resolve(port)); });
-  });
-}
+const freePort = () => H('freePort');
+// The host sets PATH / LD_LIBRARY_PATH itself (engine.rs bin_env): nothing to pass from here.
+const binEnv = () => undefined;
 
 // ───────────────────────────── options ─────────────────────────────
 // Effective options = global engine settings ⊕ the model's own profile.
@@ -299,7 +73,7 @@ const DEFAULT_OPTS = { ctx: 8192, gpuLayers: -1, threads: 0, flashAttn: 'auto', 
 // eco on battery / thermal pressure (governor), unless the user picked a mode
 function energyMode() { return governor.energyMode((store.getSettings().engine || {}).energy || 'auto'); }
 // Below normal by default (see governor.processPriority): the desktop stays responsive while a model works.
-function applyPriority(inst) { try { if (inst.proc && inst.proc.pid) os.setPriority(inst.proc.pid, governor.processPriority(energyMode())); } catch {} }
+function applyPriority() { H('priority', { level: governor.processPriority(energyMode()) }).catch(() => {}); }
 
 // Plans a launch: governor budget (headroom for the OS and other apps) + autotune (threads, layers, ctx, KV,
 // prompt cache, polling) + the engine build's capabilities. Explicit user values win.
@@ -354,74 +128,47 @@ function publish(extra = {}) {
 async function launch(meta, model, o, key, pl, tuned, safe = false) {
   const port = await freePort();
   const { args, dropped } = argsFor(model, o, pl, port, tuned, safe, meta);
-  const binDir = path.dirname(meta.bin);
-  const env = binEnv(meta.bin, meta.dir);
   if (!fs.existsSync(model.path)) throw new EngineError('MODEL_FILE', 'The model file is missing (moved or deleted?)', model.path);
 
   const inst = { key, model, opts: o, plan: pl, port, proc: null, status: 'loading', lastUsed: Date.now(), busy: 0, startedAt: Date.now(), log: [], tuned, args, dropped };
   instances.set(key, inst);
   governor.startWatcher();
   publish({ error: null, errorCode: null });
-  const p = spawn(meta.bin, args, { cwd: binDir, env, windowsHide: true });
-  inst.proc = p;
-  applyPriority(inst);
-  const onData = (d) => String(d).split(/\r?\n/).forEach((l) => {
-    if (!l.trim()) return;
-    inst.log.push(l); if (inst.log.length > 200) inst.log.shift();
-    logTail.push(`[${model.name}] ${l}`); if (logTail.length > 400) logTail.shift();
-  });
-  p.stdout.on('data', onData);
-  p.stderr.on('data', onData);
-  let exited = false;
-  p.on('error', (e) => { exited = true; inst.log.push(String(e)); });
-  p.on('exit', () => {
-    exited = true;
-    if (instances.get(key) === inst && inst.status === 'ready') { instances.delete(key); publish(); }
-  });
-  if (o._signal) o._signal.addEventListener('abort', () => { try { p.kill(); } catch {} }, { once: true });
-
-  const t0 = Date.now();
-  while (Date.now() - t0 < 300000) {
-    if (exited) {
-      instances.delete(key);
-      const log = inst.log.join('\n');
-      const tailTxt = inst.log.slice(-10).join('\n');
-      if (/out of memory|failed to allocate|cudaMalloc|ErrorOutOfDeviceMemory|unable to allocate|insufficient memory/i.test(log)) throw new EngineError('OUT_OF_MEMORY', 'Not enough memory to load this model', tailTxt);
-      if (/failed to (load|read) model|invalid magic|unknown model architecture/i.test(log)) throw new EngineError(/unknown model architecture/i.test(log) ? 'ARCH' : 'MODEL_FILE', 'The engine can\'t read this model', tailTxt);
-      if (/invalid argument|unknown argument|error: unrecognized/i.test(log)) throw new EngineError('BAD_ARGS', 'The engine rejected an option', tailTxt);
-      throw new EngineError('START_FAILED', 'The engine stopped while loading the model', tailTxt || 'Engine exited');
-    }
-    if (o._signal && o._signal.aborted) { try { p.kill(); } catch {} instances.delete(key); throw new EngineError('ABORTED', 'Cancelled'); }
-    try {
-      const r = await fetch(`http://127.0.0.1:${port}/health`);
-      if (r.ok) {
-        inst.status = 'ready'; inst.lastUsed = Date.now();
-        publish({ version: meta.tag, variant: meta.variant, error: null, errorCode: null });
-        return inst;
-      }
-    } catch { /* not up yet */ }
-    await sleep(300);
+  const r = await H('spawn', { key, name: model.name, args: args.map(String), port, priority: governor.processPriority(energyMode()) }).catch((e) => { instances.delete(key); throw new EngineError('START_FAILED', e.message); });
+  inst.proc = { pid: r.pid, exitCode: null, kill: () => H('stop', { key }) };
+  if (o._signal) o._signal.addEventListener('abort', () => { H('stop', { key }).catch(() => {}); }, { once: true });
+  try {
+    await H('wait', { key, timeoutMs: 300000 });
+  } catch (e) {
+    instances.delete(key);
+    if (o._signal && o._signal.aborted) throw new EngineError('ABORTED', 'Cancelled');
+    let j = null; try { j = JSON.parse(e.message); } catch {}
+    const code = (j && j.code) || 'START_FAILED';
+    const msg = { OUT_OF_MEMORY: 'Not enough memory to load this model', ARCH: 'The engine can\'t read this model', MODEL_FILE: 'The engine can\'t read this model',
+      BAD_ARGS: 'The engine rejected an option', TIMEOUT: 'Loading the model took too long' }[code] || 'The engine stopped while loading the model';
+    throw new EngineError(code, msg, (j && j.detail) || e.message);
   }
-  try { p.kill(); } catch {}
-  instances.delete(key);
-  throw new EngineError('TIMEOUT', 'Loading the model took too long', inst.log.slice(-8).join('\n'));
+  inst.status = 'ready'; inst.lastUsed = Date.now();
+  watchExit(inst);
+  publish({ version: meta.tag, variant: meta.variant, error: null, errorCode: null });
+  return inst;
+}
+// A ready instance that dies (crash, killed) leaves the list, as the 'exit' handler did in 0.2.
+function watchExit(inst) {
+  const t = setInterval(async () => {
+    if (instances.get(inst.key) !== inst) return clearInterval(t);
+    if (!(await H('alive', { key: inst.key }).catch(() => true))) { clearInterval(t); inst.proc.exitCode = 1; instances.delete(inst.key); publish(); }
+  }, 5000);
 }
 
 async function stopInstance(inst) {
   instances.delete(inst.key);
-  const p = inst.proc;
-  // The next plan reads the card's live memory: taken too early, it still shows this model's memory as "used by
-  // other apps" and the next model is pushed to the processor. Wait for the release (NVIDIA only, 2.5 s at most).
+  // The next plan reads the card's live memory: wait for the release (NVIDIA only, 2.5 s at most).
   const vram = (inst.plan && inst.plan.vramGB) || 0;
-  const before = vram > 0.3 && p && p.exitCode === null ? await monitor.gpuUsed().catch(() => null) : null;
-  if (p && p.exitCode === null) {
-    await new Promise((resolve) => {
-      const t = setTimeout(() => { try { p.kill('SIGKILL'); } catch {} resolve(); }, 3000);
-      p.once('exit', () => { clearTimeout(t); resolve(); });
-      try { p.kill(); } catch { resolve(); }
-    });
-    if (before != null) await monitor.waitFreed(before, vram).catch(() => {});
-  }
+  const before = vram > 0.3 ? await monitor.gpuUsed().catch(() => null) : null;
+  await H('stop', { key: inst.key }).catch(() => {});
+  if (inst.proc) inst.proc.exitCode = 0;
+  if (before != null) await monitor.waitFreed(before, vram).catch(() => {});
   publish();
 }
 
@@ -576,20 +323,12 @@ async function preloadAll(listLocal) {
 }
 
 // ───────────────────────────── rollback & updates ─────────────────────────────
-async function writeMeta(meta) { await fsp.writeFile(metaFile(), JSON.stringify(meta, null, 2)); }
-
 async function rollback(reason = 'manual') {
-  const meta = await readMeta();
-  if (!meta || !meta.prev || !fs.existsSync(meta.prev.bin)) throw new EngineError('NO_ROLLBACK', 'No previous engine version to go back to');
   await stop();
-  const bad = new Set(((store.getSettings().engine || {}).badTags) || []);
-  bad.add(meta.tag);
-  await store.setSettings({ engine: { badTags: [...bad].slice(-10) } });
-  const back = { ...meta.prev, verified: true, prev: null, rolledBackFrom: meta.tag, rollbackReason: reason };
-  await writeMeta(back);
-  await fsp.rm(meta.dir, { recursive: true, force: true }).catch(() => {});
-  set({ version: back.tag, variant: back.variant, error: null, errorCode: null, prevVersion: null });
-  return back;
+  const r = await H('rollback', { reason, badTags: badTags() }).catch((e) => { throw hostErr(e); });
+  await store.setSettings({ engine: { badTags: r.badTags } });
+  set({ version: r.meta.tag, variant: r.meta.variant, error: null, errorCode: null, prevVersion: null });
+  return r.meta;
 }
 
 // Auto-update the engine when nothing is loaded.
@@ -597,9 +336,8 @@ async function checkUpdate() {
   if (busy || instances.size) return { updated: false, reason: 'busy' };
   const meta = await readMeta();
   if (!meta) return { updated: false, reason: 'not-installed' };
-  const builds = await pickBuilds();
-  const same = builds.find((b) => b.pick.id === meta.build) || builds[0];
-  if (!same || same.tag === meta.tag) return { updated: false, version: meta.tag };
+  const tag = await H('latestTag', { badTags: badTags() }).catch((e) => { throw hostErr(e); });
+  if (!tag || tag === meta.tag) return { updated: false, version: meta.tag };
   const m = await install();
   return { updated: true, version: m.tag, from: meta.tag };
 }
@@ -685,7 +423,7 @@ const benchApi = {
 async function init(emitter) {
   emit = emitter;
   governor.init({
-    powerMonitor,
+    powerMonitor: null, // 0.3: battery / thermal events come later from the Rust host
     engine: {
       instances: () => [...instances.values()].filter((i) => i.status === 'ready').map((i) => ({ key: i.key, model: i.model, plan: i.plan, busy: i.busy, lastUsed: i.lastUsed, pinned: i.opts.preload === 'always', pid: i.proc && i.proc.pid, _inst: i })),
       unload: (v) => stopInstance(v._inst),
@@ -693,17 +431,18 @@ async function init(emitter) {
   });
   autotune.init(benchApi);
   governor.on('energy', () => { for (const i of instances.values()) applyPriority(i); publish(); });
-  await fsp.mkdir(root(), { recursive: true });
   const meta = await readMeta();
   if (meta) set({ version: meta.tag, variant: meta.variant, prevVersion: meta.prev ? meta.prev.tag : null });
-  setInterval(idleSweep, 30000).unref();
+  setInterval(idleSweep, 30000);
 }
 
 function setEnergy() { for (const i of instances.values()) applyPriority(i); publish(); }
 
-const getStatus = () => ({ ...state, loaded: loadedList(), energy: energyMode(), log: logTail.slice(-60) });
-const diagnostics = async () => ({ state: { ...state }, loaded: loadedList(), log: logTail.slice(-80), meta: await readMeta(), specs: await system.getSpecs() });
-const logs = () => logTail.slice();
+let logTail = [];
+const refreshLog = () => H('logs').then((l) => { logTail = l; }).catch(() => {});
+const getStatus = () => { refreshLog(); return { ...state, loaded: loadedList(), energy: energyMode(), log: logTail.slice(-60) }; };
+const diagnostics = async () => (await refreshLog(), { state: { ...state }, loaded: loadedList(), log: logTail.slice(-80), meta: await readMeta(), specs: await system.getSpecs() });
+const logs = async () => { await refreshLog(); return logTail.slice(); };
 function find(id) { return [...instances.values()].find((i) => i.model.id === id && i.status === 'ready') || null; }
 
 // argv of a loaded model (diagnostics / "what was chosen and why")

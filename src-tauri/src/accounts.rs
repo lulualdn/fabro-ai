@@ -261,7 +261,8 @@ fn delete_now(id: &str) -> Result<Value, String> {
     })
 }
 
-fn current_id() -> Result<String, String> { ST.lock().current.clone().ok_or_else(|| "NO_ACCOUNT".to_string()) }
+pub fn current_id() -> Option<String> { ST.lock().current.clone() }
+fn current_id_req() -> Result<String, String> { ST.lock().current.clone().ok_or_else(|| "NO_ACCOUNT".to_string()) }
 
 pub fn call(f: &str, a: &Value) -> Result<Value, String> {
     let id = a["id"].as_str().unwrap_or("");
@@ -287,7 +288,7 @@ pub fn call(f: &str, a: &Value) -> Result<Value, String> {
             open_acc(reg, id, dk).map(|v| json!({ "ok": true, "account": v }))
         }),
         "update" => {
-            let cur = current_id()?;
+            let cur = current_id_req()?;
             with_reg(|reg| {
                 let i = find(reg, &cur).ok_or("ACCOUNT_NOT_FOUND")?;
                 let acc = &mut reg["accounts"][i];
@@ -300,7 +301,7 @@ pub fn call(f: &str, a: &Value) -> Result<Value, String> {
             })
         }
         "setPassword" => {
-            let cur = current_id()?;
+            let cur = current_id_req()?;
             let next = a["next"].as_str().filter(|s| !s.is_empty());
             with_reg(|reg| {
                 let i = find(reg, &cur).ok_or("ACCOUNT_NOT_FOUND")?;
@@ -327,7 +328,7 @@ pub fn call(f: &str, a: &Value) -> Result<Value, String> {
             })
         }
         "delete" => {
-            let cur = current_id()?;
+            let cur = current_id_req()?;
             with_reg(|reg| -> Result<Value, String> {
                 let i = find(reg, &cur).ok_or("ACCOUNT_NOT_FOUND")?;
                 if a["confirm"].as_str().map(|s| s.trim()) != reg["accounts"][i]["name"].as_str() { return Ok(json!({ "ok": false, "confirm": true })); }

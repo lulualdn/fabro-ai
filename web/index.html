@@ -16,9 +16,9 @@
     // The account picker arrives with the new UI (mockup first). Until then: the last account opens.
     if (b.phase === 'pick') return fabro.host('acct.open', { id: b.lastActive || b.accounts[0].id });
     if (b.phase === 'error') throw new Error(b.error);
-  }).then(() => fabro.start(['./selftest.js'])).then(() => {
+  }).then(() => fabro.tauri.core.invoke('boot_info')).then((i) => fabro.start(i.selftest === 'engine' ? ['./selftest-engine.js'] : ['./selftest.js'])).then(() => {
     document.getElementById('app').textContent = `Fabro 0.3 — cœur prêt en ${Math.round(performance.now() - t0)} ms`;
-    fabro.tauri.core.invoke('boot_info').then((i) => { if (i.selftest) Promise.all([fabro.invoke('selftest:run'), fabro.invoke('selftest:store')]).then(([r, r2]) => fabro.tauri.core.invoke('selftest_done', { report: [{ name: 'boot', ok: true, extra: Math.round(performance.now()) + ' ms' }, ...r, ...r2] }), (e) => fabro.tauri.core.invoke('selftest_done', { report: [{ name: 'run', ok: false, extra: e.message }] })); });
+    fabro.tauri.core.invoke('boot_info').then((i) => { if (i.selftest) (i.selftest === 'engine' ? fabro.invoke('selftest:engine').then((r) => [r, []]) : Promise.all([fabro.invoke('selftest:run'), fabro.invoke('selftest:store')])).then(([r, r2]) => fabro.tauri.core.invoke('selftest_done', { report: [{ name: 'boot', ok: true, extra: Math.round(performance.now()) + ' ms' }, ...r, ...r2] }), (e) => fabro.tauri.core.invoke('selftest_done', { report: [{ name: 'run', ok: false, extra: e.message }] })); });
   }, (e) => { document.getElementById('app').textContent = 'Erreur au démarrage : ' + e.message; });
 </script>
 </body>
