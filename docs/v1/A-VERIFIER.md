@@ -38,3 +38,14 @@
 
 - Indicateur pixelisé autour de l'icône du modèle : se remplit pendant le chargement, deux pixels tournent pendant la réflexion / recherche, une traînée tourne pendant l'écriture (plus vite si le modèle écrit vite) avec les tok/s en direct.
 - Liens des réponses : s'ouvrent dans une fenêtre Fabro avec une barre (Réduire, Ouvrir dans mon navigateur, Fermer). Ctrl + clic : ton navigateur. Réglage dans Apparence › Liens. Vérifier les 3 boutons sous WebView2.
+
+## 0.6.0
+
+- Pièces jointes : bouton +, glisser-déposer, coller. Un PDF, un Word, un Excel, puis une question dessus. Un PDF scanné (images) doit dire qu'il n'y a pas de texte.
+- Dictée : bouton micro, autoriser le micro (WebView2), parler, recliquer. Premier essai : téléchargement du modèle (~80 Mo). Pas testable ici (pas de micro, mémoire trop juste pour Whisper).
+- SearXNG : Réglages › Agent › SearXNG local passe à « En marche » tout seul ~15 s après le lancement (première fois : Python embarqué ~250 Mo). Puis une question d'actualité en Agent Basic : la recherche indique « searxng » dans Debug.
+- Moteurs (Réglages › Modèles) : Ollama installé → interrupteur, ses modèles dans le menu. Strata (bêta) : Installer, « Taille ? », puis Télécharger et lancer un modèle Qwen4 Compact (gros téléchargement), et un chat avec.
+- Agent Ultra : une question qui compare deux choses (ex. deux villes) : le carnet doit montrer des « Sous-agent : … ».
+- Règles apprises : dire « plus court stp » après une réponse : une proposition « Retenir pour la suite » apparaît, Garder → Mon Fabro › Préférences.
+- Projets : créer un projet, des consignes, « Nouveau chat ici », puis le résumé du projet après le chat. Ranger un chat existant via « … ».
+- Mon compte : ajouter / changer / retirer le mot de passe, puis verrouiller et rouvrir.
