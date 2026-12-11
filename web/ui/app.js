@@ -74,7 +74,7 @@
       ${sh.eph ? `<button class="chip ${S.ephemeral ? 'on' : ''}" data-act="eph" title="Éphémère">${icon('eye-off') || icon('lock')}</button>` : ''}
       <span class="sp"></span>${sh.tokens ? '<span class="tokc">0 / ' + Math.round((p.ctx || 8192) / 1024) + 'k</span>' : ''}
       ${sh.model ? `<button class="chip" data-act="model-menu">${mico(p.key)}${esc(p.name)}${icon('down')}</button>` : ''}
-      ${sh.mic ? `<button class="ib" title="Dicter (bientôt)" disabled>${icon('mic')}</button>` : ''}
+      ${sh.mic ? `<button class="ib mic ${!demo && window.FabroDictate && window.FabroDictate.active() ? 'rec' : ''}" ${demo ? 'disabled' : 'data-act="dictate"'} title="Dicter (la voix reste sur ton ordinateur)">${icon('mic')}</button>` : ''}
       <button class="send ${busy ? '' : 'off'}" ${demo ? '' : 'id="send"'} data-act="${busy ? 'stop' : 'send'}" title="${busy ? 'Arrêter' : 'Envoyer'}">${icon(busy ? 'stop' : 'up')}</button></div></div>`;
   }
   // Attached files, shown as chips above the text until the message is sent.
@@ -91,6 +91,24 @@
       catch (e) { S.files.splice(S.files.indexOf(entry), 1); notice(e.message || String(e)); }
       paintFiles();
     }
+  }
+  // Dictation: click to talk, click again to write what was said in the chat bar.
+  async function dictate(btn) {
+    const D = window.FabroDictate;
+    if (!D.active()) {
+      try { await D.start(); } catch (e) { notice(/denied|NotAllowed|Permission/i.test(String(e && (e.name + e.message))) ? 'Micro refusé. Autorise-le dans les réglages du système.' : 'Micro indisponible : ' + (e.message || e)); return; }
+      btn.classList.add('rec'); btn.title = 'Arrêter et écrire';
+      const tick = () => { if (!D.active()) { btn.style.removeProperty('--lv'); return; } btn.style.setProperty('--lv', Math.min(1, D.level() * 4).toFixed(2)); requestAnimationFrame(tick); }; tick();
+      return;
+    }
+    btn.classList.remove('rec'); btn.classList.add('busy'); btn.title = 'Transcription…';
+    let shown = false, iv = 0;
+    try {
+      const text = await D.stop(S.settings.voiceLang || 'fr', () => { shown = true; iv = setInterval(() => { const p = D.progress(); if (p != null) btn.title = `Modèle de voix : ${Math.round(p * 100)} %`; }, 400); notice('Premier essai : je télécharge le modèle de voix (environ 80 Mo), une seule fois.'); });
+      if (!text) { notice('Je n\'ai rien entendu.'); return; }
+      const ta = $('#input'); if (ta) { ta.value = (ta.value ? ta.value.replace(/\s*$/, ' ') : '') + text; ta.dispatchEvent(new Event('input')); ta.focus(); }
+    } catch (e) { notice('Dictée : ' + (e.message || e)); }
+    finally { clearInterval(iv); btn.classList.remove('busy'); btn.title = 'Dicter (la voix reste sur ton ordinateur)'; void shown; }
   }
   window.FabroAddFiles = addFiles;
   window.FabroChatbar = { preview: (c) => composer(2, 'Demande ce que tu veux…', { ...CBD, ...c, show: { ...CBD.show, ...(c.show || {}) } }, true) };
@@ -585,6 +603,7 @@
     if (a === 'mem-add') { const tx = $('#mem-text').value.trim(); if (!tx) return; await fabro.invoke('mem:add', tx, $('#mem-cat').value); return renderView(); }
     if (a === 'mem-del') { await fabro.invoke('mem:delete', t.dataset.id); return renderView(); }
     if (a === 'mem-edit') { const tx = prompt('Modifier', t.dataset.text); if (tx != null && tx.trim()) { await fabro.invoke('mem:update', t.dataset.id, { text: tx.trim() }); renderView(); } return; }
+    if (a === 'dictate') { dictate(t); return; }
     if (a === 'attach') { window.FabroAttach.pick().then(addFiles); return; }
     if (a === 'unattach') { S.files.splice(+t.dataset.i, 1); paintFiles(); return; }
     if (a === 'rule') { const i = +t.dataset.i, keep = t.dataset.keep === '1', m = S.conv.messages[i]; fabro.invoke('rules:answer', S.conv.id, i, keep).catch(() => {}); m.rule.answered = keep ? 'kept' : 'refused'; render(); notice(keep ? 'Retenu dans Mon Fabro › Préférences.' : 'D\'accord, je ne le proposerai plus.'); return; }

@@ -427,3 +427,7 @@ pre.dbg { white-space: pre-wrap; font-size: 12px; background: var(--surface-2, #
   .fchip .x { border: 0; background: none; color: var(--faint); cursor: pointer; font-size: 15px; line-height: 1; padding: 0 2px; }
   .composer.drop { outline: 2px dashed var(--accent); outline-offset: 2px; }
   .msg.user:has(.files) { flex-direction: column; align-items: flex-end; }
+  .ib.mic.rec { color: #fff; background: var(--danger, #c0392b); box-shadow: 0 0 0 calc(var(--lv, 0) * 6px) color-mix(in srgb, var(--danger, #c0392b) 30%, transparent); transition: box-shadow .08s linear; }
+  .ib.mic.busy { opacity: .6; animation: fb-blink 1s steps(2) infinite; }
+  @keyframes fb-blink { 50% { opacity: .3; } }
+  @media (prefers-reduced-motion: reduce) { .ib.mic.busy { animation: none; } }
