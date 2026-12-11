@@ -30,8 +30,10 @@ jobs:
         run: |
           set -e
           mkdir -p /tmp/llama && cd /tmp/llama
-          gh release download -R ggml-org/llama.cpp --pattern '*bin-ubuntu-x64.tar.gz' --clobber || gh release download -R ggml-org/llama.cpp --pattern '*bin-ubuntu-x64.zip' --clobber
-          for a in *.tar.gz *.zip; do case "$a" in *.tar.gz) [ -f "$a" ] && tar xzf "$a" || true ;; *.zip) [ -f "$a" ] && unzip -q -o "$a" || true ;; esac; done
+          # newest release that has the Linux CPU build (the very latest one is sometimes still building)
+          URL=$(gh api 'repos/ggml-org/llama.cpp/releases?per_page=10' --jq '[.[].assets[] | select(.name | test("bin-ubuntu-x64\\.(zip|tar\\.gz)$")) | .browser_download_url][0]')
+          echo "llama.cpp: $URL"; curl -sL --retry 3 -o "pkg-$(basename "$URL")" "$URL"
+          for a in pkg-*; do case "$a" in *.tar.gz) tar xzf "$a" ;; *.zip) unzip -q -o "$a" ;; esac; done
           BIN=$(find . -name llama-server -type f | head -1); chmod +x "$BIN"; echo "BIN=/tmp/llama/$BIN" >> "$GITHUB_ENV"
           curl -sL --retry 3 -o /tmp/model.gguf https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf
       - name: Agent Ultra end to end (real model, CPU)
