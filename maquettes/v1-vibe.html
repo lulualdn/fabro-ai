@@ -68,8 +68,7 @@
 
   /* ── Icônes de modèles (provisoires) ── */
   .mico { width: 20px; height: 20px; border-radius: 30%; display: grid; place-items: center; flex: none; }
-  .mico svg { width: 72%; height: 72%; fill: #fff; }
-  .mico.chaton { background: #D9895B; } .mico.chat { background: #4F6FAE; } .mico.guepard { background: #B8912A; } .mico.lion { background: #8C4A2F; }
+  .mico img { width: 100%; height: 100%; display: block; }
   .mico.xl { width: 56px; height: 56px; border-radius: 30%; }
 
   /* ── Nouveau chat ── */
@@ -181,7 +180,7 @@
   [data-skin="cli"] .win { --panel: #0b0d0c; --bg: #0f1210; --text: #c9f2d0; --text-2: #9fd2a8; --muted: #5f8a66; --faint: #3d5a42; --border: #1f2a22; --border-strong: #2e4033; --hover: #16201a; --bubble: #16201a; --shadow-sm: none; --shadow: none; --shadow-lg: none; font-family: var(--font-mono); }
   [data-skin="cli"] .win * { font-family: var(--font-mono) !important; border-radius: 2px !important; }
   [data-skin="cli"] .row.on { outline: 1px solid var(--text-2); }
-  [data-skin="cli"] .mico { filter: grayscale(1) brightness(.7); }
+  [data-skin="cli"] .mico { filter: grayscale(1) brightness(.75); }
 
   .screen { display: none; } .screen.show { display: block; }
   .nav { position: fixed; right: 8px; bottom: 8px; font: 11px sans-serif; opacity: .5; z-index: 99; }
@@ -328,7 +327,7 @@
 
 <script>
 const icon = (n) => { const d = ICON_DATA[n]; return d ? `<svg class="i" viewBox="${d[0]}">${d[1]}</svg>` : `<svg class="i"></svg>`; };
-// Icônes provisoires : têtes de félins simples (à remplacer par les PNG générés).
+// Icônes des modèles : web/ui/models/*.png
 const HEADS = {
   chaton: '<circle cx="12" cy="14" r="6.5"/><path d="M6.6 10.5 7 5l4 4.2zM17.4 10.5 17 5l-4 4.2z"/>',
   chat: '<ellipse cx="12" cy="13.5" rx="7.5" ry="6.5"/><path d="M5 11 5.2 3.5l5.3 4.8zM19 11l-.2-7.5-5.3 4.8z"/>',
@@ -342,7 +341,7 @@ const MODELS = [
   ['lion', 'Fabro Lion 1', 'Le plus capable · lent ici'],
 ];
 const NAMES = Object.fromEntries(MODELS.map(m => [m[0], m[1]]));
-const mico = (k, extra = '') => `<span class="mico ${k} ${extra}"><svg viewBox="0 0 24 24">${HEADS[k]}</svg></span>`;
+const mico = (k, extra = '') => `<span class="mico ${k} ${extra}"><img src="../web/ui/models/${k}.png" alt=""></span>`;
 
 const winCtl = `<span><svg viewBox="0 0 10 10"><path d="M0 5h10"/></svg></span><span><svg viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9"/></svg></span><span><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0 0 10"/></svg></span>`;
 const side = (active) => {
@@ -369,7 +368,7 @@ document.querySelectorAll('.win').forEach(w => {
   w.querySelectorAll('[data-side]').forEach(e => e.innerHTML = side(w.dataset.active));
 });
 document.querySelectorAll('[data-cbar]').forEach(e => e.innerHTML = cbar(e.dataset.cbar, e.dataset.model || 'chat', e.hasAttribute('data-stop')));
-document.querySelectorAll('[data-m]').forEach(e => { e.innerHTML = `<svg viewBox="0 0 24 24">${HEADS[e.dataset.m]}</svg>`; });
+document.querySelectorAll('[data-m]').forEach(e => { e.innerHTML = `<img src="../web/ui/models/${e.dataset.m}.png" alt="">`; });
 document.querySelectorAll('[data-models]').forEach(e => e.innerHTML =
   MODELS.map(([k, n, d]) => `<button class="mi ${k === 'chat' ? 'on' : ''}">${mico(k)}<span><b>${n}</b><small>${d}</small></span>${k === 'chat' ? `<span class="ck">${icon('check')}</span>` : ''}</button>`).join('') +
   `<hr><button class="mi"><span style="width:28px"></span><span><b>Non testés…</b><small>Autres modèles, sans garantie</small></span></button>`);

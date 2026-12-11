@@ -1,6 +1,6 @@
 # Icônes des modèles Fabro — prompts pour ChatGPT
 
-Les icônes de la maquette sont provisoires. Une famille de félins, du plus petit au plus gros.
+Icônes générées par Lulu avec ChatGPT, intégrées dans `web/ui/models/` (256 px, coins transparents).
 
 ## Contraintes communes (à coller avant chaque prompt)
 
