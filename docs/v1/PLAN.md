@@ -71,3 +71,13 @@ Selon la liste de la demande. Archive Fabro Code dans `fabro-code-archive` (depu
 - Webview Linux (WebKitGTK) : voix/WebGPU plus limitées que Chromium → STT/TTS en WASM, à tester sous Win (WebView2).
 - sqlite-vec : extension compilée statiquement (crate `sqlite-vec`), OK sur les 3 OS.
 - Build Mac universel non testable ici (pas de Mac) : CI GitHub seulement.
+
+## Phrase d'accueil (Nouveau chat)
+
+- Écrite par Fabro Chat en tâche de fond, gardée en cache, refaite au plus une fois par jour. Affichage instantané.
+- Le type de phrase est tiré **au hasard** (`Math.random`) à chaque génération :
+  - projet : « Prêt à reprendre *Cahier Web*, Lulu ? » (projets et sujets les plus fréquents) ;
+  - jour de l'année : fêtes, saisons, rentrée (« Encore deux semaines avant Noël. On avance sur quoi ? ») ;
+  - blague courte et gentille.
+- Repli sans modèle ni historique : « Bonjour Lulu. »
+- Désactivable dans Mon Fabro. Rien ne quitte l'ordinateur.
