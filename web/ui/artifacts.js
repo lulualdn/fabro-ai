@@ -6,7 +6,8 @@
   const allowed = new Set(JSON.parse(localStorage.getItem('fabro.artAI') || '[]'));
   const BRIDGE = `<script>(function(){var n=0,w={};addEventListener('message',function(e){var d=e.data||{};if(!d.__fabro||!w[d.id])return;var p=w[d.id];if(d.tok&&p.cb)p.cb(d.tok);if(d.done){delete w[d.id];d.error?p.no(new Error(d.error)):p.ok(d.text);}});
 function call(kind,m,cb){return new Promise(function(ok,no){var id=++n;w[id]={ok:ok,no:no,cb:cb};parent.postMessage({__fabro:1,id:id,kind:kind,messages:typeof m==='string'?[{role:'user',content:m}]:m},'*');});}
-window.fabro={ai:{chat:function(m){return call('chat',m);},stream:function(m,cb){return call('stream',m,cb);}}};})();<\/script>`;
+window.fabro={ai:{chat:function(m){return call('chat',m);},stream:function(m,cb){return call('stream',m,cb);}}};
+document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a||!/^https?:/i.test(a.href))return;e.preventDefault();parent.postMessage({__fabro:1,kind:'link',url:a.href,title:(a.textContent||'').trim().slice(0,80),ext:e.ctrlKey||e.metaKey},'*');},true);})();<\/script>`;
   const withBridge = (html) => (/<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + BRIDGE) : BRIDGE + html);
 
   async function view(el, ctx) {
@@ -47,6 +48,12 @@ window.fabro={ai:{chat:function(m){return call('chat',m);},stream:function(m,cb)
   window.addEventListener('message', async (e) => {
     const d = e.data || {};
     if (!d.__fabro || !frame || e.source !== frame.contentWindow) return;
+    if (d.kind === 'link') {
+      // links of an artifact: the built-in browser (Ctrl+click or the « Liens » setting: the computer's browser)
+      if (!/^https?:\/\//i.test(String(d.url || ''))) return;
+      const ext = d.ext || (C.S.settings.links === 'external');
+      return fabro.tauri.core.invoke(ext ? 'open_external' : 'browse_open', { url: String(d.url), title: String(d.title || '') || undefined }).catch((err) => C.notice('Lien : ' + err));
+    }
     const reply = (o) => frame && frame.contentWindow && frame.contentWindow.postMessage({ __fabro: 1, id: d.id, ...o }, '*');
     try {
       await permit(openId);
