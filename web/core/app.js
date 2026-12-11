@@ -8,6 +8,10 @@ const engine = require('./engine');
 const models = require('./models');
 const system = require('./system');
 const phrase = require('./phrase');
+const echo = require('./agent/echo');
+const mem = require('./mem');
+const llm = require('./agent/llm');
+const webtools = require('./agent/web');
 require('./firstrun');
 
 const PRESETS = JSON.parse(res.text(__dirname, '../presets/fabro-models.json'));
@@ -43,7 +47,7 @@ async function presetOf(key) {
   if (String(key).startsWith('x:')) {
     const o = (await otherModels()).find((m) => m.key === key);
     if (o) return { ...o, temp: 0.7, ctx: Math.min(8192, o.nativeCtx), size: o.sizeGB < 3 ? 'tiny' : o.sizeGB < 8 ? 'small' : 'large',
-      tools: [], agent: false, based: o.name, license: 'Inconnue' };
+      tools: ['web_search'], agent: false, based: o.name, license: 'Inconnue' };
   }
   return byKey(key) || byKey(PRESETS.default);
 }
@@ -115,59 +119,112 @@ async function send({ convId, text, model = PRESETS.default, mode = 'chat', ephe
   // Refused or not installed: nothing is saved, the UI puts the text back in the chat bar.
   const refusal = refusalFor(preset, text);
   if (refusal) return { convId: conv.id, refusal, kept: false };
-  if (mode !== 'chat') return { convId: conv.id, refusal: { message: 'Les modes Agent arrivent bientôt.' }, kept: false };
+  if (mode !== 'chat' && preset.key === 'chaton') return { convId: conv.id, refusal: { message: 'Chaton ne fait pas le mode Agent.', suggest: 'chat' }, kept: false };
+  if (mode !== 'chat' && preset.untested && !settings.agentAnyModel) return { convId: conv.id, refusal: { message: 'Le mode Agent marche seulement avec les modèles Fabro.', suggest: 'chat' }, kept: false };
   const local = await localFor(preset);
   if (!local && preset.untested) return { convId: conv.id, refusal: { message: 'Ce modèle n\'est plus sur ton ordinateur.' }, kept: false };
   if (!local) return { convId: conv.id, needsInstall: preset.key, kept: false };
   conv.messages.push({ role: 'user', content: text, at: Date.now() });
-  const reply = { role: 'assistant', content: '', model: preset.key, at: Date.now() };
+  const reply = { role: 'assistant', content: '', model: preset.key, mode, at: Date.now() };
   conv.messages.push(reply);
-  const ac = new AbortController(); running.set(conv.id, ac);
-  const emit = (d) => self.ui('chat', { convId: conv.id, ...d });
-  (async () => {
-    let inst;
-    try {
-      emit({ status: 'loading' });
-      inst = await engine.ensure(local, { ctx: (settings.ctxByModel || {})[preset.key] || preset.ctx });
-      engine.acquire(inst);
-      emit({ status: 'thinking' });
-      const msgs = [{ role: 'system', content: systemPrompt(preset, settings) }, ...conv.messages.slice(0, -1).map((m) => ({ role: m.role, content: m.content }))];
-      const body = { messages: msgs, stream: true, temperature: preset.temperature, stream_options: { include_usage: true } };
-      if (preset.reasoning) body.reasoning_effort = preset.reasoning;
-      const r = await fetch(`http://127.0.0.1:${inst.port}/v1/chat/completions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ac.signal });
-      if (!r.ok) throw new Error(`Le moteur a répondu ${r.status} : ${(await r.text()).slice(0, 300)}`);
-      const rd = r.body.getReader(); const dec = new TextDecoder(); let buf = '', t0 = 0, n = 0, usage = null;
-      for (;;) {
-        const { done, value } = await rd.read(); if (done) break;
-        buf += dec.decode(value, { stream: true });
-        let i;
-        while ((i = buf.indexOf('\n')) >= 0) {
-          const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
-          if (!line.startsWith('data:')) continue;
-          const d = line.slice(5).trim(); if (d === '[DONE]') continue;
-          let j; try { j = JSON.parse(d); } catch { continue; }
-          if (j.usage) usage = j.usage;
-          const delta = j.choices && j.choices[0] && j.choices[0].delta;
-          if (!delta) continue;
-          const tok = delta.content || '';
-          if (delta.reasoning_content) emit({ thinking: delta.reasoning_content });
-          if (tok) { if (!t0) t0 = performance.now(); n++; reply.content += tok; emit({ tok }); }
-        }
-      }
-      const secs = t0 ? (performance.now() - t0) / 1000 : 0;
-      reply.tokS = secs > 0.2 ? Math.round(((usage && usage.completion_tokens) || n) / secs) : null;
-      emit({ status: 'done', tokS: reply.tokS });
-    } catch (e) {
-      if (e.name === 'AbortError') { reply.stopped = true; emit({ status: 'done', stopped: true }); }
-      else { reply.error = e.message; emit({ status: 'error', error: e.message, code: e.code }); }
-    } finally {
-      if (inst) engine.release(inst);
-      running.delete(conv.id);
-      if (!ephemeral) db.saveConversation(conv);
-    }
-  })();
+  generate(conv, reply, { preset, local, settings, mode, ephemeral, text });
   return { convId: conv.id, title: conv.title };
 }
+
+// Chat mode: one web search when the question obviously needs fresh facts (no extra model call to decide).
+const NEEDS_WEB = /\b(aujourd'hui|actualit[ée]s?|derni[eè]res? nouvelles|en ce moment|cette semaine|r[ée]cent|prix|cours de|m[ée]t[ée]o|score|r[ée]sultats? d[eu]|qui a gagn[ée]|sortie de|quand sort|cherche|recherche sur (le )?(web|internet)|sur internet|202[4-9])\b/i;
+
+function generate(conv, reply, { preset, local, settings, mode, ephemeral, text, state }) {
+  const ac = new AbortController(); running.set(conv.id, ac);
+  const emit = (d) => self.ui('chat', { convId: conv.id, ...d });
+  let lastSave = 0;
+  const persist = (force) => { if (ephemeral) return; const t = Date.now(); if (force || t - lastSave > 1500) { lastSave = t; try { db.saveConversation(conv); } catch {} } };
+  (async () => {
+    let inst;
+    const ctx = (settings.ctxByModel || {})[preset.key] || preset.ctx;
+    const dbg = { model: preset.name, mode, ctx, at: Date.now() };
+    try {
+      emit({ status: 'loading' });
+      inst = await engine.ensure(local, { ctx });
+      engine.acquire(inst);
+      emit({ status: 'thinking' });
+      if (mode === 'basic' || mode === 'ultra') {
+        const memo = !ephemeral && settings.memory !== false ? mem.promptBlock(text, 2000) : '';
+        const st = await echo.run({ port: inst.port, preset, mode, request: text, memory: memo, history: conv.messages.slice(0, -2), state, signal: ac.signal, ctxTokens: ctx,
+          emit: (d) => {
+            if (d.agent) { reply.agent = d.agent; emit({ agent: d.agent }); persist(); }
+            if (d.tool) emit({ tool: d.tool });
+            if (d.tok) { reply.content += d.tok; emit({ tok: d.tok }); }
+          } });
+        reply.content = st.answer || reply.content;
+        reply.tokS = st.tokS || null;
+        dbg.calls = st.debug;
+        if (!ephemeral && settings.memory !== false) { try { const n = await mem.learn(inst.port, text, ac.signal); if (n) emit({ learned: n }); } catch {} }
+        emit({ status: 'done', tokS: reply.tokS, final: reply.content });
+        if (mode === 'ultra') self.ui('notify', { title: 'Fabro a fini', body: conv.title, convId: conv.id });
+      } else {
+        let sys = systemPrompt(preset, settings);
+        if (!ephemeral && settings.memory !== false) { const mb = mem.promptBlock(text, preset.size === 'tiny' ? 400 : 1200); if (mb) sys += '\n\n' + mb; }
+        if (NEEDS_WEB.test(text) && (preset.tools === '*' || (preset.tools || []).includes('web_search'))) {
+          emit({ status: 'searching' });
+          try {
+            const r = await webtools.search(text.slice(0, 200), { count: 6 });
+            reply.sources = r.results.slice(0, 6).map((x) => ({ title: x.title, url: x.url }));
+            sys += `\n\nRésultats d'une recherche web (${new Date().toLocaleDateString('fr-FR')}). Appuie-toi dessus et cite-les avec [n] :\n` + r.results.slice(0, 6).map((x, i) => `[${i + 1}] ${x.title} — ${x.url}\n${x.snippet}`).join('\n');
+            dbg.search = { query: text.slice(0, 200), engine: r.engine, n: r.results.length };
+          } catch (e) { dbg.search = { error: e.message }; }
+          emit({ status: 'thinking' });
+        }
+        let past = conv.messages.slice(0, -1).map((m) => ({ role: m.role, content: m.content }));
+        // Rolling summary: past 70 % of the context, the oldest messages are replaced by a summary (kept in conv.summary).
+        const est = (l) => Math.round((sys.length + l.reduce((n, m) => n + m.content.length, 0)) / 3.2);
+        if (conv.summary && conv.summary.upTo > 0) past = [{ role: 'user', content: '(Résumé de la conversation plus haut)\n' + conv.summary.text }, { role: 'assistant', content: 'Compris.' }, ...past.slice(conv.summary.upTo)];
+        if (est(past) > ctx * 0.7 && conv.messages.length > 6) {
+          emit({ status: 'summarizing' });
+          const cut = conv.messages.length - 5;
+          const old = conv.messages.slice(0, cut).map((m) => `${m.role === 'user' ? 'Utilisateur' : 'Fabro'} : ${m.content}`).join('\n\n').slice(-ctx * 2);
+          const r = await llm.complete(inst.port, { signal: ac.signal, temperature: 0.2, maxTokens: 700, messages: [
+            { role: 'system', content: 'Résume cette conversation en gardant les faits, décisions, chiffres et demandes en cours. 15 lignes au plus.' },
+            { role: 'user', content: (conv.summary ? 'Résumé précédent :\n' + conv.summary.text + '\n\nSuite :\n' : '') + old }] });
+          conv.summary = { upTo: cut, text: r.text.trim(), at: Date.now() };
+          past = [{ role: 'user', content: '(Résumé de la conversation plus haut)\n' + conv.summary.text }, { role: 'assistant', content: 'Compris.' }, ...conv.messages.slice(cut, -1).map((m) => ({ role: m.role, content: m.content }))];
+          dbg.summary = conv.summary.text;
+          emit({ status: 'thinking' });
+        }
+        const msgs = [{ role: 'system', content: sys }, ...past];
+        dbg.prompt = sys;
+        const r = await llm.complete(inst.port, { messages: msgs, temperature: preset.temperature, reasoning: preset.reasoning, signal: ac.signal,
+          onThink: (t) => emit({ thinking: t }), onTok: (t) => { reply.content += t; emit({ tok: t }); } });
+        if (reply.sources && /\[\d\]/.test(reply.content)) { const add = '\n\n**Sources**\n' + reply.sources.map((x, i) => `${i + 1}. [${x.title}](${x.url})`).join('\n'); reply.content += add; emit({ tok: add }); }
+        reply.tokS = r.tokS; dbg.promptTokens = r.promptTokens; dbg.tokens = r.tokens;
+        emit({ status: 'done', tokS: reply.tokS });
+      }
+    } catch (e) {
+      if (e.name === 'AbortError') { reply.stopped = true; if (reply.agent) reply.agent.interrupted = true; emit({ status: 'done', stopped: true }); }
+      else { reply.error = e.message; if (reply.agent) reply.agent.interrupted = true; emit({ status: 'error', error: e.message, code: e.code }); }
+    } finally {
+      dbg.tokS = reply.tokS; dbg.secs = Math.round((Date.now() - dbg.at) / 1000); reply.debug = dbg;
+      emit({ debug: dbg });
+      if (inst) engine.release(inst);
+      running.delete(conv.id);
+      persist(true);
+    }
+  })();
+}
+
+// Resume an Agent run that stopped (pause, crash, app closed) from its last checkpoint.
+async function resume(convId) {
+  await init();
+  const conv = db.getConversation(convId); if (!conv) throw new Error('Conversation introuvable');
+  const reply = conv.messages[conv.messages.length - 1];
+  if (!reply || !reply.agent || reply.agent.phase === 'done' || running.has(convId)) return { ok: false };
+  const preset = await presetOf(reply.model);
+  const local = await localFor(preset); if (!local) return { ok: false, needsInstall: preset.key };
+  const st = reply.agent; delete st.interrupted; st.started = Date.now() - 1000; reply.content = ''; delete reply.error; delete reply.stopped;
+  generate(conv, reply, { preset, local, settings: store.getSettings(), mode: reply.mode || st.mode, ephemeral: false, text: st.request, state: st });
+  return { ok: true };
+}
+
 
 // ── Handlers ────────────────────────────────────────────────────────────────
 H('models:others', async (force) => { await init(); await scanOthers(force); return otherModels(); });
@@ -180,6 +237,14 @@ H('models:installRepo', async (repo) => {
   if (!f) throw new Error('Pas de fichier GGUF utilisable dans ce dépôt.');
   return models.download({ repo, file: f.file });
 });
+H('agent:resume', (id) => resume(id));
+H('mem:list', async () => { await init(); return { cats: mem.CATS, items: mem.list() }; });
+H('mem:add', async (t, c) => { await init(); return mem.add(t, c, 'dit'); });
+H('mem:update', async (id, p) => { await init(); return mem.update(id, p); });
+H('mem:delete', async (id) => { await init(); return mem.remove(id); });
+H('conv:export', async (id, anon = true) => { await init(); return require('./export').save(id, { anon }); });
+H('conv:rate', async (id, i, v) => { await init(); const c = db.getConversation(id); if (c && c.messages[i]) { c.messages[i].rate = v; db.saveConversation(c); } return true; });
+H('feedback:send', async (o) => { await init(); return require('./feedback').send(o); });
 H('app:init', async () => { await init(); return { settings: store.getSettings(), presets: PRESETS }; });
 H('models:fabro', async () => { await init(); return fabroModels(); });
 H('models:install', async (key) => { await init(); return install(key); });
@@ -188,7 +253,7 @@ H('models:catalog', async () => { await init(); return models.catalog(); });
 H('chat:send', send);
 H('chat:stop', (convId) => { const a = running.get(convId); if (a) a.abort(); return !!a; });
 H('conv:list', async () => { await init(); return db.listConversations(); });
-H('conv:get', async (id) => { await init(); return db.getConversation(id); });
+H('conv:get', async (id) => { await init(); const c = db.getConversation(id); if (c) c.running = running.has(id); return c; });
 H('conv:delete', async (id) => { await init(); return db.deleteConversation(id); });
 H('conv:rename', async (id, title) => { await init(); return db.patchConversation(id, { title }); });
 H('conv:search', async (q) => { await init(); return db.searchConversations(q); });

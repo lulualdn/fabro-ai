@@ -1,0 +1,11 @@
+# Fabro feedback Worker — NOT deployed. To deploy: create the D1 database, put its id below, then `npx wrangler deploy`.
+name = "fabro-feedback"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "fabro-feedback"
+database_id = "REMPLACER-PAR-L-ID-D1"
+
+# routes = [{ pattern = "feedback.fabro.ufstudios.eu", custom_domain = true }]

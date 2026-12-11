@@ -101,8 +101,46 @@
     if (m.role === 'user') return `<div class="msg user"><div class="b">${esc(m.content).replace(/\n/g, '<br>')}</div></div>`;
     const p = preset(m.model || S.model);
     return `<div class="msg" data-i="${i}"><div class="by">${mico(p.key)}${esc(p.name)}<small>${m.tokS ? m.tokS + ' tok/s' : ''}</small></div>
-      <div class="md">${md(m.content)}${m.error ? `<p class="err">${esc(errText(m.error))}</p>` : ''}${m.stopped ? '<p style="color:var(--faint);font-size:var(--fs-sm)">Arrêté.</p>' : ''}</div>
-      <div class="meta"><button class="ib" data-act="copy" data-i="${i}" title="Copier">${icon('copy')}</button></div></div>`;
+      ${m.agent ? agentBlock(m) : ''}<div class="md">${md(m.content)}${m.error ? `<p class="err">${esc(errText(m.error))}</p>` : ''}${m.stopped ? '<p style="color:var(--faint);font-size:var(--fs-sm)">Arrêté.</p>' : ''}</div>
+      ${!m.content ? '' : `<div class="meta"><button class="ib" data-act="copy" data-i="${i}" title="Copier">${icon('copy')}</button>
+        <button class="ib rate ${m.rate === 1 ? 'on' : ''}" data-act="rate" data-v="1" data-i="${i}" title="Bonne réponse">+</button><button class="ib rate ${m.rate === -1 ? 'on' : ''}" data-act="rate" data-v="-1" data-i="${i}" title="Mauvaise réponse">−</button>
+        ${S.settings.debug && m.debug ? `<button class="ib" data-act="debug" data-i="${i}" title="Debug">${icon('bug')}</button>` : ''}</div>`}</div>`;
+  }
+  // Agent modes: the steps, then the work notebook (folded). Interrompre while it runs, Reprendre after a stop.
+  const PHASE = { plan: 'Planification', exec: 'Recherche et lecture', critic: 'Relecture', write: 'Rédaction', done: 'Terminé' };
+  function agentBlock(m) {
+    const a = m.agent, c = S.conv, live = !!c && S.streaming === c.id && c.messages[c.messages.length - 1] === m;
+    const stopped = !live && a.phase !== 'done';
+    const steps = (a.plan || []).map((p) => `<li class="${p.status}">${esc(p.title)}</li>`).join('');
+    const nb = (a.notebook || []).map((n) => `<li><b>${esc(n.kind)}</b> ${esc(n.text)}</li>`).join('');
+    const reads = (a.sources || []).filter((x) => x.read).length;
+    return `<div class="agent" data-agent>
+      <div class="ah"><span class="dot ${live ? 'run' : ''}"></span><b>${a.mode === 'ultra' ? 'Agent Ultra' : 'Agent Basic'}</b><span class="ph">${esc(stopped ? 'Interrompu' : PHASE[a.phase] || '')}${live && a.detail ? ' — ' + esc(a.detail) : ''}</span><span class="sp"></span>
+        <small>${reads} page${reads > 1 ? 's' : ''} lue${reads > 1 ? 's' : ''}</small>
+        ${live ? '<button class="btn" data-act="stop">Interrompre</button>' : stopped ? '<button class="btn pri" data-act="resume">Reprendre</button>' : ''}</div>
+      ${steps ? `<ol class="steps">${steps}</ol>` : ''}
+      ${a.critique && !a.critique.ok && a.critique.missing.length ? `<p class="crit">Critique : ${esc(a.critique.missing.join(' · '))}</p>` : ''}
+      <details><summary>Carnet de travail (${(a.notebook || []).length})</summary><ul class="nb">${nb || '<li>Vide pour l\'instant.</li>'}</ul></details></div>`;
+  }
+  function paintAgent(m) {
+    const last = $$('#msgs .msg').pop(); if (!last) return;
+    const old = $('[data-agent]', last); const open = old && $('details', old).open;
+    const tmp = document.createElement('div'); tmp.innerHTML = agentBlock(m); const nu = tmp.firstElementChild;
+    if (open) $('details', nu).open = true;
+    if (old) old.replaceWith(nu); else $('.md', last).before(nu);
+    scrollEnd();
+  }
+  function dialog(html, cls = '') {
+    const sc = document.createElement('div'); sc.className = 'scrim';
+    sc.innerHTML = `<div class="dialog ${cls}">${html}<div class="actions"><button class="btn" data-r="0">Fermer</button></div></div>`;
+    sc.onclick = (e) => { if (e.target === sc || e.target.closest('[data-r]')) sc.remove(); };
+    $('.win').appendChild(sc); return sc;
+  }
+  function debugDialog(m) {
+    const d = m.debug || {};
+    const calls = (d.calls || []).map((c) => `<tr><td>${esc(c.role)}</td><td>${c.promptTokens || '–'}</td><td>${c.tokens}</td><td>${c.secs} s</td></tr><tr><td colspan="4"><pre>${esc(c.out)}</pre></td></tr>`).join('');
+    dialog(`<div class="hd"><h3>Debug</h3></div><dl class="facts"><dt>Modèle</dt><dd>${esc(d.model || '')}</dd><dt>Mode</dt><dd>${esc(d.mode || '')}</dd><dt>Contexte</dt><dd>${d.ctx || ''} tokens</dd><dt>Vitesse</dt><dd>${d.tokS || '–'} tok/s</dd><dt>Durée</dt><dd>${d.secs || 0} s</dd>${d.promptTokens ? `<dt>Prompt</dt><dd>${d.promptTokens} tokens</dd>` : ''}${d.search ? `<dt>Recherche</dt><dd>${esc(JSON.stringify(d.search))}</dd>` : ''}</dl>
+      ${d.prompt ? `<h5>Prompt système</h5><pre class="dbg">${esc(d.prompt)}</pre>` : ''}${calls ? `<h5>Appels de la boucle Écho</h5><table class="dbgt"><tr><th>Rôle</th><th>Prompt</th><th>Sortie</th><th>Temps</th></tr>${calls}</table>` : ''}`, 'wide');
   }
   const errText = (e) => /OUT_OF_MEMORY|NO_ROOM/.test(e) ? 'Pas assez de mémoire pour ce modèle. Essaie un modèle plus petit ou un contexte plus court.' : e;
   const md = (t) => DOMPurify.sanitize(marked.parse(String(t || ''), { breaks: false, gfm: true }));
@@ -121,7 +159,6 @@
     const ta = $('#input');
     const text = (textIn || (ta && ta.value) || '').trim();
     if (!text || (S.streaming && S.conv && S.streaming === S.conv.id)) return;
-    if (S.mode !== 'chat') { notice('Les modes Agent arrivent avec la prochaine mise à jour.'); return; }
     const isNew = S.view !== 'chat' || !S.conv;
     if (isNew) S.conv = { id: null, title: text.slice(0, 48), messages: [], ephemeral: S.ephemeral, model: S.model };
     S.conv.messages.push({ role: 'user', content: text });
@@ -146,13 +183,44 @@
   fabro.on('chat', (d) => {
     const c = S.conv; if (!c || c.id !== d.convId) { if (d.status === 'done' || d.status === 'error') { S.streaming = null; refreshConvs(); } return; }
     const m = c.messages[c.messages.length - 1];
+    if (d.debug) { m.debug = d.debug; if (S.settings.debug && !S.streaming) render(); return; }
+    if (d.agent) { m.agent = d.agent; paintAgent(m); return; }
+    if (d.tool) return;
     if (d.tok) { m.content += d.tok; pend = m.content; if (!raf) raf = requestAnimationFrame(paint); return; }
+    if (d.learned) { notice(`Fabro a retenu ${d.learned} chose${d.learned > 1 ? 's' : ''} sur toi. Tu peux le voir dans Mon Fabro.`); return; }
+    if (d.status === 'summarizing') { const by = $$('.msg .by small').pop(); if (by) by.textContent = 'résumé de la conversation…'; return; }
+    if (d.status === 'searching') { const by = $$('.msg .by small').pop(); if (by) by.textContent = 'recherche sur le web…'; return; }
     if (d.status === 'loading' || d.status === 'thinking') { const by = $$('.msg .by small').pop(); if (by) by.textContent = d.status === 'loading' ? 'chargement du modèle…' : ''; return; }
     if (d.status === 'done' || d.status === 'error') {
-      if (d.tokS) m.tokS = d.tokS; if (d.stopped) m.stopped = true; if (d.error) m.error = d.error;
+      if (d.tokS) m.tokS = d.tokS; if (d.stopped) m.stopped = true; if (d.error) m.error = d.error; if (d.final) m.content = d.final;
       if (raf) { cancelAnimationFrame(raf); raf = 0; }
       S.streaming = null; render(); refreshConvs();
+      if (d.status === 'done' && c.messages.length === 2 && !c.ephemeral) maybeFeedback();
+      if (d.learned) notice(`Fabro a retenu ${d.learned} chose${d.learned > 1 ? 's' : ''} sur toi (Mon Fabro).`);
     }
+  });
+  // Feedback banner: after a thumbs down, or about every 20 conversations. Nothing leaves without a click.
+  function feedbackBanner(rate) {
+    if (S.settings.feedback === false || $('.fb')) return;
+    const c = S.conv; const n = document.createElement('div'); n.className = 'note fb';
+    n.innerHTML = `<div style="flex:1"><b>${rate === -1 ? 'Qu\'est-ce qui n\'allait pas ?' : 'Un avis sur Fabro ?'}</b><p class="meta" style="margin:2px 0 6px">Quand une IA rate, ça nous montre où nos méthodes d'apprentissage doivent progresser.</p>
+      <textarea id="fb-text" rows="2" placeholder="Ton avis (facultatif)"></textarea>
+      <div class="row-b"><button class="btn pri" data-fb="1">Envoyer mon avis</button>${c ? '<button class="btn" data-fb="2">Avis + conversation</button>' : ''}<button class="btn" data-fb="0">Non merci</button></div></div>`;
+    n.onclick = async (e) => {
+      const b = e.target.closest('[data-fb]'); if (!b) return;
+      const k = b.dataset.fb; n.remove(); if (k === '0') return;
+      const r = await fabro.invoke('feedback:send', { rating: rate, comment: $('#fb-text', n).value, convId: c && c.id, withConv: k === '2', model: c && c.messages.length ? c.messages[c.messages.length - 1].model : '' }).catch((err) => ({ sent: false, error: err.message }));
+      notice(r.sent ? 'Merci, c\'est envoyé.' : 'Pas pu envoyer pour l\'instant. Ton avis est gardé sur ton ordinateur.');
+    };
+    const host = $('.dock .composer') || $('.start .composer'); if (host) host.parentNode.insertBefore(n, host);
+  }
+  function maybeFeedback() {
+    const k = +(localStorage.getItem('fabro.convCount') || 0) + 1; localStorage.setItem('fabro.convCount', k);
+    if (k % 20 === 0) setTimeout(() => feedbackBanner(0), 800);
+  }
+  fabro.on('notify', (d) => {
+    if (!document.hidden && document.hasFocus()) return;
+    try { if (Notification.permission === 'granted') new Notification(d.title, { body: d.body }); else if (Notification.permission !== 'denied') Notification.requestPermission(); } catch {}
   });
   function paint() {
     raf = 0;
@@ -225,12 +293,20 @@
     if (setTab === 'models') { await loadModels(); b.innerHTML = modelsPane(); hookSlider(); return; }
     if (setTab === 'account') { b.innerHTML = `<h3>Mon compte</h3><p class="lead">${esc(S.account.name)} · compte local${S.account.hasPassword ? ' protégé par un mot de passe' : ''}.</p>
       <div class="group"><h5>Compte Fabro</h5><div class="banner">${icon('info')}<span>Il faut un compte Fabro pour publier tes artefacts et pour utiliser Fabro Anywhere. Ça arrive dans une prochaine mise à jour. Tes chats restent sur ton ordinateur.</span></div></div>`; return; }
-    if (setTab === 'fabro') { b.innerHTML = `<h3>Mon Fabro</h3><p class="lead">Ce que Fabro retient de toi. La mémoire classée (profil, préférences, projets…) arrive avec les modes Agent.</p>
-      <div class="list"><label class="li"><span>Phrase d'accueil personnalisée</span><span class="sp"></span><input type="checkbox" data-set="homePhrase" ${S.settings.homePhrase !== false ? 'checked' : ''}></label>
-      <label class="li"><span>Animations</span><span class="sp"></span><input type="checkbox" data-set="motion" ${S.settings.motion !== false ? 'checked' : ''}></label></div>`; return; }
+    if (setTab === 'fabro') {
+      const M = await fabro.invoke('mem:list').catch(() => ({ cats: {}, items: [] }));
+      const groups = Object.entries(M.cats).map(([k, label]) => { const l = M.items.filter((m) => m.cat === k); return `<div class="group"><h5>${esc(label)} <span class="meta">${l.length}</span></h5><div class="list">${l.map((m) => `<div class="li"><span>${esc(m.text)}</span><span class="sp"></span><span class="meta">${m.origin === 'deduit' ? 'déduit' : 'dit par toi'} · ${new Date(m.date).toLocaleDateString('fr-FR')}</span><button class="ib" data-act="mem-edit" data-id="${m.id}" data-text="${esc(m.text)}" title="Modifier">${icon('edit')}</button><button class="ib" data-act="mem-del" data-id="${m.id}" title="Oublier">${icon('trash')}</button></div>`).join('') || '<div class="li"><span class="meta">Rien pour l\'instant.</span></div>'}</div></div>`; }).join('');
+      b.innerHTML = `<h3>Mon Fabro</h3><p class="lead">Ce que Fabro retient de toi. Les modes Agent l'enrichissent, le mode Chat le lit. Tout est modifiable.</p>
+      <div class="list"><div class="li"><input class="hfq" id="mem-text" placeholder="Ajouter un souvenir… (ex. je travaille dans l'audiovisuel)"><select id="mem-cat">${Object.entries(M.cats).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select><button class="btn" data-act="mem-add">Ajouter</button></div></div>
+      ${groups}
+      <div class="group"><h5>Réglages</h5><div class="list"><label class="li"><span>Mémoire</span><span class="sp"></span><input type="checkbox" data-set="memory" ${S.settings.memory !== false ? 'checked' : ''}></label>
+      <label class="li"><span>Bandeau d'avis</span><span class="sp"></span><input type="checkbox" data-set="feedback" ${S.settings.feedback !== false ? 'checked' : ''}></label><label class="li"><span>Phrase d'accueil personnalisée</span><span class="sp"></span><input type="checkbox" data-set="homePhrase" ${S.settings.homePhrase !== false ? 'checked' : ''}></label>
+      <label class="li"><span>Animations</span><span class="sp"></span><input type="checkbox" data-set="motion" ${S.settings.motion !== false ? 'checked' : ''}></label></div></div>`; return; }
     if (setTab === 'res') { const sp = await fabro.invoke('specs'); b.innerHTML = `<h3>Ressources</h3><p class="lead">Ce que Fabro a détecté sur ton ordinateur.</p><dl class="facts">
       <dt>Carte graphique</dt><dd>${esc((sp.gpus && sp.gpus[0] && sp.gpus[0].name) || 'aucune')} ${sp.gpuBudgetGB ? `· ${sp.gpuBudgetGB} Go utilisables` : ''}</dd><dt>RAM</dt><dd>${sp.ramBudgetGB} Go utilisables</dd><dt>Accélération</dt><dd>${esc(sp.accel)}</dd><dt>Processeur</dt><dd>${sp.cores || ''} cœurs</dd></dl>`; return; }
-    b.innerHTML = `<h3>Avancé</h3><p class="lead">Le panneau Debug et l'export de conversation arrivent avec les modes Agent.</p>`;
+    b.innerHTML = `<h3>Avancé</h3><p class="lead">Pour comprendre ce que fait Fabro, ou joindre une conversation à un bug.</p>
+      <div class="list"><label class="li"><span>Mode Debug<small class="meta" style="display:block">Sous chaque réponse : prompt assemblé, appels de la boucle Écho, tokens/s, contexte.</small></span><span class="sp"></span><input type="checkbox" data-set="debug" ${S.settings.debug ? 'checked' : ''}></label>
+      <div class="li"><span>Exporter une conversation<small class="meta" style="display:block">Menu « … » d'un chat › Exporter. Rapport HTML + JSON technique, chemins et dossier perso masqués.</small></span></div></div>`;
   }
   function modelsPane() {
     const cur = S.model;
@@ -318,8 +394,8 @@
   }
   function modeMenu(btn) {
     const p = pop(btn, `<button class="mi ${S.mode === 'chat' ? 'on' : ''}" data-mode="chat"><span><b>Chat</b><small>Réponses rapides, une recherche si utile</small></span>${S.mode === 'chat' ? `<span class="ck">${icon('check')}</span>` : ''}</button>
-      <button class="mi" disabled style="opacity:.55"><span><b>Agent Basic<span class="soon">bientôt</span></b><small>Un plan court, tous les outils, 1 à 3 min</small></span></button>
-      <button class="mi" disabled style="opacity:.55"><span><b>Agent Ultra<span class="soon">bientôt</span></b><small>Long travail sourcé, jusqu'à 30 min</small></span></button>`);
+      <button class="mi ${S.mode === 'basic' ? 'on' : ''}" data-mode="basic"><span><b>Agent Basic</b><small>Un plan court, recherche et lecture, une relecture · 1 à 3 min</small></span>${S.mode === 'basic' ? `<span class="ck">${icon('check')}</span>` : ''}</button>
+      <button class="mi ${S.mode === 'ultra' ? 'on' : ''}" data-mode="ultra"><span><b>Agent Ultra</b><small>Long travail sourcé, 2 sources par fait important · jusqu'à 30 min</small></span>${S.mode === 'ultra' ? `<span class="ck">${icon('check')}</span>` : ''}</button>`);
     p.onclick = (e) => { const b = e.target.closest('[data-mode]'); if (!b) return; S.mode = b.dataset.mode; p.remove(); renderView(); };
   }
   async function acctMenu(btn) {
@@ -422,13 +498,21 @@
     if (a === 'model-menu') return modelMenu(t);
     if (a === 'mode-menu') return modeMenu(t);
     if (a === 'acct') return acctMenu(t);
+    if (a === 'resume') { const r = await fabro.invoke('agent:resume', S.conv.id); if (r.ok) { S.streaming = S.conv.id; const m = S.conv.messages[S.conv.messages.length - 1]; m.content = ''; delete m.error; delete m.stopped; render(); } else if (r.needsInstall) installCard(r.needsInstall); return; }
+    if (a === 'debug') return debugDialog(S.conv.messages[+t.dataset.i]);
+    if (a === 'rate') { const i = +t.dataset.i, v = +t.dataset.v, m = S.conv.messages[i]; m.rate = m.rate === v ? 0 : v; fabro.invoke('conv:rate', S.conv.id, i, m.rate); renderView(); if (m.rate === -1) feedbackBanner(-1); return; }
+    if (a === 'export') { const anon = !$('#exp-raw') || !$('#exp-raw').checked; try { const r = await fabro.invoke('conv:export', S.conv.id, anon); notice(`Exporté dans ${r.dir}`); } catch (err) { notice('Export impossible : ' + err.message); } return; }
+    if (a === 'mem-add') { const tx = $('#mem-text').value.trim(); if (!tx) return; await fabro.invoke('mem:add', tx, $('#mem-cat').value); return renderView(); }
+    if (a === 'mem-del') { await fabro.invoke('mem:delete', t.dataset.id); return renderView(); }
+    if (a === 'mem-edit') { const tx = prompt('Modifier', t.dataset.text); if (tx != null && tx.trim()) { await fabro.invoke('mem:update', t.dataset.id, { text: tx.trim() }); renderView(); } return; }
     if (a === 'copy') { const m = S.conv.messages[+t.dataset.i]; navigator.clipboard.writeText(m.content); notice('Copié.'); }
   });
   document.addEventListener('change', (e) => { const k = e.target.dataset.set; if (!k) return; S.settings[k] = e.target.checked; fabro.invoke('settings:set', { [k]: e.target.checked }); applyTheme(); });
   function convMenu(btn, id) {
-    const p = pop(btn, `<button class="mi" data-c="rename">${icon('edit')}Renommer</button><button class="mi" data-c="delete">${icon('trash')}Supprimer</button>`, 'down');
+    const p = pop(btn, `<button class="mi" data-c="rename">${icon('edit')}Renommer</button><button class="mi" data-c="export">${icon('download')}Exporter (HTML + JSON)</button><button class="mi" data-c="delete">${icon('trash')}Supprimer</button>`, 'down');
     p.onclick = async (e) => {
       const b = e.target.closest('[data-c]'); if (!b) return; p.remove();
+      if (b.dataset.c === 'export') { try { const r = await fabro.invoke('conv:export', id, true); notice(`Exporté (anonymisé) dans ${r.dir}`); } catch (err) { notice('Export impossible : ' + err.message); } return; }
       if (b.dataset.c === 'delete') { await fabro.invoke('conv:delete', id); if (S.conv && S.conv.id === id) newChat(); refreshConvs(); }
       else { const c = S.convs.find((x) => x.id === id); const t = prompt('Nouveau nom', c ? c.title : ''); if (t) { await fabro.invoke('conv:rename', id, t.trim()); if (S.conv && S.conv.id === id) S.conv.title = t.trim(); render(); refreshConvs(); } }
     };
@@ -484,7 +568,7 @@
   }
 
   // ── Boot ──────────────────────────────────────────────────────────────────
-  window.FabroUI = {
+  window.FabroUI = { state: () => S,
     async start() {
       const st = await fabro.host('acct.status');
       S.account = st.current; S.accounts = st.accounts;

@@ -262,3 +262,31 @@
 .li .meta { color: var(--faint); font-size: var(--fs-xs); margin-right: 8px; }
 .hfq { flex: 1; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; background: var(--bg); color: var(--text); font: inherit; margin-right: 8px; }
 .btn svg { vertical-align: -3px; }
+/* Agent modes */
+.agent { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 4px 0 10px; background: var(--surface, transparent); font-size: var(--fs-sm); }
+.agent .ah { display: flex; align-items: center; gap: 8px; }
+.agent .ah .ph { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 46ch; }
+.agent .ah .sp { flex: 1; }
+.agent .ah small { color: var(--faint); }
+.agent .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
+.agent .dot.run { background: var(--ok, #2f9e6a); animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .35; } }
+.agent .steps { margin: 8px 0 4px; padding-left: 20px; color: var(--text-2); }
+.agent .steps li { margin: 2px 0; }
+.agent .steps li.done { color: var(--faint); text-decoration: line-through; text-decoration-color: var(--line); }
+.agent .steps li.in_progress { color: var(--text); font-weight: 500; }
+.agent .crit { color: var(--warn, #9a6700); margin: 4px 0; }
+.agent details summary { cursor: pointer; color: var(--text-2); margin-top: 4px; }
+.agent .nb { margin: 6px 0 0; padding-left: 18px; max-height: 260px; overflow: auto; color: var(--text-2); }
+.agent .nb b { font-weight: 500; color: var(--faint); margin-right: 4px; }
+.meta .ib.rate { font-weight: 600; width: 26px; }
+.meta .ib.on { color: var(--text); background: var(--hover, rgba(0,0,0,.06)); }
+.fb { flex-direction: column; align-items: stretch; }
+.fb textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font: inherit; background: var(--bg); color: var(--text); resize: vertical; }
+.fb .row-b { display: flex; gap: 6px; margin-top: 6px; }
+.dialog.wide { width: min(860px, 92vw); max-height: 84vh; overflow: auto; }
+pre.dbg { white-space: pre-wrap; font-size: 12px; background: var(--surface-2, #eee); padding: 8px; border-radius: 6px; max-height: 260px; overflow: auto; }
+.dbgt { width: 100%; border-collapse: collapse; font-size: 12px; }
+.dbgt td, .dbgt th { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.dbgt pre { white-space: pre-wrap; margin: 0; color: var(--text-2); max-height: 120px; overflow: auto; }
+#mem-cat { border: 1px solid var(--line); border-radius: 8px; padding: 6px; background: var(--bg); color: var(--text); margin-right: 8px; font: inherit; }

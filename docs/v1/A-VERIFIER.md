@@ -13,3 +13,13 @@
 - Réglages › Mes modèles : recherche Hugging Face, installation d'un modèle « non testé ».
 - Anciens artefacts du Kit (avant 0.2) : ils s'ouvrent avec le même rendu qu'avant.
 - La mise à jour 0.3.0 → 0.3.1 arrive seule (bandeau « Redémarrer »).
+
+## 0.4.0
+- Agent Basic avec Fabro Chat 1.1 sur la 3060 : plan, recherche, pages lues, relecture, réponse sourcée en 1 à 3 min.
+- Agent Ultra : progression visible, Interrompre, fermer la fenêtre puis notification à la fin, Reprendre après un arrêt.
+- Chaton refuse le mode Agent proprement (message + « Passer à Fabro Chat 1.1 »).
+- Mode Chat : une recherche web quand la question parle d'actualité, de prix, de météo…, avec les sources.
+- Mon Fabro : souvenirs classés (Profil, Préférences, Projets, Personnes, Connaissances), ajout / modification / oubli.
+- Avancé › Mode Debug : bouton sous chaque réponse (prompt, appels de la boucle, tokens/s).
+- Menu « … » d'un chat › Exporter : rapport HTML + JSON anonymisés dans Documents/Fabro/Exports.
+- Bandeau d'avis après un « − » : l'envoi échoue tant que le Worker n'est pas déployé (l'avis est gardé en local).
