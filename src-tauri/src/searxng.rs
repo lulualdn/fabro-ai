@@ -92,7 +92,7 @@ fn install() -> Result<(), String> {
     std::fs::create_dir_all(dir()).map_err(|e| e.to_string())?;
     // 1. Python
     if python().is_none() {
-        let name = format!("cpython-{PY_VER}+{PY_TAG}-{}-install_only.tar.gz", py_target()?);
+        let name = format!("cpython-{PY_VER}+{PY_TAG}-{}-install_only_stripped.tar.gz", py_target()?);
         let url = std::env::var("FABRO_PYTHON_PKG").ok().filter(|s| !s.is_empty())
             .unwrap_or_else(|| format!("https://github.com/astral-sh/python-build-standalone/releases/download/{PY_TAG}/{}", name.replace('+', "%2B")));
         let tmp = deps().join(&name);
@@ -102,6 +102,9 @@ fn install() -> Result<(), String> {
         crate::engine::extract(&tmp, &deps())?; // the archive holds a python/ folder
         let _ = std::fs::remove_file(&tmp);
         if python().is_none() { return Err("Python embarqué incomplet.".into()); }
+        // not needed to run SearXNG
+        let lib = if cfg!(windows) { deps().join("python/Lib") } else { deps().join("python/lib/python3.12") };
+        for d in ["test", "idlelib", "tkinter", "turtledemo", "ensurepip/_bundled"] { let _ = std::fs::remove_dir_all(lib.join(d)); }
     }
     // 2. SearXNG source
     if !src().join("searx/webapp.py").exists() {
