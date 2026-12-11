@@ -20,9 +20,12 @@
   // ── Window chrome ─────────────────────────────────────────────────────────
   const WCTL = `<span data-w="min" title="Réduire"><svg viewBox="0 0 10 10"><path d="M0 5h10"/></svg></span><span data-w="max" title="Agrandir"><svg viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9"/></svg></span><span data-w="close" title="Fermer"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0 0 10"/></svg></span>`;
 
+  // Couleur du modèle actif = accent de l'interface (remplissages assez foncés pour du texte blanc, AA).
+  const MCOL = { chaton: ['#b85f25', '#9a4c1a', '#e6925a'], chat: ['#4a66a0', '#34508a', '#86a0d8'], guepard: ['#946612', '#7a530c', '#e0b25a'], lion: ['#9a5231', '#7f4126', '#d08a66'] };
+  function mcolor(k) { const c = MCOL[k] || MCOL.chat; return `--m:${c[0]};--m-text:${c[1]};--m-soft:${c[0]}1f;--m-dark:${c[2]};--m-dark-text:${c[2]}`; }
   function render() {
     const root = $('#app');
-    root.innerHTML = `<div class="win" data-sb="${S.sb}">
+    root.innerHTML = `<div class="win" data-sb="${S.sb}" style="${mcolor(S.model)}">
       <div class="tb-l" data-tauri-drag-region>${S.sb === 'hidden' ? '' : `<div class="brand" data-tauri-drag-region><img class="logo" src="ui/logo.png" alt=""><span>Fabro</span></div>
         <button class="ib collapse" data-act="sb-rail" title="Réduire la barre">${icon('panel')}</button>${S.sb === 'rail' ? `<button class="ib" data-act="sb-full" title="Déployer la barre">${icon('panel')}</button>` : ''}`}</div>
       <div class="tb-r" data-tauri-drag-region>${S.sb === 'hidden' ? `<button class="ib" data-act="sb-full" title="Afficher la barre (Ctrl B)">${icon('panel')}</button><button class="ib" data-act="new" title="Nouveau chat">${icon('edit')}</button>` : ''}
@@ -41,7 +44,7 @@
   }
   function side() {
     const r = (id, ic, label) => `<button class="row tip ${S.view === id ? 'on' : ''}" data-go="${id}" data-tip="${label}">${icon(ic)}<span>${label}</span></button>`;
-    const convs = S.convs.slice(0, 40).map((c) => `<button class="row conv ${S.conv && S.conv.id === c.id ? 'on' : ''}" data-conv="${c.id}"><span>${esc(c.title || 'Sans titre')}</span>${S.streaming === c.id ? '<span class="run" title="En cours"></span>' : ''}<span class="more" data-act="conv-menu" data-id="${c.id}">${icon('dots')}</span></button>`).join('');
+    const convs = S.convs.slice(0, 40).map((c) => `<button class="row conv ${S.conv && S.conv.id === c.id ? 'on' : ''}" data-conv="${c.id}">${c.model && !/^[xose]3?:/.test(c.model) ? `<img class="cm" src="ui/models/${c.model}.png" alt="">` : ''}<span>${esc(c.title || 'Sans titre')}</span>${S.streaming === c.id ? '<span class="run" title="En cours"></span>' : ''}<span class="more" data-act="conv-menu" data-id="${c.id}">${icon('dots')}</span></button>`).join('');
     const a = S.account || { name: '?' };
     return `<div class="toprow"><button class="newchat tip" data-act="new" data-tip="Nouveau chat (Ctrl N)"><span class="plus">${icon('plus')}</span><span>Nouveau chat</span><span class="k">Ctrl N</span></button><button class="ib tip" data-go="search" title="Rechercher (Ctrl K)">${icon('search')}</button></div>
       <div class="nav-g">${r('chats', 'chat', 'Chats')}${r('projects', 'folder', 'Projets')}${r('artifacts', 'layers', 'Artefacts')}${r('mods', 'puzzle', 'Mods')}${window.FabroModAPI ? window.FabroModAPI.panels().map((p) => r('mod:' + p.id, p.icon, esc(p.title))).join('') : ''}</div>
@@ -51,7 +54,7 @@
 
   // ── Views ─────────────────────────────────────────────────────────────────
   function renderView() {
-    const el = $('#sheet');
+    const el = $('#sheet'), w = $('.win'); if (w) w.setAttribute('style', mcolor(S.model));
     if (S.view === 'home') return home(el);
     if (S.view === 'chat') return chat(el);
     if (S.view === 'settings') return settings(el);
@@ -123,7 +126,7 @@
     const p = preset(S.model);
     const quick = [['basic', 'search', 'Recherche approfondie', 'Agent Basic lit les pages et cite ses sources.'], ['ultra', 'sparkle', 'Rapport complet', 'Agent Ultra travaille jusqu\'à 30 min, tu peux fermer.'], ['chat', 'doc', 'Résumer un fichier', 'Glisse un PDF, un Word ou un tableur.'], ['task', 'clock', 'Tâche automatique', 'Une demande que Fabro refait seul chaque jour.']];
     el.innerHTML = `<div class="content"><div class="col start">
-      <div class="who rise">${mico(p.key, 'xl')}<div><h1 id="phrase">&nbsp;</h1><p id="phrase-sub">${esc(p.name)} · sur ton ordinateur</p></div></div>
+      <div class="who rise"><span class="portrait">${mico(p.key, 'xl')}<canvas class="px-ring" width="128" height="128"></canvas></span><div><h1 id="phrase">&nbsp;</h1><p id="phrase-sub">${esc(p.name)} · sur ton ordinateur</p></div></div>
       ${S.project ? (() => { const pj = S.projects.find((x) => x.id === S.project); return pj ? `<div class="pj-tag rise">${icon('folder')}<span>Nouveau chat dans <b>${esc(pj.name)}</b></span><button class="x" data-act="pj-clear" title="Hors projet">×</button></div>` : ''; })() : ''}
       <div class="rise" style="--d:1">${composer(3, 'Demande ce que tu veux…')}</div>
       <div class="status-row rise" style="--d:2"><span class="stc" id="st-model">${stModel()}</span>
@@ -132,20 +135,30 @@
         <section class="rise" style="--d:3"><h6>Reprendre</h6><div class="resume">${S.convs.slice(0, 4).map((c) => `<button data-conv="${c.id}">${c.running ? '<i class="dot run"></i>' : ''}<span>${esc(c.title)}</span><small>${ago(c.updatedAt)}</small></button>`).join('') || '<span class="empty">Tes chats apparaîtront ici.</span>'}</div></section>
         <section class="rise" style="--d:4"><h6>Planifié</h6><div class="resume" id="h-tasks"><span class="empty">Aucune tâche. <button class="lnk" data-act="new-task">En créer une</button></span></div></section>
       </div>
-      <section class="rise" style="--d:5"><h6>Démarrer avec</h6><div class="quick">${quick.map(([m, i, t, d]) => `<button data-quick="${m}">${icon(i) || icon('dot')}<b>${t}</b><small>${d}</small></button>`).join('')}</div></section>
+      <section class="rise" style="--d:5"><h6>Démarrer avec</h6><div class="quick">${quick.map(([m, i, t, d]) => `<button data-quick="${m}"><span class="qi q-${m}">${icon(i) || icon('dot')}</span><b>${t}</b><small>${d}</small></button>`).join('')}</div></section>
       <div class="foot-hint rise" style="--d:6">Tout tourne sur ton ordinateur. Rien ne part en ligne sans toi.</div></div></div>`;
     fabro.invoke('tasks:list').then((l) => {
       const h = $('#h-tasks'), c = $('#st-tasks span'); if (c) c.textContent = l.length ? `${l.length} tâche${l.length > 1 ? 's' : ''}` : 'Aucune tâche';
       if (h && l.length) h.innerHTML = l.slice(0, 4).map((t) => `<button data-act="tasks"><span>${esc(t.name)}</span><small>${esc(t.next || '')}</small></button>`).join('');
     }).catch(() => { const c = $('#st-tasks span'); if (c) c.textContent = 'Aucune tâche'; });
     fabro.invoke('mem:list').then((M) => { const c = $('#st-mem span'); if (c) c.textContent = `${M.items.length} souvenirs`; }).catch(() => {});
-    hookComposer();
+    hookComposer(); ring();
     try {
       const ph = await fabro.invoke('home:phrase', S.account && S.account.name);
       const h = $('#phrase'); if (!h) return;
-      h.innerHTML = esc(ph.text).replace(/\{([^}]+)\}/g, '<em>$1</em>'); h.classList.toggle('long', ph.text.length > 44);
+      h.innerHTML = esc(ph.text).replace(/\{([^}]+)\}/g, '<em>$1</em>'); h.classList.toggle('long', ph.text.length > 34);
       if (ph.sub) $('#phrase-sub').innerHTML = esc(ph.sub) + (ph.project ? ' <button class="lnk" data-go="projects">Ouvrir le projet</button>' : '');
     } catch { const h = $('#phrase'); if (h) h.textContent = `Bonjour ${S.account ? S.account.name : ''}.`; }
+  }
+  // Anneau de pixels autour du portrait : il « respire » au repos (désactivé si animations coupées).
+  function ring() {
+    const cv = $('.px-ring'); if (!cv) return; const x = cv.getContext('2d'), N = 28, R = 56, col = getComputedStyle($('.win')).getPropertyValue('--m').trim() || '#4a66a0';
+    const still = document.documentElement.dataset.motion === 'off'; let t = 0;
+    const draw = () => { if (!cv.isConnected) return; x.clearRect(0, 0, 128, 128);
+      for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2 - Math.PI / 2, v = still ? .35 : .18 + .5 * Math.max(0, Math.sin(a * 2 - t)) ** 3;
+        x.globalAlpha = v; x.fillStyle = col; x.fillRect(Math.round(64 + Math.cos(a) * R) - 3, Math.round(64 + Math.sin(a) * R) - 3, 6, 6); }
+      t += .03; if (!still) requestAnimationFrame(draw); };
+    draw();
   }
   const ago = (t) => { const m = (Date.now() - t) / 6e4; if (m < 60) return `il y a ${Math.max(1, Math.round(m))} min`; if (m < 1440) return `il y a ${Math.round(m / 60)} h`; if (m < 2880) return 'hier'; return new Date(t).toLocaleDateString('fr-FR', { weekday: 'long' }); };
 
@@ -419,6 +432,7 @@
     const cur = S.model;
     const cards = S.models.map((m) => `<div class="card ${m.key === cur ? 'cur' : ''}" data-mkey="${m.key}">${mico(m.key)}<div><h4>${esc(m.name)}${m.key === S.presets.default ? ' <span class="tag">par défaut</span>' : ''}</h4>
       <div class="base">Basé sur ${esc(m.base)} · ${esc(m.license)}</div><p>${esc(m.blurb)}</p>
+      <div class="speed" style="${mcolor(m.key)}" title="Vitesse ${m.installed ? 'mesurée' : 'estimée'} sur ton ordinateur"><i style="width:${Math.min(100, Math.round((m.tokS || 0) / 80 * 100))}%"></i></div>
       <div class="f">${m.installed ? '<span class="ok">Installé</span>· ' : ''}${String(m.sizeGB).replace('.', ',')} Go · ~${m.tokS} tok/s${m.installed ? '' : ' estimés'}<span style="flex:1"></span><button class="btn cfg" title="Réglages du modèle">${icon('wrench')}Régler</button>
       ${m.installed ? (m.key === cur ? '' : `<button class="btn" data-use="${m.key}">Utiliser</button>`) : `<span data-prog="${m.key}" style="margin-right:6px"></span><button class="btn" data-install="${m.key}">Installer</button>`}</div></div></div>`).join('');
     const p = S.models.find((m) => m.key === cur) || S.models[1];

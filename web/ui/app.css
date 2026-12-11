@@ -486,3 +486,60 @@ pre.dbg { white-space: pre-wrap; font-size: 12px; background: var(--surface-2, #
   .dialog.where .list { margin: 8px 0; }
   .dialog.where .meta.warn { color: var(--warn, #b45309); }
   .exl3 { width: 100%; margin-top: 8px; } .exl3 input[type=search] { flex: 1; }
+
+/* ═══ v4 (0.9) : cadre gris froid, feuille blanche, couleur du modèle, Bricolage pour les titres ═══ */
+.sheet { border-radius: 14px 0 0 0; box-shadow: 0 0 0 1px var(--border), 0 8px 30px rgba(26, 32, 48, .06); }
+.brand span { font: 700 15px var(--font-display); letter-spacing: -.01em; }
+.convs { mask-image: none; -webkit-mask-image: none; }
+.newchat { height: 40px; border-radius: 11px; background: var(--ink-fill); color: var(--ink-fill-text); font-weight: 600; padding: 0 12px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .12) inset, 0 2px 6px rgba(26, 32, 48, .18); }
+.newchat:hover { background: color-mix(in srgb, var(--ink-fill) 88%, var(--m, #4a66a0)); }
+.newchat .plus { background: transparent; color: inherit; }
+.newchat .k { color: inherit; opacity: .55; }
+.side .row { height: 32px; border-radius: 9px; font-weight: 500; color: var(--text-2); }
+.side .nav-g .row.on { background: var(--elev); color: var(--text); box-shadow: 0 1px 2px rgba(26, 32, 48, .08); }
+.side .conv { color: var(--text); gap: 9px; }
+.side .conv .cm { width: 18px; height: 18px; border-radius: 5px; flex: none; }
+.side .conv.on { background: var(--active); }
+.sec-h { margin: 16px 10px 6px; font: 600 12px var(--font-ui); color: var(--faint); text-transform: none; letter-spacing: 0; }
+.av { border-radius: 10px; font-family: var(--font-display); font-weight: 700; }
+
+/* Accueil */
+.start .who { flex-direction: column; align-items: flex-start; gap: 0; margin-bottom: 26px; }
+.start .portrait { position: relative; width: 104px; height: 104px; margin-bottom: 22px; display: block; }
+.start .portrait .mico.xl { width: 104px; height: 104px; border-radius: 30px; box-shadow: 0 10px 24px -8px color-mix(in srgb, var(--m, #4a66a0) 60%, transparent); }
+.start .portrait .px-ring { position: absolute; inset: -12px; width: 128px; height: 128px; pointer-events: none; }
+.start .who h1 { font: 700 44px/1.04 var(--font-display); letter-spacing: -.025em; }
+.start .who h1.long { font-size: 34px; line-height: 1.1; }
+.start .who h1 em { text-decoration: none; color: var(--accent-text); }
+.start .who p { font-size: 15px; color: var(--muted); margin-top: 10px; }
+.start .composer { border-radius: var(--cb-r, 18px); border-color: transparent; box-shadow: 0 0 0 1px var(--border-strong), 0 12px 28px -12px rgba(26, 32, 48, .22); }
+.send { background: var(--accent); color: #fff; box-shadow: 0 4px 10px -4px var(--accent); }
+.stc { background: transparent; border-color: var(--border); }
+.quick { gap: 10px; }
+.quick button { border: 0; background: var(--panel); border-radius: 14px; padding: 14px; text-align: left; align-items: flex-start; }
+.quick button:hover { background: color-mix(in srgb, var(--panel) 80%, var(--text) 6%); }
+.quick .qi { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; color: #fff; margin-bottom: 18px; }
+.quick .qi .i { width: 18px; height: 18px; opacity: 1; }
+.quick .q-basic { background: #2f6b59; } .quick .q-ultra { background: #6a4fa3; } .quick .q-chat { background: var(--accent); } .quick .q-task { background: #1a2030; }
+[data-theme="dark"] .quick .q-task { background: #3d4556; }
+.quick button b { font-weight: 650; font-size: 14px; }
+.start section h6 { text-transform: none; letter-spacing: 0; font: 600 12px var(--font-ui); color: var(--faint); }
+.resume button { border: 1px solid var(--border); border-radius: 12px; }
+
+/* Chat */
+.msg.user .b { background: var(--bubble); border-radius: 16px 16px 4px 16px; }
+.msg .by { font-weight: 600; }
+.agent .steps li.run, .agent .steps li.now { color: var(--accent-text); }
+.art-chip { border-radius: 12px; }
+
+/* Réglages : cartes */
+.card { border-radius: 14px; background: var(--elev); }
+.card.cur { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.card h4 { font-family: var(--font-display); font-weight: 700; }
+.btn.pri { background: var(--accent); border-color: var(--accent); color: #fff; }
+.card .speed { height: 6px; border-radius: 3px; background: var(--elev-2); margin: 8px 0 10px; overflow: hidden; }
+.card .speed i { display: block; height: 100%; border-radius: 3px; background: var(--m); }
+.quick .qi .i, .quick .qi svg { color: #fff; fill: #fff; stroke: none; }
+.start .who h1 { max-width: 720px; text-wrap: balance; }
+.card .f { flex-wrap: wrap; row-gap: 6px; }

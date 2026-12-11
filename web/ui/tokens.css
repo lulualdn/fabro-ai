@@ -6,39 +6,41 @@
    Loaded before styles.css.
    ───────────────────────────────────────────────────────────────────────────── */
 :root {
-  /* ── Surfaces (light: ivory paper, clay sidebar) ── */
-  --bg: #f7f5f0;            /* the page */
-  --panel: #efece5;         /* sidebar, side areas */
-  --elev: #fffefb;          /* raised surfaces: composer, cards, menus, dialogs */
-  --elev-2: #faf8f3;        /* quiet fill inside surfaces: fields, rows */
-  --paper: #ffffff;         /* real "white sheet": documents, web previews, thumbnails */
-  --bubble: #ece8df;        /* the user's messages */
-  --code-bg: #f3f0e9;
-  --code-head: #ebe7de;
-  --scrim: rgba(33, 28, 20, .26);  /* behind dialogs and the phone drawer */
+  /* ── Surfaces (light, 0.9: cool paper frame, white sheet — no cream) ── */
+  --bg: #ffffff;            /* the sheet: chat, settings, home */
+  --panel: #f3f4f6;         /* the frame: sidebar and top bar */
+  --elev: #ffffff;          /* raised surfaces: composer, cards, menus, dialogs */
+  --elev-2: #f5f6f8;        /* quiet fill inside surfaces: fields, rows, tiles */
+  --paper: #ffffff;
+  --bubble: #f1f3f6;        /* the user's messages */
+  --code-bg: #f5f6f8;
+  --code-head: #eceef2;
+  --scrim: rgba(20, 26, 38, .32);
 
   /* ── Ink ── */
-  --text: #211f1b;
-  --text-2: #4b4740;
-  --muted: #6c675e;         /* AA on --bg, --panel and --elev */
-  --faint: #a29d92;         /* decoration only (never text that must be read) */
+  --text: #1a2030;
+  --text-2: #3d4556;
+  --muted: #586174;         /* AA on --bg, --panel and --elev */
+  --faint: #9aa1af;         /* decoration only */
 
   /* ── Lines and fills ── */
-  --border: #e4e0d6;
-  --border-strong: #d2cdc1;
-  --hover: rgba(33, 31, 27, .05);
-  --active: rgba(33, 31, 27, .085);
-  --pressed: rgba(33, 31, 27, .12);
+  --border: #e2e5eb;
+  --border-strong: #d3d8e0;
+  --hover: rgba(26, 32, 48, .05);
+  --active: rgba(26, 32, 48, .075);
+  --pressed: rgba(26, 32, 48, .11);
 
-  /* ── Coral ── */
-  --accent: #bf5b30;        /* fills with white text (AA), icons, focus */
-  --accent-hover: #ad4f27;
-  --accent-text: #a94d26;   /* coral words on ivory (AA) */
-  --accent-soft: rgba(207, 106, 60, .12);
-  --accent-line: rgba(191, 91, 48, .38);
-  --accent-ink: #ffffff;    /* text/icons on --accent */
-  --logo: #cf6a3c;          /* the propeller, always the brand coral */
-  --focus: #bf5b30;
+  /* ── Accent = the colour of the model in use (set on .win by the UI: --m, --m-text, --m-soft) ── */
+  --accent: var(--m, #4a66a0);
+  --accent-hover: color-mix(in srgb, var(--accent) 86%, black);
+  --accent-text: var(--m-text, #34508a);
+  --accent-soft: var(--m-soft, rgba(74, 102, 160, .12));
+  --accent-line: color-mix(in srgb, var(--accent) 40%, transparent);
+  --accent-ink: #ffffff;
+  --logo: #e2553a;
+  --focus: var(--accent);
+  --ink-fill: #1a2030;      /* dark buttons (Nouveau chat, Ouvrir) */
+  --ink-fill-text: #ffffff;
 
   /* ── Status ── */
   --ok: #2f7d4b; --ok-soft: rgba(47, 125, 75, .12);
@@ -58,9 +60,9 @@
   --term-bg: #12161d; --term-fg: #d6dde6; --term-dim: #9fb0c3; --term-line: #232b37;
 
   /* ── Type ── */
-  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-ui: "Instrument Sans", "Segoe UI Variable Text", "Segoe UI", -apple-system, Roboto, sans-serif;
   --font-read: var(--font-ui);     /* message text; a skin may set a serif or a mono here */
-  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Times New Roman", serif;
+  --font-display: "Bricolage Grotesque", "Instrument Sans", "Segoe UI", sans-serif;
   --font-mono: "SF Mono", "Cascadia Code", "JetBrains Mono", Menlo, Consolas, "Liberation Mono", monospace;
   --sans: var(--font-ui); --serif: var(--font-display); --mono: var(--font-mono);  /* short aliases */
   --fs-2xs: 11px;
@@ -90,9 +92,9 @@
   --sb-w: 268px; --measure-composer: var(--measure);
 
   /* ── Depth: one hairline, a lift for things that float, a deep one for menus and dialogs ── */
-  --shadow-sm: 0 1px 1px rgba(60, 45, 20, .04);
-  --shadow: 0 1px 2px rgba(60, 45, 20, .05), 0 6px 20px -6px rgba(60, 45, 20, .1);
-  --shadow-lg: 0 2px 6px rgba(40, 30, 10, .06), 0 18px 48px -12px rgba(40, 30, 10, .22);
+  --shadow-sm: 0 1px 2px rgba(26, 32, 48, .06);
+  --shadow: 0 0 0 1px rgba(26, 32, 48, .06), 0 10px 26px -12px rgba(26, 32, 48, .22);
+  --shadow-lg: 0 2px 6px rgba(26, 32, 48, .06), 0 22px 50px -14px rgba(26, 32, 48, .3);
   --thumb-shadow: 0 8px 22px rgba(40, 30, 20, .18), 0 0 0 1px rgba(0, 0, 0, .05);
   --knob-shadow: 0 1px 3px rgba(0, 0, 0, .22);      /* switch and slider knobs */
   --tile-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08), 0 1px 2px rgba(0, 0, 0, .12); /* provider logo tiles */
@@ -128,35 +130,34 @@
 
 /* ── Dark: night blue ── */
 [data-theme="dark"] {
-  --bg: #11151c;
-  --panel: #0d1016;
-  --elev: #1a1f28;
-  --elev-2: #151a22;
+  --bg: #1b202b;
+  --panel: #141821;
+  --elev: #212734;
+  --elev-2: #232a37;
   --paper: #ffffff;
-  --bubble: #222934;
-  --code-bg: #0e1218;
-  --code-head: #161b23;
+  --bubble: #262d3a;
+  --code-bg: #161b24;
+  --code-head: #1d2330;
   --scrim: rgba(3, 5, 9, .58);
 
-  --text: #f2efe9;
-  --text-2: #c8ced6;
-  --muted: #9aa3af;
-  --faint: #5f6875;
+  --text: #eef1f6;
+  --text-2: #c6ccd7;
+  --muted: #a6aebd;
+  --faint: #6e7687;
 
-  --border: #252c37;
-  --border-strong: #333b48;
+  --border: #2a303c;
+  --border-strong: #353c4a;
   --hover: rgba(255, 255, 255, .05);
-  --active: rgba(255, 255, 255, .085);
+  --active: rgba(255, 255, 255, .08);
   --pressed: rgba(255, 255, 255, .12);
 
-  --accent: #ff6a4d;
-  --accent-hover: #ff8166;
-  --accent-text: #ff8166;
-  --accent-soft: rgba(255, 106, 77, .14);
-  --accent-line: rgba(255, 106, 77, .42);
-  --accent-ink: #14161b;
+  --accent: var(--m-dark, #7d97d2);
+  --accent-text: var(--m-dark-text, #a9bde6);
+  --accent-soft: color-mix(in srgb, var(--accent) 18%, transparent);
+  --accent-ink: #141821;
   --logo: #ff6a4d;
-  --focus: #ff8166;
+  --ink-fill: #eef1f6;
+  --ink-fill-text: #141821;
 
   --ok: #3ccf91; --ok-soft: rgba(60, 207, 145, .14);
   --warn: #f2b24a; --warn-soft: rgba(242, 178, 74, .14);
