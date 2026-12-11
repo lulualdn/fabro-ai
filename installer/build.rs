@@ -1,6 +1,6 @@
 fn ui() {
     // Inline the real Fabro mark (single source of truth: the app's icons.js).
-    let icons = std::fs::read_to_string("../src/renderer/icons.js").expect("icons.js");
+    let icons = std::fs::read_to_string("../web/ui/kept/icons.js").expect("icons.js");
     let start = icons.find("FABRO_MARK = '").expect("FABRO_MARK") + "FABRO_MARK = '".len();
     let mark = &icons[start..start + icons[start..].find('\'').unwrap()];
     let trail: String = [1.0, 0.4, 0.2, 0.09].iter().enumerate().rev()
@@ -11,7 +11,7 @@ fn ui() {
     let out = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("index.html");
     std::fs::write(out, html).unwrap();
     println!("cargo:rerun-if-changed=ui/index.src.html");
-    println!("cargo:rerun-if-changed=../src/renderer/icons.js");
+    println!("cargo:rerun-if-changed=../web/ui/kept/icons.js");
 }
 
 fn main() {
