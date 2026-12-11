@@ -1,0 +1,160 @@
+// Fabro 0.3: what the new UI calls. Models (the 4 Fabro presets + untested ones), chats, settings, home phrase.
+// Runs in the core worker. Agent modes (Update 2) plug in at `runTurn` through `modes`.
+const path = require('path');
+const res = require('./res');
+const store = require('./store');
+const db = require('./store/db');
+const engine = require('./engine');
+const models = require('./models');
+const system = require('./system');
+const phrase = require('./phrase');
+
+const PRESETS = JSON.parse(res.text(__dirname, '../presets/fabro-models.json'));
+const byKey = (k) => PRESETS.models.find((m) => m.key === k);
+const running = new Map(); // convId -> AbortController
+const H = (ch, fn) => self.ipc.handle(ch, (_e, ...a) => fn(...a));
+
+let inited = false;
+async function init() {
+  if (inited) return; inited = true;
+  store.init(); db.init();
+  models.init((d) => self.ui('dl', d));
+  await engine.init((s) => self.ui('engine', s));
+}
+
+// ── Models ──────────────────────────────────────────────────────────────────
+async function localFor(preset) {
+  const l = await models.listLocal();
+  return l.find((m) => m.repo === preset.repo) || null;
+}
+async function fabroModels() {
+  const specs = await system.getSpecs();
+  const local = await models.listLocal();
+  const mem = (specs.gpuBudgetGB || 0) + (specs.ramBudgetGB || 0);
+  return PRESETS.models.map((p) => {
+    const have = local.find((m) => m.repo === p.repo);
+    const fitsGpu = p.sizeGB * 1.15 <= (specs.gpuBudgetGB || 0);
+    // Rough speed: memory bandwidth bound. GPU ~ 380 GB/s (3060), RAM ~ 40 GB/s; MoE reads ~1/7 of the weights.
+    const read = p.moe ? p.sizeGB / 7 : p.sizeGB;
+    const gpuPart = Math.min(1, (specs.gpuBudgetGB || 0) / (p.sizeGB * 1.15));
+    const bw = specs.accel === 'cpu' ? 40 : 1 / (gpuPart / 380 + (1 - gpuPart) / 40);
+    return { ...p, installed: !!have, localId: have ? have.id : null, fitsGpu, fits: p.sizeGB * 1.1 <= mem,
+      tokS: Math.max(1, Math.round(bw / read * 0.55)), gpuGB: +Math.min(p.sizeGB, specs.gpuBudgetGB || 0).toFixed(1),
+      ramGB: +Math.max(0, p.sizeGB - (specs.gpuBudgetGB || 0)).toFixed(1) };
+  });
+}
+async function install(key) {
+  const p = byKey(key); if (!p) throw new Error('Modèle inconnu');
+  const r = await models.repoFiles(p.repo);
+  const f = r.files.find((x) => x.quant === p.quant) || r.files.find((x) => x.file === r.preferred);
+  return models.download({ repo: p.repo, file: f.file, catalogId: 'fabro-' + p.key });
+}
+async function freeDisk() {
+  try { const s = require('fs').statfsSync(path.join(require('./paths').sharedDir())); return Math.round(s.bavail * s.bsize / 1e9); } catch { return null; }
+}
+
+// ── Chats ───────────────────────────────────────────────────────────────────
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const titleOf = (t) => { const s = String(t).replace(/\s+/g, ' ').trim(); return s.length > 48 ? s.slice(0, 46) + '…' : s; };
+
+// Chaton has no agentic tools: anything that asks to act on files or the computer is refused (not silently tried).
+const ACTION = /\b(cr[ée]e|g[ée]n[èe]re|fais|enregistre|sauvegarde|ouvre|lance|ex[ée]cute|supprime|renomme|d[ée]place|installe)[- ]?(moi|nous)?\b[^.?!]{0,40}\b(fichier|tableur|excel|word|docx|pdf|pptx|présentation|dossier|document|script|programme|application|app)\b/i;
+function refusalFor(preset, text) {
+  if (preset.agent !== false) return null;
+  if (ACTION.test(text)) return { message: 'Chaton ne crée pas de fichiers.', suggest: 'chat' };
+  return null;
+}
+
+function systemPrompt(preset, settings) {
+  const name = (settings.profile && settings.profile.name) || '';
+  const short = preset.size === 'tiny';
+  return [
+    `Tu es ${preset.name}, l'assistant de Fabro. Tu tournes en local sur l'ordinateur de l'utilisateur.`,
+    name ? `L'utilisateur s'appelle ${name}.` : '',
+    'Réponds dans la langue de l\'utilisateur. Va droit au but. Utilise le Markdown quand ça aide.',
+    short ? 'Fais des réponses courtes. Si tu ne sais pas, dis-le.' : 'Structure les réponses longues avec des titres courts.',
+  ].filter(Boolean).join('\n');
+}
+
+async function send({ convId, text, model = PRESETS.default, mode = 'chat', ephemeral = false, project = null }) {
+  await init();
+  const preset = byKey(model) || byKey(PRESETS.default);
+  const settings = store.getSettings();
+  let conv = convId ? (ephemeral ? null : (() => { try { return db.getConversation(convId); } catch { return null; } })()) : null;
+  if (!conv) conv = { id: convId || uid(), title: titleOf(text), created: Date.now(), messages: [], model: preset.key, project, ephemeral };
+  // Refused or not installed: nothing is saved, the UI puts the text back in the chat bar.
+  const refusal = refusalFor(preset, text);
+  if (refusal) return { convId: conv.id, refusal, kept: false };
+  if (mode !== 'chat') return { convId: conv.id, refusal: { message: 'Les modes Agent arrivent bientôt.' }, kept: false };
+  const local = await localFor(preset);
+  if (!local) return { convId: conv.id, needsInstall: preset.key, kept: false };
+  conv.messages.push({ role: 'user', content: text, at: Date.now() });
+  const reply = { role: 'assistant', content: '', model: preset.key, at: Date.now() };
+  conv.messages.push(reply);
+  const ac = new AbortController(); running.set(conv.id, ac);
+  const emit = (d) => self.ui('chat', { convId: conv.id, ...d });
+  (async () => {
+    let inst;
+    try {
+      emit({ status: 'loading' });
+      inst = await engine.ensure(local, { ctx: (settings.ctxByModel || {})[preset.key] || preset.ctx });
+      engine.acquire(inst);
+      emit({ status: 'thinking' });
+      const msgs = [{ role: 'system', content: systemPrompt(preset, settings) }, ...conv.messages.slice(0, -1).map((m) => ({ role: m.role, content: m.content }))];
+      const body = { messages: msgs, stream: true, temperature: preset.temperature, stream_options: { include_usage: true } };
+      if (preset.reasoning) body.reasoning_effort = preset.reasoning;
+      const r = await fetch(`http://127.0.0.1:${inst.port}/v1/chat/completions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ac.signal });
+      if (!r.ok) throw new Error(`Le moteur a répondu ${r.status} : ${(await r.text()).slice(0, 300)}`);
+      const rd = r.body.getReader(); const dec = new TextDecoder(); let buf = '', t0 = 0, n = 0, usage = null;
+      for (;;) {
+        const { done, value } = await rd.read(); if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let i;
+        while ((i = buf.indexOf('\n')) >= 0) {
+          const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+          if (!line.startsWith('data:')) continue;
+          const d = line.slice(5).trim(); if (d === '[DONE]') continue;
+          let j; try { j = JSON.parse(d); } catch { continue; }
+          if (j.usage) usage = j.usage;
+          const delta = j.choices && j.choices[0] && j.choices[0].delta;
+          if (!delta) continue;
+          const tok = delta.content || '';
+          if (delta.reasoning_content) emit({ thinking: delta.reasoning_content });
+          if (tok) { if (!t0) t0 = performance.now(); n++; reply.content += tok; emit({ tok }); }
+        }
+      }
+      const secs = t0 ? (performance.now() - t0) / 1000 : 0;
+      reply.tokS = secs > 0.2 ? Math.round(((usage && usage.completion_tokens) || n) / secs) : null;
+      emit({ status: 'done', tokS: reply.tokS });
+    } catch (e) {
+      if (e.name === 'AbortError') { reply.stopped = true; emit({ status: 'done', stopped: true }); }
+      else { reply.error = e.message; emit({ status: 'error', error: e.message, code: e.code }); }
+    } finally {
+      if (inst) engine.release(inst);
+      running.delete(conv.id);
+      if (!ephemeral) db.saveConversation(conv);
+    }
+  })();
+  return { convId: conv.id, title: conv.title };
+}
+
+// ── Handlers ────────────────────────────────────────────────────────────────
+H('app:init', async () => { await init(); return { settings: store.getSettings(), presets: PRESETS }; });
+H('models:fabro', async () => { await init(); return fabroModels(); });
+H('models:install', async (key) => { await init(); return install(key); });
+H('models:disk', freeDisk);
+H('models:catalog', async () => { await init(); return models.catalog(); });
+H('chat:send', send);
+H('chat:stop', (convId) => { const a = running.get(convId); if (a) a.abort(); return !!a; });
+H('conv:list', async () => { await init(); return db.listConversations(); });
+H('conv:get', async (id) => { await init(); return db.getConversation(id); });
+H('conv:delete', async (id) => { await init(); return db.deleteConversation(id); });
+H('conv:rename', async (id, title) => { await init(); return db.patchConversation(id, { title }); });
+H('conv:search', async (q) => { await init(); return db.searchConversations(q); });
+H('projects:list', async () => { await init(); return db.listProjects(); });
+H('settings:get', async () => { await init(); return store.getSettings(); });
+H('settings:set', async (p) => { await init(); return store.setSettings(p); });
+H('home:phrase', async (name) => { await init(); return phrase.get({ name, convs: db.listConversations(), projects: db.listProjects(), presets: PRESETS, localFor, engine }); });
+H('specs', () => system.getSpecs());
+
+module.exports = { send, fabroModels, PRESETS };

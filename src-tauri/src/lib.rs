@@ -14,8 +14,13 @@ fn host_token() -> String { host::TOKEN.clone() }
 
 #[tauri::command]
 fn boot_info() -> serde_json::Value {
-    serde_json::json!({ "version": env!("CARGO_PKG_VERSION"), "platform": sys::platform(), "selftest": std::env::var("FABRO_SELFTEST").ok() })
+    serde_json::json!({ "version": env!("CARGO_PKG_VERSION"), "platform": sys::platform(), "selftest": std::env::var("FABRO_SELFTEST").ok(),
+        // Debug builds only: a UI script run after start (scripts/ui-shots.sh drives the real window with it).
+        "uitest": if cfg!(debug_assertions) { std::env::var("FABRO_UI_TEST").ok().and_then(|p| std::fs::read_to_string(p).ok()) } else { None } })
 }
+
+#[tauri::command]
+fn ui_shot(name: String) { use std::io::Write; println!("SHOT {name}"); let _ = std::io::stdout().flush(); }
 
 #[tauri::command]
 fn selftest_done(app: tauri::AppHandle, report: serde_json::Value) {
@@ -42,7 +47,7 @@ pub fn run() {
                 responder.respond(cors(Response::builder()).header("Content-Type", "application/json").body(body).unwrap());
             });
         })
-        .invoke_handler(tauri::generate_handler![host_token, boot_info, selftest_done])
+        .invoke_handler(tauri::generate_handler![host_token, boot_info, selftest_done, ui_shot])
         .build(tauri::generate_context!())
         .expect("error while building Fabro")
         .run(|_app, ev| {

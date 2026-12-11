@@ -1,25 +1,45 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Fabro</title>
-<style>html,body{margin:0;height:100%;background:#f6f3ee;color:#1d1d1f;font:14px system-ui,sans-serif}@media (prefers-color-scheme:dark){html,body{background:#15171c;color:#e8e6e1}}#app{height:100%}</style>
+<link rel="stylesheet" href="ui/tokens.css">
+<link rel="stylesheet" href="ui/app.css">
+<script>
+  // Theme before first paint (no flash).
+  (function () { var t = localStorage.getItem('fabro.theme') || 'auto'; document.documentElement.dataset.theme = t === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : t;
+    var s = localStorage.getItem('fabro.skin'); if (s) document.documentElement.dataset.skin = s; })();
+</script>
+<style>html,body{margin:0;height:100%;background:var(--panel)}#boot-err{padding:40px;font:14px var(--font-ui);color:var(--text)}</style>
 </head>
 <body>
 <div id="app"></div>
 <script src="boot.js"></script>
+<script src="ui/icons-data.js"></script>
+<script src="ui/vendor/marked.umd.js"></script>
+<script src="ui/vendor/purify.min.js"></script>
+<script src="ui/app.js"></script>
 <script>
-  // 0.3 skeleton: the new UI arrives after the mockup is approved.
   const t0 = performance.now();
-  fabro.host('acct.boot').then((b) => {
-    // The account picker arrives with the new UI (mockup first). Until then: the last account opens.
-    if (b.phase === 'pick') return fabro.host('acct.open', { id: b.lastActive || b.accounts[0].id });
+  const fail = (e) => { document.getElementById('app').innerHTML = '<div id="boot-err">Fabro n\'a pas pu démarrer : ' + String(e && e.message || e).replace(/</g, '&lt;') + '</div>'; };
+  (async () => {
+    const info = window.__info = await fabro.tauri.core.invoke('boot_info');
+    const b = await fabro.host('acct.boot');
     if (b.phase === 'error') throw new Error(b.error);
-  }).then(() => fabro.tauri.core.invoke('boot_info')).then((i) => fabro.start(i.selftest === 'engine' ? ['./selftest-engine.js'] : ['./selftest.js'])).then(() => {
-    document.getElementById('app').textContent = `Fabro 0.3 — cœur prêt en ${Math.round(performance.now() - t0)} ms`;
-    fabro.tauri.core.invoke('boot_info').then((i) => { if (i.selftest) (i.selftest === 'engine' ? fabro.invoke('selftest:engine').then((r) => [r, []]) : Promise.all([fabro.invoke('selftest:run'), fabro.invoke('selftest:store')])).then(([r, r2]) => fabro.tauri.core.invoke('selftest_done', { report: [{ name: 'boot', ok: true, extra: Math.round(performance.now()) + ' ms' }, ...r, ...r2] }), (e) => fabro.tauri.core.invoke('selftest_done', { report: [{ name: 'run', ok: false, extra: e.message }] })); });
-  }, (e) => { document.getElementById('app').textContent = 'Erreur au démarrage : ' + e.message; });
+    if (info.selftest) {
+      if (b.phase === 'pick') await fabro.host('acct.open', { id: b.lastActive || b.accounts[0].id });
+      await fabro.start(info.selftest === 'engine' ? ['./selftest-engine.js'] : ['./selftest.js', './app.js']);
+      const [r, r2] = info.selftest === 'engine' ? [await fabro.invoke('selftest:engine'), []] : await Promise.all([fabro.invoke('selftest:run'), fabro.invoke('selftest:store')]);
+      let ui = [];
+      if (info.selftest !== 'engine') { await FabroUI.start(); ui = [{ name: 'ui', ok: !!document.querySelector('.win .newchat'), extra: Math.round(performance.now() - t0) + ' ms' }]; }
+      return fabro.tauri.core.invoke('selftest_done', { report: [{ name: 'boot', ok: true, extra: Math.round(performance.now()) + ' ms' }, ...r, ...r2, ...ui] });
+    }
+    if (b.phase === 'pick') return FabroUI.picker(false);
+    await fabro.start(['./app.js']);
+    await FabroUI.start();
+    if (info.uitest) (0, eval)(info.uitest);
+  })().catch((e) => { if (window.__info && window.__info.selftest) fabro.tauri.core.invoke('selftest_done', { report: [{ name: 'run', ok: false, extra: String(e.message) }] }); fail(e); });
 </script>
 </body>
 </html>

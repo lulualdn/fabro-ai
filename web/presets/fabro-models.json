@@ -1,0 +1,25 @@
+{
+  "default": "chat",
+  "models": [
+    { "key": "chaton", "name": "Fabro Chaton 1", "base": "Gemma 3 1B", "license": "Gemma Terms of Use",
+      "repo": "unsloth/gemma-3-1b-it-GGUF", "quant": "Q4_K_M", "sizeGB": 0.8, "nativeCtx": 32768,
+      "blurb": "Ultra rapide. Discussion, recherche web et images. Pas d'actions sur tes fichiers.",
+      "short": "Ultra rapide · discussion et recherche",
+      "temperature": 0.7, "ctx": 8192, "size": "tiny", "tools": ["web_search", "image_search"], "agent": false },
+    { "key": "chat", "name": "Fabro Chat 1.1", "base": "Gemma 4 E4B", "license": "Apache 2.0",
+      "repo": "unsloth/gemma-4-E4B-it-GGUF", "quant": "Q4_K_M", "sizeGB": 5.0, "nativeCtx": 131072,
+      "blurb": "L'équilibre : rapide, comprend les images, fait les tâches courantes.",
+      "short": "Par défaut · équilibré",
+      "temperature": 0.6, "ctx": 32768, "size": "small", "tools": "*", "agent": true },
+    { "key": "guepard", "name": "Fabro Guépard 1.1", "base": "gpt-oss-20b", "license": "Apache 2.0",
+      "repo": "unsloth/gpt-oss-20b-GGUF", "quant": "Q4_K_M", "sizeGB": 12.1, "nativeCtx": 131072, "moe": true,
+      "blurb": "Raisonne avant de répondre. Bon en maths, code et outils.",
+      "short": "Raisonne avant de répondre",
+      "temperature": 1.0, "ctx": 32768, "size": "medium", "reasoning": "low", "tools": "*", "agent": true },
+    { "key": "lion", "name": "Fabro Lion 1", "base": "Qwen4-35B-A3B", "license": "Apache 2.0",
+      "repo": "unsloth/Qwen4-35B-A3B-GGUF", "quant": "Q4_K_M", "sizeGB": 21, "nativeCtx": 262144, "moe": true, "heavy": true,
+      "blurb": "Le plus capable. Lourd : une partie tourne dans la RAM.",
+      "short": "Le plus capable",
+      "temperature": 0.7, "ctx": 32768, "size": "large", "tools": "*", "agent": true }
+  ]
+}
