@@ -109,6 +109,15 @@ pub fn call(f: &str, a: &Value) -> Result<Value, String> {
             b.truncate(n);
             Ok(json!(B64.encode(b)))
         }
+        "sha256" => {
+            // Whole-file hash in Rust (models are several GB: never through JS memory).
+            use sha2::{Digest, Sha256}; use std::io::Read;
+            let p = check_read(path)?;
+            let mut f = std::fs::File::open(&p).map_err(|e| err(e, path))?;
+            let mut h = Sha256::new(); let mut b = vec![0u8; 4 << 20];
+            loop { let n = f.read(&mut b).map_err(|e| err(e, path))?; if n == 0 { break; } h.update(&b[..n]); }
+            Ok(json!(format!("{:x}", h.finalize())))
+        }
         "realpath" => { let p = check_read(path)?; Ok(json!(p.canonicalize().map_err(|e| err(e, path))?)) }
         "statfs" => {
             // Free / total bytes of the disk holding `path` (longest mount point that prefixes it).

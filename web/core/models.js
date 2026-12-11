@@ -207,16 +207,13 @@ async function removeLibrary(id) {
 async function setDefaultLibrary(id) { await store.setSettings({ defaultLibrary: libById(id).id }); return librariesView(); }
 
 // ───────────────────────────── integrity ─────────────────────────────
-function sha256(file, onProgress) {
-  return new Promise((resolve, reject) => {
-    const h = crypto.createHash('sha256');
-    let n = 0, last = 0;
-    const total = (() => { try { return fs.statSync(file).size; } catch { return 0; } })();
-    fs.createReadStream(file, { highWaterMark: 4 << 20 })
-      .on('data', (c) => { h.update(c); n += c.length; const now = Date.now(); if (onProgress && now - last > 250) { last = now; onProgress(n, total); } })
-      .on('error', reject)
-      .on('end', () => resolve(h.digest('hex')));
-  });
+// Hashing a model goes through Rust (several GB); progress is reported at the end only.
+async function sha256(file, onProgress) {
+  const total = (() => { try { return fs.statSync(file).size; } catch { return 0; } })();
+  if (onProgress) onProgress(0, total);
+  const h = await self.host.call('fs.sha256', { path: file });
+  if (onProgress) onProgress(total, total);
+  return h;
 }
 
 async function verify(id) {
