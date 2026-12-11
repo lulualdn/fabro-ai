@@ -87,11 +87,12 @@
   .acct-pop .mi { padding: 7px 8px; font-size: 13.5px; }
   .acct-pop .mi svg.i { width: 16px; height: 16px; color: var(--muted); }
   .acct-pop .cloud { border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin: 2px 2px 6px; background: var(--panel); }
-  .acct-pop .ct { display: flex; gap: 10px; align-items: center; font-size: 13.5px; }
-  .acct-pop .ct small { display: block; color: var(--muted); font-size: 11.5px; }
-  .acct-pop .fl { width: 30px; height: 30px; flex: none; }
-  .acct-pop .cloud p { margin: 8px 0 10px; font-size: 12px; color: var(--text-2); line-height: 1.4; }
-  .acct-pop .ca { display: flex; gap: 6px; } .acct-pop .ca .btn { height: 28px; font-size: 12.5px; }
+  .cloud .ct { display: flex; gap: 10px; align-items: center; font-size: 13.5px; }
+  .cloud .ct small { display: block; color: var(--muted); font-size: 11.5px; }
+  .cloud .fl { width: 30px; height: 30px; flex: none; border-radius: 8px; }
+  .cloud p { margin: 8px 0 10px; font-size: 12px; color: var(--text-2); line-height: 1.4; }
+  .cloud .ca { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; } .acct-pop .ca .btn { height: 28px; font-size: 12.5px; }
+  .set .cloud .ct { font-size: var(--fs-md, 14px); } .set .cloud .fl { width: 36px; height: 36px; } .cl-shares { margin: 10px 0 4px; } .set .cloud p { font-size: var(--fs-sm); }
   .acct-pop .mi .k { margin-left: auto; color: var(--faint); font-size: 11px; }
 
   /* Feuille principale, posée sur le chrome */
