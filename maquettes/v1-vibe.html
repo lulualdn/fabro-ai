@@ -2,349 +2,386 @@
 <html lang="fr" data-theme="light">
 <head>
 <meta charset="utf-8">
-<title>Fabro 0.3 — maquette</title>
+<title>Fabro 0.3 — maquette v2</title>
 <link rel="stylesheet" href="../src/renderer/styles/tokens.css">
 <script src="../src/renderer/icons-data.js"></script>
 <style>
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: var(--fs-ui)/var(--lh-ui) var(--font-ui); }
-  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  html, body { margin: 0; height: 100%; }
+  body { font: var(--fs-ui)/1.4 var(--font-ui); }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
   svg.i { width: 18px; height: 18px; fill: currentColor; flex: none; }
-  .app { display: flex; height: 100vh; background: var(--bg); color: var(--text); font-family: var(--font-ui); }
 
-  /* ── Sidebar ── */
-  .sb { width: var(--sb-w); background: var(--panel); display: flex; flex-direction: column; padding: var(--sp-3) var(--sp-2); gap: var(--sp-1); border-right: 1px solid var(--border); }
-  .sb-top { display: flex; align-items: center; justify-content: space-between; padding: 0 var(--sp-2) var(--sp-2); }
-  .brand { display: flex; align-items: center; gap: var(--sp-2); font-weight: var(--fw-strong); font-size: var(--fs-body); }
-  .brand .dot { width: 22px; height: 22px; border-radius: 7px; background: var(--logo); display: grid; place-items: center; color: #fff; font-size: 12px; font-weight: 700; }
-  .icon-btn { width: var(--ctl-sm); height: var(--ctl-sm); border-radius: var(--r-sm); display: grid; place-items: center; color: var(--muted); }
-  .icon-btn:hover { background: var(--hover); color: var(--text); }
-  .row { display: flex; align-items: center; gap: var(--sp-2); height: var(--ctl); padding: 0 var(--sp-2); border-radius: var(--r-sm); color: var(--text-2); width: 100%; text-align: left; }
+  /* ── Chrome : la barre du haut et la barre latérale sont une seule surface ── */
+  .win { height: 100vh; display: grid; grid-template-columns: var(--side) 1fr; grid-template-rows: 44px 1fr;
+         background: var(--panel); color: var(--text); font-family: var(--font-ui); --side: 248px; }
+  .win[data-sb="rail"] { --side: 60px; }
+  .win[data-sb="hidden"] { --side: 0px; }
+
+  .tb-l { display: flex; align-items: center; gap: 2px; padding: 0 8px 0 12px; overflow: hidden; }
+  .tb-r { display: flex; align-items: center; gap: var(--sp-2); padding-left: var(--sp-3); }
+  .win[data-sb="hidden"] .tb-l { padding: 0; }
+  .win[data-sb="hidden"] .tb-r { padding-left: 8px; }
+  .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; margin-right: auto; white-space: nowrap; }
+  .logo { width: 22px; height: 22px; border-radius: 7px; background: var(--text); color: var(--panel); display: grid; place-items: center; font-size: 12px; font-weight: 700; flex: none; }
+  .win[data-sb="rail"] .brand span { display: none; }
+  .win[data-sb="rail"] .tb-l .ib.collapse { display: none; }
+  .ib { width: 32px; height: 32px; border-radius: var(--r-sm); display: grid; place-items: center; color: var(--muted); flex: none; }
+  .ib:hover { background: var(--hover); color: var(--text); }
+  .crumb { color: var(--text-2); font-weight: var(--fw-medium); white-space: nowrap; }
+  .crumb small { color: var(--muted); font-weight: 400; margin-left: 6px; }
+  .tb-r .sp { flex: 1; }
+  .wctl { display: flex; height: 100%; }
+  .wctl span { width: 46px; display: grid; place-items: center; color: var(--muted); }
+  .wctl svg { width: 10px; height: 10px; stroke: currentColor; fill: none; stroke-width: 1; }
+  .eph { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: var(--r-pill); font-size: var(--fs-xs); color: var(--muted); }
+  .eph:hover { background: var(--hover); }
+  .eph.on { background: var(--text); color: var(--panel); }
+
+  /* Barre latérale */
+  .side { display: flex; flex-direction: column; gap: 2px; padding: 4px 8px 10px; overflow: hidden; min-width: 0; }
+  .win[data-sb="hidden"] .side { padding: 0; }
+  .row { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 9px; border-radius: var(--r-sm); color: var(--text-2); width: 100%; text-align: left; white-space: nowrap; position: relative; }
   .row:hover { background: var(--hover); }
-  .row.on { background: var(--active); color: var(--text); font-weight: var(--fw-medium); }
-  .row .kbd { margin-left: auto; font-size: var(--fs-2xs); color: var(--faint); }
-  .sec { margin-top: var(--sp-3); }
-  .sec-h { font-size: var(--fs-2xs); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: var(--sp-2) var(--sp-2) var(--sp-1); }
-  .conv { font-size: var(--fs-sm); height: 30px; }
-  .conv span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .sb-bottom { margin-top: auto; border-top: 1px solid var(--border); padding-top: var(--sp-2); }
-  .acct { text-align: left; display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2); border-radius: var(--r-sm); width: 100%; }
+  .row.on { background: var(--bg); color: var(--text); box-shadow: var(--shadow-sm); }
+  .row .k { margin-left: auto; font-size: var(--fs-2xs); color: var(--faint); }
+  .row.new { color: var(--text); font-weight: var(--fw-medium); }
+  .sec-h { font-size: var(--fs-2xs); color: var(--muted); padding: 14px 9px 4px; white-space: nowrap; }
+  .conv { height: 30px; font-size: var(--fs-sm); }
+  .conv span { overflow: hidden; text-overflow: ellipsis; }
+  .side .bottom { margin-top: auto; }
+  .acct { display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: var(--r-sm); width: 100%; text-align: left; white-space: nowrap; }
   .acct:hover { background: var(--hover); }
-  .av { width: 28px; height: 28px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-text); display: grid; place-items: center; font-weight: var(--fw-strong); font-size: var(--fs-sm); }
+  .av { width: 28px; height: 28px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-text); display: grid; place-items: center; font-weight: 600; font-size: var(--fs-sm); flex: none; }
   .acct small { display: block; color: var(--muted); font-size: var(--fs-2xs); }
+  /* Rail : juste les icônes */
+  .win[data-sb="rail"] .side .row { width: 44px; justify-content: center; padding: 0; }
+  .win[data-sb="rail"] .side .row > :not(svg), .win[data-sb="rail"] .sec-h, .win[data-sb="rail"] .conv, .win[data-sb="rail"] .acct > div:not(.av) { display: none; }
+  .win[data-sb="rail"] .acct { width: 44px; justify-content: center; padding: 8px 0; }
+  .win[data-sb="rail"] .side .row.tip::after { content: attr(data-tip); position: absolute; left: 52px; background: var(--text); color: var(--panel); font-size: var(--fs-xs); padding: 4px 8px; border-radius: 6px; white-space: nowrap; z-index: 3; }
 
-  /* ── Main ── */
-  .main { flex: 1; display: flex; flex-direction: column; min-width: 0; position: relative; }
-  .topbar { height: 48px; display: flex; align-items: center; gap: var(--sp-2); padding: 0 var(--sp-4); }
-  .topbar .title { font-weight: var(--fw-medium); color: var(--text-2); }
-  .topbar .sp { flex: 1; }
-  .pill { display: inline-flex; align-items: center; gap: 6px; height: var(--ctl-xs); padding: 0 10px; border-radius: var(--r-pill); font-size: var(--fs-xs); color: var(--muted); border: 1px solid var(--border); background: var(--elev); }
-  .pill.eph { color: var(--text-2); }
+  /* Feuille principale, posée sur le chrome */
+  .sheet { background: var(--bg); border-radius: 12px 0 0 0; border: 1px solid var(--border); border-right: 0; border-bottom: 0; display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; overflow: hidden; }
+  .win[data-sb="hidden"] .sheet { border-radius: 0; border-left: 0; }
   .content { flex: 1; overflow: auto; }
-  .col { max-width: var(--measure); margin: 0 auto; padding: 0 var(--sp-4); }
-  .empty { height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: var(--sp-6); padding-bottom: 120px; }
-  .empty h1 { font: 400 var(--fs-display)/1.15 var(--font-display); margin: 0; letter-spacing: -.01em; }
-  .sugg { display: flex; gap: var(--sp-2); flex-wrap: wrap; justify-content: center; }
-  .sugg .pill { height: var(--ctl-sm); font-size: var(--fs-sm); color: var(--text-2); }
+  .col { max-width: 720px; margin: 0 auto; padding: 0 var(--sp-4); }
 
-  /* ── Messages ── */
-  .msg { padding: var(--sp-4) 0; font-size: var(--fs-read); line-height: var(--lh-read); font-family: var(--font-read); }
+  /* ── Icônes de modèles (provisoires) ── */
+  .mico { width: 20px; height: 20px; border-radius: 30%; display: grid; place-items: center; flex: none; }
+  .mico svg { width: 72%; height: 72%; fill: #fff; }
+  .mico.chaton { background: #D9895B; } .mico.chat { background: #4F6FAE; } .mico.guepard { background: #B8912A; } .mico.lion { background: #8C4A2F; }
+  .mico.xl { width: 56px; height: 56px; border-radius: 30%; }
+
+  /* ── Nouveau chat ── */
+  .start { min-height: 100%; display: flex; flex-direction: column; justify-content: center; padding: 40px 0 60px; }
+  .start .who { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; }
+  .start .who h1 { font: 400 30px/1.15 var(--font-display); margin: 0; letter-spacing: -.01em; }
+  .start .who p { margin: 2px 0 0; color: var(--muted); font-size: var(--fs-sm); }
+  .composer { border: 1px solid var(--border-strong); border-radius: 16px; background: var(--bg); box-shadow: var(--shadow-sm); }
+  .composer textarea { width: 100%; border: 0; background: none; resize: none; outline: none; font: var(--fs-read)/1.5 var(--font-ui); color: var(--text); padding: 14px 16px 4px; }
+  .composer textarea::placeholder { color: var(--faint); }
+  .cbar { display: flex; align-items: center; gap: 6px; padding: 6px 8px 8px; }
+  .cbar .sp { flex: 1; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: var(--r-pill); color: var(--text-2); font-size: var(--fs-sm); border: 1px solid var(--border); }
+  .chip:hover { background: var(--hover); }
+  .chip svg.i { width: 14px; height: 14px; }
+  .send { width: 32px; height: 32px; border-radius: 50%; background: var(--text); color: var(--bg); display: grid; place-items: center; }
+  .send.off { background: var(--hover); color: var(--faint); }
+  .below { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 28px; }
+  .below h6 { margin: 0 0 8px; font-size: var(--fs-2xs); font-weight: 500; color: var(--muted); }
+  .resume { display: flex; flex-direction: column; gap: 2px; }
+  .resume button { display: flex; gap: 10px; align-items: baseline; padding: 6px 8px; margin: 0 -8px; border-radius: var(--r-sm); text-align: left; color: var(--text-2); font-size: var(--fs-sm); }
+  .resume button:hover { background: var(--hover); }
+  .resume small { color: var(--faint); margin-left: auto; white-space: nowrap; }
+  .ideas button { display: block; padding: 6px 0; color: var(--text-2); font-size: var(--fs-sm); text-align: left; }
+  .ideas button:hover { color: var(--text); }
+  .ideas button::before { content: "→ "; color: var(--faint); }
+  .foot-hint { text-align: center; color: var(--faint); font-size: var(--fs-2xs); margin-top: 36px; }
+
+  /* ── Conversation ── */
+  .msg { padding: 14px 0; font: var(--fs-read)/1.6 var(--font-read); }
   .msg.user { display: flex; justify-content: flex-end; }
-  .msg.user .b { background: var(--bubble); padding: var(--sp-2) var(--sp-4); border-radius: var(--r-lg); max-width: 80%; }
-  .msg p { margin: 0 0 var(--sp-3); }
-  .meta { display: flex; gap: var(--sp-1); color: var(--muted); margin-top: var(--sp-1); }
-  .meta .icon-btn { width: 28px; height: 28px; }
-  .meta .stat { font-size: var(--fs-2xs); margin-left: var(--sp-2); align-self: center; }
-  .caret { display: inline-block; width: 8px; height: 1.1em; background: var(--accent); vertical-align: -2px; border-radius: 2px; }
+  .msg.user .b { background: var(--bubble); padding: 8px 14px; border-radius: 14px; max-width: 80%; }
+  .msg p { margin: 0 0 10px; }
+  .msg .by { display: flex; align-items: center; gap: 8px; font: 500 var(--fs-sm)/1 var(--font-ui); color: var(--text-2); margin-bottom: 8px; }
+  .msg .by small { color: var(--faint); font-weight: 400; }
+  .meta { display: flex; gap: 2px; color: var(--muted); }
+  .meta .ib { width: 28px; height: 28px; }
+  .caret { display: inline-block; width: 7px; height: 1.05em; background: var(--text); vertical-align: -2px; border-radius: 2px; }
+  .dock { padding: 0 var(--sp-4) 14px; }
+  .dock .composer { max-width: 720px; margin: 0 auto; }
+  .dock .composer textarea { padding: 12px 16px 2px; }
+  .note { border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; color: var(--muted); font: var(--fs-sm)/1.4 var(--font-ui); display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
 
-  /* ── Chat bar ── */
-  .composer-wrap { padding: var(--sp-2) var(--sp-4) var(--sp-4); }
-  .composer { max-width: var(--measure); margin: 0 auto; background: var(--elev); border: 1px solid var(--border-strong); border-radius: var(--r-xl); box-shadow: var(--shadow); padding: var(--sp-2); display: flex; flex-direction: column; gap: var(--sp-1); position: relative; }
-  .composer textarea { font-family: var(--font-ui) !important; border: 0; outline: 0; resize: none; background: none; font: var(--fs-body)/1.5 var(--font-ui); color: var(--text); padding: var(--sp-2) var(--sp-2) 0; min-height: 28px; }
-  .composer.one { flex-direction: row; align-items: center; }
-  .composer.one textarea { flex: 1; padding: 0 var(--sp-1); height: 24px; }
-  .bar { display: flex; align-items: center; gap: var(--sp-1); }
-  .bar .sp { flex: 1; }
-  .sel { display: inline-flex; align-items: center; gap: 6px; height: var(--ctl-sm); padding: 0 10px; border-radius: var(--r-pill); color: var(--text-2); font-size: var(--fs-sm); }
-  .sel:hover { background: var(--hover); }
-  .sel .chev { width: 14px; height: 14px; opacity: .6; }
-  .send { width: var(--ctl); height: var(--ctl); border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; }
-  .send.off { background: var(--active); color: var(--faint); }
-  .hint { text-align: center; font-size: var(--fs-2xs); color: var(--muted); margin-top: var(--sp-2); }
-
-  /* ── Menus ── */
-  .menu { position: absolute; background: var(--elev); border: 1px solid var(--border); border-radius: var(--r); box-shadow: var(--shadow-lg); padding: var(--sp-1); min-width: 300px; z-index: 5; }
-  .mi { display: flex; gap: var(--sp-3); align-items: flex-start; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-sm); }
+  /* Menus */
+  .pop { position: absolute; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-lg); padding: 6px; z-index: 5; width: 300px; }
+  .mi { display: flex; gap: 10px; align-items: center; padding: 8px; border-radius: 8px; width: 100%; text-align: left; }
   .mi:hover, .mi.on { background: var(--hover); }
-  .mi b { font-weight: var(--fw-medium); display: block; }
-  .mi small { color: var(--muted); font-size: var(--fs-xs); display: block; }
-  .mi .tick { margin-left: auto; color: var(--accent); align-self: center; }
-  .mi.dis { opacity: .55; }
-  .tag { font-size: var(--fs-2xs); padding: 1px 6px; border-radius: var(--r-pill); background: var(--elev-2); border: 1px solid var(--border); color: var(--muted); margin-left: 6px; font-weight: 400; }
-  .menu hr { border: 0; border-top: 1px solid var(--border); margin: var(--sp-1) 0; }
-  .mh { font-size: var(--fs-2xs); color: var(--muted); padding: var(--sp-2) var(--sp-3) var(--sp-1); text-transform: uppercase; letter-spacing: .06em; }
+  .mi b { font-weight: 500; display: block; }
+  .mi small { color: var(--muted); font-size: var(--fs-xs); }
+  .mi .ck { margin-left: auto; color: var(--text); }
+  .mi .mico { width: 28px; height: 28px; }
+  .pop hr { border: 0; border-top: 1px solid var(--border); margin: 6px 0; }
+  .soon { font-size: var(--fs-2xs); color: var(--muted); border: 1px solid var(--border); border-radius: var(--r-pill); padding: 1px 7px; margin-left: 6px; }
+  .refuse { position: absolute; left: 50%; transform: translateX(-50%); bottom: 132px; display: flex; align-items: center; gap: 10px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-pill); padding: 5px 6px 5px 12px; box-shadow: var(--shadow); font-size: var(--fs-sm); color: var(--text-2); white-space: nowrap; }
+  .refuse .btn { height: 26px; padding: 0 10px; border-radius: var(--r-pill); background: var(--hover); font-size: var(--fs-xs); }
 
-  /* ── Refusal toast (Chaton) ── */
-  .refuse { position: absolute; left: 50%; transform: translateX(-50%); bottom: 100%; margin-bottom: var(--sp-2); background: var(--elev); border: 1px solid var(--border); box-shadow: var(--shadow); border-radius: var(--r-pill); padding: 6px 6px 6px 12px; display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-sm); white-space: nowrap; }
-  .refuse button { background: var(--accent-soft); color: var(--accent-text); border-radius: var(--r-pill); padding: 3px 10px; font-size: var(--fs-xs); font-weight: var(--fw-medium); }
-
-  /* ── Settings ── */
-  .settings { display: flex; height: 100%; }
-  .snav { width: 220px; padding: var(--sp-4) var(--sp-2); border-right: 1px solid var(--border); }
-  .snav h2 { font-size: var(--fs-h4); margin: 0 var(--sp-2) var(--sp-3); }
-  .sbody { flex: 1; overflow: auto; padding: var(--sp-6) var(--sp-7); }
-  .sbody h3 { font-size: var(--fs-h3); margin: 0 0 var(--sp-1); font-weight: var(--fw-strong); }
-  .sbody .lead { color: var(--muted); margin: 0 0 var(--sp-5); }
-  .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); max-width: 760px; }
-  .card { background: var(--elev); border: 1px solid var(--border); border-radius: var(--r); padding: var(--sp-4); display: flex; flex-direction: column; gap: var(--sp-2); }
-  .card.cur { border-color: var(--accent-line); }
-  .card h4 { margin: 0; font-size: var(--fs-body); display: flex; align-items: center; gap: var(--sp-2); }
-  .card .base { color: var(--muted); font-size: var(--fs-xs); }
-  .card p { margin: 0; color: var(--text-2); font-size: var(--fs-sm); }
-  .card .foot { display: flex; align-items: center; gap: var(--sp-2); margin-top: auto; font-size: var(--fs-xs); color: var(--muted); }
-  .btn { height: var(--ctl-sm); padding: 0 12px; border-radius: var(--r-sm); border: 1px solid var(--border-strong); background: var(--elev); font-size: var(--fs-sm); }
-  .btn.pri { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-  .ok { color: var(--ok); }
-  .group { max-width: 760px; margin-top: var(--sp-6); }
-  .group h5 { font-size: var(--fs-sm); margin: 0 0 var(--sp-2); font-weight: var(--fw-strong); }
-  .banner { display: flex; gap: var(--sp-2); padding: var(--sp-3); border-radius: var(--r-sm); background: var(--warn-soft); color: var(--text-2); font-size: var(--fs-sm); }
-  .banner svg { color: var(--warn); }
-  .list .li { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-2) 0; border-bottom: 1px solid var(--border); font-size: var(--fs-sm); }
-  .list .li .sp { flex: 1; }
-
-  /* ── Context slider ── */
-  .slider { max-width: 760px; background: var(--elev); border: 1px solid var(--border); border-radius: var(--r); padding: var(--sp-4); }
-  .slider .top { display: flex; justify-content: space-between; align-items: baseline; }
-  .slider .val { font-size: var(--fs-h3); font-weight: var(--fw-strong); }
-  .track { position: relative; height: 6px; border-radius: 3px; background: var(--border); margin: var(--sp-5) 0 var(--sp-2); display: flex; overflow: visible; }
-  .track .seg { height: 100%; }
-  .seg.fast { background: var(--accent); border-radius: 3px 0 0 3px; }
-  .seg.ram { background: repeating-linear-gradient(90deg, var(--warn) 0 6px, transparent 6px 9px); opacity: .7; }
-  .seg.off { background: var(--border); opacity: .5; }
-  .knob { position: absolute; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: var(--elev); border: 2px solid var(--accent); box-shadow: var(--knob-shadow); }
-  .ticks { display: flex; justify-content: space-between; font-size: var(--fs-2xs); color: var(--muted); }
+  /* ── Réglages ── */
+  .set { display: grid; grid-template-columns: 200px 1fr; height: 100%; }
+  .set nav { border-right: 1px solid var(--border); padding: 18px 10px; display: flex; flex-direction: column; gap: 2px; }
+  .set nav h2 { font-size: var(--fs-body); margin: 0 9px 10px; }
+  .set nav .row.on { background: var(--hover); box-shadow: none; }
+  .sbody { padding: 22px 32px; overflow: auto; }
+  .sbody h3 { margin: 0 0 4px; font-size: 18px; }
+  .lead { color: var(--muted); margin: 0 0 16px; font-size: var(--fs-sm); }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .card { border: 1px solid var(--border); border-radius: 12px; padding: 12px; display: flex; gap: 12px; }
+  .card.cur { border-color: var(--text-2); }
+  .card .mico { width: 40px; height: 40px; }
+  .card > div { flex: 1; }
+  .card h4 { margin: 0; font-size: var(--fs-ui); display: flex; gap: 6px; align-items: center; }
+  .card .base { color: var(--muted); font-size: var(--fs-2xs); margin: 2px 0 6px; }
+  .card p { margin: 0 0 8px; font-size: var(--fs-sm); color: var(--text-2); }
+  .card .f { display: flex; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--muted); }
+  .card .ok { color: var(--ok); }
+  .btn { height: 28px; padding: 0 12px; border-radius: var(--r-sm); border: 1px solid var(--border-strong); font-size: var(--fs-sm); background: var(--bg); }
+  .btn.pri { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .tag { font-size: var(--fs-2xs); color: var(--muted); border: 1px solid var(--border); border-radius: var(--r-pill); padding: 0 6px; font-weight: 400; }
+  .group { margin-top: 22px; }
+  .group h5 { margin: 0 0 10px; font-size: var(--fs-sm); }
+  .slider .top { display: flex; justify-content: space-between; margin-bottom: 16px; }
+  .slider .val { font-weight: 600; }
+  .track { position: relative; height: 6px; border-radius: 3px; display: flex; overflow: visible; }
+  .seg { height: 100%; } .seg.fast { background: var(--text-2); border-radius: 3px 0 0 3px; }
+  .seg.ram { background: repeating-linear-gradient(45deg, var(--warn) 0 3px, transparent 3px 6px); opacity: .7; }
+  .seg.off { background: var(--hover); border-radius: 0 3px 3px 0; }
+  .knob { position: absolute; top: -6px; width: 18px; height: 18px; border-radius: 50%; background: var(--bg); border: 2px solid var(--text); transform: translateX(-50%); }
+  .reco { position: absolute; top: -16px; font-size: var(--fs-2xs); color: var(--muted); transform: translateX(-50%); }
+  .ticks { display: flex; justify-content: space-between; font-size: var(--fs-2xs); color: var(--muted); margin-top: 8px; }
   .ticks .dim { color: var(--faint); }
-  .reco { position: absolute; top: -20px; font-size: var(--fs-2xs); color: var(--muted); transform: translateX(-50%); }
-  .reco::after { content: ''; position: absolute; left: 50%; top: 14px; height: 10px; border-left: 1px dashed var(--muted); }
-  .warnline { margin-top: var(--sp-3); }
+  .banner { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 8px; background: var(--hover); color: var(--text-2); font-size: var(--fs-xs); margin-top: 12px; }
+  .banner.warn svg { color: var(--warn); }
+  .list .li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: var(--fs-sm); }
+  .list .sp { flex: 1; }
+  .scrim { position: absolute; inset: 0; background: var(--scrim); display: grid; place-items: center; z-index: 9; }
+  .dialog { background: var(--bg); border-radius: 14px; padding: 20px; width: 420px; box-shadow: var(--shadow-lg); }
+  .dialog .hd { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+  .dialog h3 { margin: 0; font-size: 17px; }
+  .dialog p { color: var(--text-2); margin: 0 0 12px; font-size: var(--fs-sm); }
+  .facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: var(--fs-sm); margin: 0 0 16px; }
+  .facts dt { color: var(--muted); } .facts dd { margin: 0; }
+  .actions { display: flex; justify-content: flex-end; gap: 8px; }
 
-  /* ── Dialog ── */
-  .scrim { position: absolute; inset: 0; background: var(--scrim); display: grid; place-items: center; z-index: 10; }
-  .dialog { width: 440px; background: var(--elev); border-radius: var(--r-lg); box-shadow: var(--shadow-lg); padding: var(--sp-6); }
-  .dialog h3 { margin: 0 0 var(--sp-2); font-size: var(--fs-h3); }
-  .dialog p { color: var(--text-2); margin: 0 0 var(--sp-4); }
-  .facts { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-1) var(--sp-4); font-size: var(--fs-sm); margin-bottom: var(--sp-5); }
-  .facts dt { color: var(--muted); }
-  .facts dd { margin: 0; }
-  .actions { display: flex; justify-content: flex-end; gap: var(--sp-2); }
+  /* Carnet (Update 2) */
+  .carnet { border: 1px solid var(--border); border-radius: 10px; margin: 6px 0 12px; font: var(--fs-sm)/1.4 var(--font-ui); }
+  .carnet summary { list-style: none; padding: 8px 12px; color: var(--text-2); display: flex; gap: 8px; align-items: center; cursor: pointer; }
+  .carnet summary small { color: var(--muted); margin-left: auto; }
 
-  /* ── Collapsed sidebar ── */
-  .app.collapsed .sb { display: none; }
-  .float-open { position: absolute; top: 9px; left: 12px; z-index: 3; }
+  /* Skin CLI */
+  [data-skin="cli"] .win { --panel: #0b0d0c; --bg: #0f1210; --text: #c9f2d0; --text-2: #9fd2a8; --muted: #5f8a66; --faint: #3d5a42; --border: #1f2a22; --border-strong: #2e4033; --hover: #16201a; --bubble: #16201a; --shadow-sm: none; --shadow: none; --shadow-lg: none; font-family: var(--font-mono); }
+  [data-skin="cli"] .win * { font-family: var(--font-mono) !important; border-radius: 2px !important; }
+  [data-skin="cli"] .row.on { outline: 1px solid var(--text-2); }
+  [data-skin="cli"] .mico { filter: grayscale(1) brightness(.7); }
 
-  /* ── Notebook (agent work, folded) ── */
-  .notebook { border: 1px solid var(--border); border-radius: var(--r); background: var(--elev-2); font-size: var(--fs-sm); margin-bottom: var(--sp-3); }
-  .notebook summary { list-style: none; padding: var(--sp-2) var(--sp-3); display: flex; gap: var(--sp-2); align-items: center; color: var(--text-2); }
-
-  /* ── CLI theme (a mod shipped by default) ── */
-  [data-skin="cli"] { --bg: #0c0f0c; --panel: #0c0f0c; --elev: #0c0f0c; --elev-2: #111611; --bubble: transparent; --text: #c8e6c9; --text-2: #a5d6a7; --muted: #6f8f70; --faint: #3f5a40;
-    --border: #1f2e1f; --border-strong: #2d442d; --accent: #8bd17c; --accent-ink: #0c0f0c; --accent-text: #8bd17c; --accent-soft: rgba(139,209,124,.12); --accent-line: rgba(139,209,124,.4);
-    --font-ui: var(--font-mono); --font-read: var(--font-mono); --font-display: var(--font-mono); --r-xl: 2px; --r-lg: 2px; --r: 2px; --r-sm: 2px; --r-pill: 2px; --shadow: none; --shadow-lg: none; --hover: rgba(139,209,124,.08); --active: rgba(139,209,124,.14); color-scheme: dark; }
-  [data-skin="cli"] .msg.user .b::before { content: '> '; color: var(--accent); }
-  [data-skin="cli"] .msg.user { justify-content: flex-start; }
-  [data-skin="cli"] .brand .dot { background: none; color: var(--accent); border: 1px solid var(--accent); }
-  [data-skin="cli"] .empty h1 { font-size: 22px; }
-  [data-skin="cli"] .row.on { outline: 1px solid var(--accent-line); }
-  [data-skin="cli"] .focus-ring { outline: 1px dashed var(--accent); outline-offset: 2px; }
-
-  /* screen switcher for the review (not part of the UI) */
-  .review { position: fixed; right: 10px; bottom: 10px; display: flex; gap: 4px; z-index: 99; font-size: 11px; }
-  .review a { background: #000; color: #fff; padding: 3px 7px; border-radius: 4px; text-decoration: none; opacity: .5; }
-  .review a:hover { opacity: 1; }
-  .screen { display: none; }
-  .screen.show { display: flex; }
+  .screen { display: none; } .screen.show { display: block; }
+  .nav { position: fixed; right: 8px; bottom: 8px; font: 11px sans-serif; opacity: .5; z-index: 99; }
+  .nav a { margin: 0 3px; color: inherit; }
 </style>
 </head>
 <body>
 
-<!-- ═══════════ 1. Accueil ═══════════ -->
-<div class="app screen" id="home">
-  <aside class="sb" data-sb></aside>
-  <main class="main">
-    <div class="topbar"><span class="sp"></span><button class="pill eph" title="Rien n'est écrit sur le disque, la mémoire n'est pas mise à jour"><svg class="i" data-i="eyeOff" style="width:14px;height:14px"></svg>Éphémère</button></div>
-    <div class="content"><div class="empty">
-      <h1>Bonjour Lulu. On fait quoi ?</h1>
-      <div class="sugg"><button class="pill">Résume un PDF</button><button class="pill">Prépare un exposé</button><button class="pill">Explique-moi un concept</button><button class="pill">Écris un mail</button></div>
-    </div></div>
-    <div class="composer-wrap"><div data-composer="one" data-menu="mode"></div><div class="hint">Fabro tourne sur ton ordinateur. Rien ne part en ligne sans toi.</div></div>
-  </main>
-</div>
+<!-- 1. Nouveau chat, barre déployée -->
+<div class="screen" id="new"><div class="win" data-sb="full" data-active="new">
+  <div class="tb-l" data-tbl></div>
+  <div class="tb-r"><span class="sp"></span><button class="eph" title="Rien n'est écrit sur le disque, la mémoire n'est pas mise à jour"><svg class="i" data-i="eyeOff"></svg>Éphémère</button><div class="wctl" data-wctl></div></div>
+  <aside class="side" data-side></aside>
+  <main class="sheet"><div class="content"><div class="col start">
+    <div class="who"><span class="mico chat xl" data-m="chat"></span><div><h1>Bonjour Lulu.</h1><p>Fabro Chat 1.1 · sur ton ordinateur</p></div></div>
+    <div class="composer">
+      <textarea rows="3" placeholder="Demande ce que tu veux…"></textarea>
+      <div class="cbar" data-cbar="Chat"></div>
+    </div>
+    <div class="below">
+      <div><h6>Reprendre</h6><div class="resume">
+        <button>Plan d'un exposé sur les volcans<small>il y a 2 h</small></button>
+        <button>Budget vacances août<small>hier</small></button>
+        <button>Corriger mon CV<small>lundi</small></button>
+      </div></div>
+      <div class="ideas"><h6>Idées</h6>
+        <button>Résume un PDF</button><button>Explique-moi un concept</button><button>Écris un mail difficile</button>
+      </div>
+    </div>
+    <div class="foot-hint">Tout tourne sur ton ordinateur. Rien ne part en ligne sans toi.</div>
+  </div></div></main>
+</div></div>
 
-<!-- ═══════════ 2. Conversation + menu modèle ═══════════ -->
-<div class="app screen" id="chat">
-  <aside class="sb" data-sb data-active="c1"></aside>
-  <main class="main">
-    <div class="topbar"><span class="title">Plan d'un exposé sur les volcans</span><span class="sp"></span><button class="icon-btn" title="Partager"><svg class="i" data-i="share"></svg></button><button class="icon-btn"><svg class="i" data-i="dots"></svg></button></div>
+<!-- 2. Conversation, barre en rail, menu des modèles -->
+<div class="screen" id="rail"><div class="win" data-sb="rail" data-active="chats">
+  <div class="tb-l" data-tbl></div>
+  <div class="tb-r"><span class="crumb">Plan d'un exposé sur les volcans<small>Chats</small></span><span class="sp"></span><button class="ib"><svg class="i" data-i="share"></svg></button><button class="ib"><svg class="i" data-i="dots"></svg></button><div class="wctl" data-wctl></div></div>
+  <aside class="side" data-side></aside>
+  <main class="sheet">
     <div class="content"><div class="col">
-      <div class="msg user"><div class="b">Fais-moi un plan d'exposé de 10 minutes sur les volcans, niveau 3e.</div></div>
-      <div class="msg">
-        <p><b>1. Qu'est-ce qu'un volcan ?</b> (2 min) — Définition, la chambre magmatique, la cheminée, le cratère.</p>
-        <p><b>2. Deux types d'éruptions</b> (3 min) — Effusive (coulées de lave, Hawaï) et explosive (nuées ardentes, Vésuve). Pourquoi : la viscosité du magma.</p>
-        <p><b>3. Où sont les volcans ?</b> (2 min) — Les limites de plaques, la ceinture de feu du Pacifique<span class="caret"></span></p>
-        <div class="meta"><button class="icon-btn"><svg class="i" data-i="stop"></svg></button><span class="stat">Fabro Chat 1.1 · 38 tok/s</span></div>
+      <div class="msg user"><div class="b">Fais-moi le plan d'un exposé de 10 minutes sur les volcans, niveau 4e.</div></div>
+      <div class="msg"><div class="by"><span class="mico chat" data-m="chat"></span>Fabro Chat 1.1<small>38 tok/s</small></div>
+        <p><b>1. Qu'est-ce qu'un volcan ?</b> (2 min) — magma, chambre magmatique, cheminée, cratère.</p>
+        <p><b>2. Deux types d'éruptions</b> (3 min) — effusives (Hawaï) et explosives (Vésuve, Pinatubo).</p>
+        <p><b>3. Pourquoi ils sont là</b> (2 min) — plaques, dorsales, points chauds<span class="caret"></span></p>
       </div>
     </div></div>
-    <div class="composer-wrap"><div data-composer="multi" data-menu="model"></div></div>
+    <div class="dock"><div class="composer"><textarea rows="1" placeholder="Réponds…"></textarea><div class="cbar" data-cbar="Chat" data-stop></div></div></div>
+    <div class="pop" style="right:calc(50% - 360px + 120px);bottom:66px" data-models></div>
   </main>
-</div>
+</div></div>
 
-<!-- ═══════════ 3. Barre réduite + menu mode + refus Chaton ═══════════ -->
-<div class="app collapsed screen" id="collapsed">
-  <aside class="sb" data-sb></aside>
-  <main class="main">
-    <button class="icon-btn float-open" title="Ouvrir la barre latérale"><svg class="i" data-i="panel"></svg></button>
-    <div class="topbar"><span class="sp"></span><button class="pill eph"><svg class="i" data-i="eyeOff" style="width:14px;height:14px"></svg>Éphémère</button></div>
+<!-- 3. Barre masquée, refus de Chaton -->
+<div class="screen" id="hidden"><div class="win" data-sb="hidden">
+  <div class="tb-l"></div>
+  <div class="tb-r"><button class="ib" title="Afficher la barre latérale"><svg class="i" data-i="panel"></svg></button><button class="ib" title="Nouveau chat"><svg class="i" data-i="edit"></svg></button><span class="crumb">Dépenses du mois</span><span class="sp"></span><div class="wctl" data-wctl></div></div>
+  <aside class="side"></aside>
+  <main class="sheet">
     <div class="content"><div class="col">
       <div class="msg user"><div class="b">Crée-moi un tableur avec mes dépenses du mois.</div></div>
     </div></div>
-    <div class="composer-wrap"><div data-composer="one" data-model="Fabro Chaton 1" data-refuse="1"></div></div>
+    <div class="refuse"><svg class="i" data-i="lock"></svg>Chaton ne crée pas de fichiers.<button class="btn">Passer à Fabro Chat</button></div>
+    <div class="dock"><div class="composer"><textarea rows="1">Crée-moi un tableur avec mes dépenses du mois.</textarea><div class="cbar" data-cbar="Chat" data-model="chaton"></div></div></div>
   </main>
-</div>
+</div></div>
 
-<!-- ═══════════ 4. Réglages › Mes modèles ═══════════ -->
-<div class="app screen" id="settings">
-  <aside class="sb" data-sb data-nav="settings"></aside>
-  <main class="main"><div class="settings">
-    <nav class="snav">
-      <h2>Réglages</h2>
-      <button class="row"><svg class="i" data-i="user"></svg>Mon compte</button>
-      <button class="row on"><svg class="i" data-i="cpu"></svg>Mes modèles</button>
-      <button class="row"><svg class="i" data-i="brain"></svg>Mon Fabro</button>
-      <button class="row"><svg class="i" data-i="chart"></svg>Ressources</button>
-      <button class="row"><svg class="i" data-i="wrench"></svg>Avancé</button>
+<!-- 4. Réglages › Mes modèles -->
+<div class="screen" id="settings"><div class="win" data-sb="rail" data-active="settings">
+  <div class="tb-l" data-tbl></div>
+  <div class="tb-r"><span class="crumb">Réglages</span><span class="sp"></span><div class="wctl" data-wctl></div></div>
+  <aside class="side" data-side></aside>
+  <main class="sheet"><div class="set">
+    <nav><h2>Réglages</h2>
+      <button class="row"><svg class="i" data-i="user"></svg><span>Mon compte</span></button>
+      <button class="row on"><svg class="i" data-i="cpu"></svg><span>Mes modèles</span></button>
+      <button class="row"><svg class="i" data-i="brain"></svg><span>Mon Fabro</span></button>
+      <button class="row"><svg class="i" data-i="chart"></svg><span>Ressources</span></button>
+      <button class="row"><svg class="i" data-i="wrench"></svg><span>Avancé</span></button>
     </nav>
     <div class="sbody">
       <h3>Mes modèles</h3>
-      <p class="lead">Les modèles Fabro sont testés avec Fabro. Réglés pour ton ordinateur au premier lancement.</p>
+      <p class="lead">Testés avec Fabro et réglés pour ton ordinateur au premier lancement.</p>
       <div class="cards">
-        <div class="card"><h4>Fabro Chaton 1</h4><div class="base">Basé sur Gemma 3 1B · Gemma Terms of Use</div><p>Ultra rapide. Discussion, recherche web et images. Pas d'actions sur tes fichiers.</p><div class="foot"><span class="ok">Installé</span> · 0,8 Go · ~95 tok/s</div></div>
-        <div class="card cur"><h4>Fabro Chat 1.1 <span class="tag">par défaut</span></h4><div class="base">Basé sur Gemma 4 E4B · Apache 2.0</div><p>L'équilibre : rapide, comprend les images, fait les tâches courantes.</p><div class="foot"><span class="ok">Installé</span> · 5,0 Go · ~38 tok/s</div></div>
-        <div class="card"><h4>Fabro Guépard 1.1</h4><div class="base">Basé sur gpt-oss-20b · Apache 2.0</div><p>Raisonne avant de répondre. Bon en maths, code et outils.</p><div class="foot">12,1 Go · ~24 tok/s estimés<span class="sp" style="flex:1"></span><button class="btn">Installer</button></div></div>
-        <div class="card"><h4>Fabro Lion 1</h4><div class="base">Basé sur Qwen4-35B-A3B · Apache 2.0</div><p>Le plus capable. Lourd : 21 Go, une partie tourne dans la RAM.</p><div class="foot">21 Go · ~11 tok/s estimés<span class="sp" style="flex:1"></span><button class="btn">Installer</button></div></div>
+        <div class="card"><span class="mico chaton" data-m="chaton"></span><div><h4>Fabro Chaton 1</h4><div class="base">Basé sur Gemma 3 1B · Gemma Terms of Use</div><p>Ultra rapide. Discussion, recherche web et images. Pas d'actions sur tes fichiers.</p><div class="f"><span class="ok">Installé</span>· 0,8 Go · ~95 tok/s</div></div></div>
+        <div class="card cur"><span class="mico chat" data-m="chat"></span><div><h4>Fabro Chat 1.1 <span class="tag">par défaut</span></h4><div class="base">Basé sur Gemma 4 E4B · Apache 2.0</div><p>L'équilibre : rapide, comprend les images, fait les tâches courantes.</p><div class="f"><span class="ok">Installé</span>· 5,0 Go · ~38 tok/s</div></div></div>
+        <div class="card"><span class="mico guepard" data-m="guepard"></span><div><h4>Fabro Guépard 1.1</h4><div class="base">Basé sur gpt-oss-20b · Apache 2.0</div><p>Raisonne avant de répondre. Bon en maths, code et outils.</p><div class="f">12,1 Go · ~24 tok/s estimés<span style="flex:1"></span><button class="btn">Installer</button></div></div></div>
+        <div class="card"><span class="mico lion" data-m="lion"></span><div><h4>Fabro Lion 1</h4><div class="base">Basé sur Qwen4-35B-A3B · Apache 2.0</div><p>Le plus capable. Lourd : une partie tourne dans la RAM.</p><div class="f">21 Go · ~11 tok/s estimés<span style="flex:1"></span><button class="btn">Installer</button></div></div></div>
       </div>
-      <div class="group">
-        <h5>Fenêtre de contexte — Fabro Chat 1.1</h5>
+      <div class="group"><h5>Fenêtre de contexte — Fabro Chat 1.1</h5>
         <div class="slider">
           <div class="top"><span class="val">48 k tokens</span><span style="color:var(--muted);font-size:var(--fs-xs)">≈ 110 pages</span></div>
-          <div class="track">
-            <span class="reco" style="left:22%">recommandé</span>
-            <div class="seg fast" style="width:34%"></div><div class="seg ram" style="width:26%"></div><div class="seg off" style="width:40%"></div>
-            <div class="knob" style="left:30%"></div>
-          </div>
+          <div class="track"><span class="reco" style="left:22%">recommandé</span><div class="seg fast" style="width:34%"></div><div class="seg ram" style="width:26%"></div><div class="seg off" style="width:40%"></div><div class="knob" style="left:30%"></div></div>
           <div class="ticks"><span>8 k</span><span>32 k</span><span>128 k</span><span class="dim">256 k</span><span class="dim">1 M</span></div>
-          <div class="banner warnline"><svg class="i" data-i="warning"></svg><span>Au-delà de 64 k, ça déborde de la carte graphique : ~3,2 Go de RAM en plus, réponses ~40 % plus lentes. Au-delà de 128 k, ce modèle ne sait pas faire (grisé).</span></div>
+          <div class="banner warn"><svg class="i" data-i="warning"></svg><span>Au-delà de 64 k, ça déborde de la carte graphique : ~3,2 Go de RAM en plus, réponses ~40 % plus lentes. Au-delà de 128 k, ce modèle ne sait pas faire (grisé).</span></div>
         </div>
       </div>
-      <div class="group">
-        <h5>Non testés</h5>
-        <div class="banner"><svg class="i" data-i="warning"></svg><span>Ces modèles ne sont pas testés avec Fabro. On ne garantit pas leur comportement (outils, langue, longueur).</span></div>
+      <div class="group"><h5>Non testés</h5>
+        <div class="banner warn"><svg class="i" data-i="warning"></svg><span>Pas testés avec Fabro. On ne garantit pas leur comportement (outils, langue, longueur).</span></div>
         <div class="list">
           <div class="li"><span>Qwen3.5 9B</span><span class="sp"></span><span style="color:var(--muted)">5,7 Go</span><button class="btn">Installer</button></div>
-          <div class="li"><span>Gemma 4 12B</span><span class="sp"></span><span style="color:var(--muted)">7,5 Go</span><button class="btn">Installer</button></div>
           <div class="li"><span>Chercher un modèle sur Hugging Face…</span><span class="sp"></span><svg class="i" data-i="search"></svg></div>
         </div>
       </div>
     </div>
   </div>
-  <div class="scrim" id="lionDialog" style="display:none"><div class="dialog">
-    <h3>Installer Fabro Lion 1 ?</h3>
+  <div class="scrim" data-lion style="display:none"><div class="dialog">
+    <div class="hd"><span class="mico lion" data-m="lion" style="width:40px;height:40px"></span><h3>Installer Fabro Lion 1 ?</h3></div>
     <p>C'est un gros modèle. Sur ton ordinateur, il marchera, mais lentement.</p>
     <dl class="facts"><dt>Taille</dt><dd>21 Go à télécharger</dd><dt>Mémoire</dt><dd>11,4 Go de carte graphique + 9 Go de RAM</dd><dt>Vitesse estimée</dt><dd>~11 mots par seconde (Fabro Chat : ~38)</dd><dt>Disque libre</dt><dd>184 Go</dd></dl>
     <div class="actions"><button class="btn">Annuler</button><button class="btn pri">Installer quand même</button></div>
   </div></div>
   </main>
-</div>
+</div></div>
 
-<!-- ═══════════ 5. Sombre + carnet ═══════════ -->
-<div class="app screen" id="dark" data-theme="dark">
-  <aside class="sb" data-sb data-active="c2"></aside>
-  <main class="main">
-    <div class="topbar"><span class="title">Comparatif des forfaits mobiles</span><span class="sp"></span><button class="icon-btn"><svg class="i" data-i="dots"></svg></button></div>
+<!-- 5. Sombre, barre déployée, carnet -->
+<div class="screen" id="dark"><div class="win" data-sb="full" data-active="chats">
+  <div class="tb-l" data-tbl></div>
+  <div class="tb-r"><span class="crumb">Comparer deux forfaits mobiles<small>Chats</small></span><span class="sp"></span><button class="ib"><svg class="i" data-i="dots"></svg></button><div class="wctl" data-wctl></div></div>
+  <aside class="side" data-side></aside>
+  <main class="sheet">
     <div class="content"><div class="col">
-      <div class="msg user"><div class="b">Compare les forfaits mobiles à moins de 15 € avec au moins 100 Go.</div></div>
-      <div class="msg">
-        <details class="notebook"><summary><svg class="i" data-i="book"></svg>Carnet de travail · 4 étapes · 12 pages lues</summary></details>
-        <p>J'ai trouvé <b>quatre offres</b> qui passent sous 15 € avec 100 Go ou plus. La moins chère est à 9,99 € pendant un an, puis 15,99 €.</p>
-        <div class="meta"><button class="icon-btn"><svg class="i" data-i="copy"></svg></button><button class="icon-btn"><svg class="i" data-i="retry"></svg></button><span class="stat">Agent Basic · 1 min 42 · 6 sources</span></div>
+      <div class="msg user"><div class="b">Compare Free 5G et Bouygues B&You 100 Go pour moi.</div></div>
+      <div class="msg"><div class="by"><span class="mico guepard" data-m="guepard"></span>Fabro Guépard 1.1<small>Agent Basic</small></div>
+        <details class="carnet"><summary><svg class="i" data-i="book"></svg>Carnet de travail<small>4 étapes · 12 sources</small></summary></details>
+        <p>Pour ton usage (environ 40 Go par mois), <b>B&You 100 Go</b> revient moins cher sur un an…</p>
       </div>
     </div></div>
-    <div class="composer-wrap"><div data-composer="one" data-mode="Agent Basic"></div></div>
+    <div class="dock"><div class="composer"><textarea rows="1" placeholder="Réponds…"></textarea><div class="cbar" data-cbar="Agent Basic" data-model="guepard"></div></div></div>
   </main>
-</div>
+</div></div>
 
-<!-- ═══════════ 6. Thème CLI (mod livré) ═══════════ -->
-<div class="app screen" id="cli" data-skin="cli">
-  <aside class="sb" data-sb data-active="c1"></aside>
-  <main class="main">
-    <div class="topbar"><span class="title">fabro — volcans.md</span><span class="sp"></span><span class="pill">Tab / ↑↓ / Entrée</span></div>
-    <div class="content"><div class="col">
-      <div class="msg user"><div class="b">plan exposé volcans, 10 min, niveau 3e</div></div>
-      <div class="msg"><p>1. Qu'est-ce qu'un volcan ? (2 min)<br>2. Deux types d'éruptions (3 min)<br>3. Où sont les volcans ? (2 min)<br>4. Vivre près d'un volcan (2 min)<br>5. Conclusion (1 min)</p>
-      <div class="meta"><span class="stat">fabro-chat-1.1 · 38 tok/s · 1 412 tokens</span></div></div>
-    </div></div>
-    <div class="composer-wrap"><div data-composer="one" class="focus-ring"></div></div>
-  </main>
-</div>
+<!-- 6. Skin CLI -->
+<div class="screen" id="cli"><div class="win" data-sb="rail" data-active="new">
+  <div class="tb-l" data-tbl></div>
+  <div class="tb-r"><span class="crumb">~/fabro · nouveau chat</span><span class="sp"></span><div class="wctl" data-wctl></div></div>
+  <aside class="side" data-side></aside>
+  <main class="sheet"><div class="content"><div class="col start">
+    <div class="who"><span class="mico chat xl" data-m="chat"></span><div><h1>Bonjour Lulu.</h1><p>Fabro Chat 1.1 · Tab pour naviguer, Ctrl K pour chercher</p></div></div>
+    <div class="composer"><textarea rows="3" placeholder="> _"></textarea><div class="cbar" data-cbar="Chat"></div></div>
+  </div></div></main>
+</div></div>
 
-<div class="review">
-  <a href="#home">1 accueil</a><a href="#chat">2 chat</a><a href="#collapsed">3 réduite</a><a href="#settings">4 modèles</a><a href="#lion">4b Lion</a><a href="#dark">5 sombre</a><a href="#cli">6 CLI</a>
-</div>
+<div class="nav"><a href="#new">new</a><a href="#rail">rail</a><a href="#hidden">hidden</a><a href="#settings">settings</a><a href="#lion">lion</a><a href="#dark">dark</a><a href="#cli">cli</a></div>
 
 <script>
-// Static mockup: fills the repeated parts (sidebar, chat bar) and draws the icons from icons-data.js.
-const icon = (n, cls = 'i') => { const d = ICON_DATA[n]; return d ? `<svg class="${cls}" viewBox="${d[0]}">${d[1]}</svg>` : ''; };
-const CONVS = [['c1', 'Plan d\'un exposé sur les volcans'], ['c2', 'Comparatif des forfaits mobiles'], ['c3', 'Recette de crêpes sans œufs'], ['c4', 'Corriger mon mail au proprio'], ['c5', 'Révisions bac : les suites']];
-document.querySelectorAll('[data-sb]').forEach((sb) => {
-  const act = sb.dataset.active, nav = sb.dataset.nav;
-  sb.innerHTML = `
-    <div class="sb-top"><span class="brand"><span class="dot">F</span>Fabro</span><button class="icon-btn" title="Réduire">${icon('panel')}</button></div>
-    <button class="row">${icon('edit')}Nouveau chat<span class="kbd">Ctrl N</span></button>
-    <button class="row">${icon('search')}Recherche<span class="kbd">Ctrl K</span></button>
-    <div class="sec">
-      <button class="row ${act ? 'on' : ''}">${icon('chat')}Chats</button>
-      <button class="row">${icon('folder')}Projets</button>
-      <button class="row">${icon('layers')}Artefacts</button>
-      <button class="row">${icon('puzzle')}Mods</button>
-    </div>
-    <div class="sec"><div class="sec-h">Récents</div>${CONVS.map(([id, t]) => `<button class="row conv ${id === act ? 'on' : ''}"><span>${t}</span></button>`).join('')}</div>
-    <div class="sb-bottom"><button class="acct"><span class="av">L</span><span>Lulu<small>Compte local</small></span><span style="margin-left:auto;color:var(--muted)">${icon('settings')}</span></button></div>`;
+const icon = (n) => { const d = ICON_DATA[n]; return d ? `<svg class="i" viewBox="${d[0]}">${d[1]}</svg>` : `<svg class="i"></svg>`; };
+// Icônes provisoires : têtes de félins simples (à remplacer par les PNG générés).
+const HEADS = {
+  chaton: '<circle cx="12" cy="14" r="6.5"/><path d="M6.6 10.5 7 5l4 4.2zM17.4 10.5 17 5l-4 4.2z"/>',
+  chat: '<ellipse cx="12" cy="13.5" rx="7.5" ry="6.5"/><path d="M5 11 5.2 3.5l5.3 4.8zM19 11l-.2-7.5-5.3 4.8z"/>',
+  guepard: '<ellipse cx="12" cy="13" rx="7.5" ry="7"/><circle cx="6.5" cy="6.5" r="2.6"/><circle cx="17.5" cy="6.5" r="2.6"/>',
+  lion: '<circle cx="12" cy="12" r="10" fill-opacity=".45"/><circle cx="12" cy="12.5" r="6"/>',
+};
+const MODELS = [
+  ['chaton', 'Fabro Chaton 1', 'Ultra rapide · discussion et recherche'],
+  ['chat', 'Fabro Chat 1.1', 'Par défaut · équilibré'],
+  ['guepard', 'Fabro Guépard 1.1', 'Raisonne avant de répondre'],
+  ['lion', 'Fabro Lion 1', 'Le plus capable · lent ici'],
+];
+const NAMES = Object.fromEntries(MODELS.map(m => [m[0], m[1]]));
+const mico = (k, extra = '') => `<span class="mico ${k} ${extra}"><svg viewBox="0 0 24 24">${HEADS[k]}</svg></span>`;
+
+const winCtl = `<span><svg viewBox="0 0 10 10"><path d="M0 5h10"/></svg></span><span><svg viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9"/></svg></span><span><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0 0 10"/></svg></span>`;
+const side = (active) => {
+  const r = (id, ic, label, k = '') => `<button class="row tip ${active === id ? 'on' : ''} ${id === 'new' ? 'new' : ''}" data-tip="${label}">${icon(ic)}<span>${label}</span>${k ? `<span class="k">${k}</span>` : ''}</button>`;
+  const convs = ['Plan d\'un exposé sur les volcans', 'Comparer deux forfaits mobiles', 'Budget vacances août', 'Corriger mon CV', 'Recette sans gluten'];
+  return r('new', 'edit', 'Nouveau chat', 'Ctrl N') + r('search', 'search', 'Recherche', 'Ctrl K') +
+    '<div style="height:8px"></div>' +
+    r('chats', 'chat', 'Chats') + r('projects', 'folder', 'Projets') + r('artifacts', 'layers', 'Artefacts') + r('mods', 'puzzle', 'Mods') +
+    '<div class="sec-h">Récents</div>' + convs.map((c, i) => `<button class="row conv ${active === 'chats' && i === 0 && false ? 'on' : ''}"><span>${c}</span></button>`).join('') +
+    `<div class="bottom">${r('settings', 'settings', 'Réglages')}<button class="acct"><span class="av">L</span><div>Lulu<small>Compte local</small></div></button></div>`;
+};
+const cbar = (mode, model, stop) => `<button class="ib" title="Joindre">${icon('plus')}</button>
+  <button class="chip" title="Mode">${mode}${icon('down')}</button>
+  <span class="sp"></span>
+  <button class="chip" title="Modèle">${mico(model)}${NAMES[model]}${icon('down')}</button>
+  <button class="ib" title="Dicter">${icon('mic')}</button>
+  <button class="send ${stop ? '' : 'off'}">${icon(stop ? 'stop' : 'up')}</button>`;
+
+document.querySelectorAll('.win').forEach(w => {
+  const tbl = w.querySelector('[data-tbl]');
+  if (tbl) tbl.innerHTML = `<div class="brand"><span class="logo">F</span><span>Fabro</span></div><button class="ib collapse" title="Réduire">${icon('panel')}</button>` +
+    (w.dataset.sb === 'rail' ? `<button class="ib" title="Déployer">${icon('panel')}</button>` : '');
+  w.querySelectorAll('[data-wctl]').forEach(e => e.innerHTML = winCtl);
+  w.querySelectorAll('[data-side]').forEach(e => e.innerHTML = side(w.dataset.active));
 });
-document.querySelectorAll('[data-composer]').forEach((c) => {
-  const one = c.dataset.composer === 'one';
-  const model = c.dataset.model || 'Fabro Chat 1.1', mode = c.dataset.mode || 'Chat';
-  const chev = icon('down', 'i chev');
-  const bar = `<button class="icon-btn" title="Ajouter">${icon('plus')}</button><span class="sp"></span>
-    <button class="sel" data-open="model">${model}${chev}</button><button class="sel" data-open="mode">${mode}${chev}</button>
-    <button class="icon-btn" title="Dicter">${icon('mic')}</button><button class="send ${one ? 'off' : ''}">${icon('up')}</button>`;
-  const ta = one ? '<textarea rows="1" placeholder="Demande ce que tu veux"></textarea>' : '<textarea rows="2">Ajoute une partie sur les risques et comment on les surveille, et</textarea>';
-  c.outerHTML = `<div class="composer ${one ? 'one' : ''} ${c.className}">${one ? ta.replace('<textarea', '<button class="icon-btn" title="Ajouter">' + icon('plus') + '</button><textarea') + bar.replace(/^<button class="icon-btn" title="Ajouter">.*?<\/button>/, '') : ta + `<div class="bar">${bar}</div>`}
-    ${c.dataset.refuse ? `<div class="refuse">${icon('lock')}Chaton ne crée pas de fichiers.<button>Passer à Fabro Chat</button></div>` : ''}
-    ${c.dataset.menu === 'model' ? modelMenu() : ''}${c.dataset.menu === 'mode' ? modeMenu() : ''}</div>`;
-});
-function modelMenu() {
-  const m = [['Fabro Chaton 1', 'Ultra rapide · pas d\'actions', 'Gemma 3 1B'], ['Fabro Chat 1.1', 'Rapide et polyvalent', 'Gemma 4 E4B', 1], ['Fabro Guépard 1.1', 'Raisonne avant de répondre', 'gpt-oss-20b'], ['Fabro Lion 1', 'Le plus capable · lent ici', 'Qwen4-35B-A3B']];
-  return `<div class="menu" style="right:120px;bottom:52px">${m.map(([n, d, b, on]) => `<div class="mi ${on ? 'on' : ''}"><span><b>${n}</b><small>${d} · basé sur ${b}</small></span>${on ? `<span class="tick">${icon('check')}</span>` : ''}</div>`).join('')}<hr><div class="mi"><span><b>Non testés…</b><small>Autres modèles installés</small></span></div></div>`;
-}
-function modeMenu() {
-  const m = [['Chat', 'Réponses rapides, une recherche si utile', 1], ['Agent Basic', 'Un plan, tous les outils, 1 à 3 min', 0, 1], ['Agent Ultra', 'Long travail sourcé, jusqu\'à 30 min', 0, 1]];
-  return `<div class="menu" style="right:60px;bottom:48px">${m.map(([n, d, on, soon]) => `<div class="mi ${on ? 'on' : ''} ${soon ? 'dis' : ''}"><span><b>${n}${soon ? '<span class="tag">bientôt</span>' : ''}</b><small>${d}</small></span>${on ? `<span class="tick">${icon('check')}</span>` : ''}</div>`).join('')}</div>`;
-}
-document.querySelectorAll('svg[data-i]').forEach((s) => { const d = ICON_DATA[s.dataset.i]; if (d) { s.setAttribute('viewBox', d[0]); s.innerHTML = d[1]; } });
+document.querySelectorAll('[data-cbar]').forEach(e => e.innerHTML = cbar(e.dataset.cbar, e.dataset.model || 'chat', e.hasAttribute('data-stop')));
+document.querySelectorAll('[data-m]').forEach(e => { e.innerHTML = `<svg viewBox="0 0 24 24">${HEADS[e.dataset.m]}</svg>`; });
+document.querySelectorAll('[data-models]').forEach(e => e.innerHTML =
+  MODELS.map(([k, n, d]) => `<button class="mi ${k === 'chat' ? 'on' : ''}">${mico(k)}<span><b>${n}</b><small>${d}</small></span>${k === 'chat' ? `<span class="ck">${icon('check')}</span>` : ''}</button>`).join('') +
+  `<hr><button class="mi"><span style="width:28px"></span><span><b>Non testés…</b><small>Autres modèles, sans garantie</small></span></button>`);
+document.querySelectorAll('svg.i[data-i]').forEach(s => { const d = ICON_DATA[s.dataset.i]; if (d) { s.setAttribute('viewBox', d[0]); s.innerHTML = d[1]; } });
+
 function show() {
-  let h = location.hash.slice(1) || 'home';
-  const lion = h === 'lion'; if (lion) h = 'settings';
-  document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('show', s.id === h));
-  document.getElementById('lionDialog').style.display = lion ? 'grid' : 'none';
+  let id = (location.hash || '#new').slice(1);
+  document.documentElement.dataset.theme = id === 'dark' ? 'dark' : 'light';
+  if (id === 'cli') document.documentElement.dataset.skin = 'cli'; else delete document.documentElement.dataset.skin;
+  const lion = id === 'lion'; if (lion) id = 'settings';
+  document.querySelectorAll('.screen').forEach(s => s.classList.toggle('show', s.id === id));
+  document.querySelector('[data-lion]').style.display = lion ? 'grid' : 'none';
 }
 addEventListener('hashchange', show); show();
 </script>
