@@ -1,6 +1,6 @@
 {
   "name": "fabro",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Lift off, locally.",
   "main": "src/main/main.js",
   "scripts": {
