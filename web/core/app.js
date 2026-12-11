@@ -12,6 +12,7 @@ const echo = require('./agent/echo');
 const mem = require('./mem');
 const freeze = require('./freeze');
 const llm = require('./agent/llm');
+const design = require('./design');
 const webtools = require('./agent/web');
 require('./firstrun');
 
@@ -196,8 +197,9 @@ function generate(conv, reply, { preset, local, settings, mode, ephemeral, text,
       if (mode === 'basic' || mode === 'ultra') {
         const pbA = conv.project ? require('./projects').promptBlock(conv.project) : '';
         const memo = [pbA, !ephemeral && settings.memory !== false ? mem.promptBlock(ask, 2000) : ''].filter(Boolean).join('\n\n');
+        const dza = settings.artifacts !== false && WANTS_ART.test(text) ? design.promptFor(text) : null;
         const hz = require('./harness'); const cn = require('./connectors'); const bw = require('./browser'); const mtools = [...bw.tools(), ...cn.tools(), ...await hz.mcpTools().catch(() => [])];
-        const st = await echo.run({ port: inst.port, preset, mode, request: text, memory: memo, tools: mtools, callTool: (n, a) => (bw.has(n) ? bw.call(n, a) : cn.has(n) ? cn.call(n, a) : hz.mcpCall(n, a)), writerExtra: settings.artifacts !== false && WANTS_ART.test(text) ? require('./cahier').PROMPT : '', history: conv.messages.slice(0, -2), state, signal: ac.signal, ctxTokens: ctx,
+        const st = await echo.run({ port: inst.port, preset, mode, request: text, memory: memo, tools: mtools, callTool: (n, a) => (bw.has(n) ? bw.call(n, a) : cn.has(n) ? cn.call(n, a) : hz.mcpCall(n, a)), writerExtra: settings.artifacts !== false && WANTS_ART.test(text) ? require('./cahier').PROMPT + (dza ? '\n\n' + dza.text : '') : '', history: conv.messages.slice(0, -2), state, signal: ac.signal, ctxTokens: ctx,
           emit: (d) => {
             if (d.agent) { reply.agent = d.agent; emit({ agent: d.agent }); persist(); }
             if (d.tool) emit({ tool: d.tool });
@@ -205,6 +207,7 @@ function generate(conv, reply, { preset, local, settings, mode, ephemeral, text,
           } });
         reply.content = st.answer || reply.content;
         reply.tokS = st.tokS || null;
+        if (/<artefact\b/i.test(reply.content) && settings.designReview !== false) { const p = await design.polish(reply.content, { port: inst.port, signal: ac.signal, emit, direction: dza && dza.direction, ask: text, complete: llm.complete }); reply.content = p.content; if (p.issues.length) dbg.review = { issues: p.issues, left: p.left }; }
         dbg.calls = st.debug;
         if (!ephemeral && settings.memory !== false) { try { const n = await mem.learn(inst.port, conv.messages[conv.messages.length - 2].content, ac.signal); if (n) emit({ learned: n }); } catch {} }
         emit({ status: 'done', tokS: reply.tokS, final: reply.content });
@@ -217,6 +220,8 @@ function generate(conv, reply, { preset, local, settings, mode, ephemeral, text,
         let sys = '';
         { const sk = require('./harness').skillsFor(ask); if (sk) { sys += '\n\n' + sk.text; dbg.skills = sk.names; } }
         if (!ephemeral && settings.memory !== false) { const mb = mem.promptBlock(ask, preset.size === 'tiny' ? 400 : 1200); if (mb) sys += '\n\n' + mb; }
+        const dz = preset.key !== 'chaton' && settings.artifacts !== false ? design.promptFor(ask) : null;
+        if (dz) { sys += '\n\n' + dz.text; dbg.design = dz.direction.id; }
         if (NEEDS_WEB.test(ask) && (preset.tools === '*' || (preset.tools || []).includes('web_search'))) {
           emit({ status: 'searching' });
           try {
@@ -253,6 +258,7 @@ function generate(conv, reply, { preset, local, settings, mode, ephemeral, text,
           onThink: (t) => emit({ thinking: t }), onTok: (t) => { reply.content += t; emit({ tok: t }); } });
         if (reply.sources && /\[\d\]/.test(reply.content)) { const add = '\n\n**Sources**\n' + reply.sources.map((x, i) => `${i + 1}. [${x.title}](${x.url})`).join('\n'); reply.content += add; emit({ tok: add }); }
         reply.tokS = r.tokS; dbg.promptTokens = r.promptTokens; dbg.tokens = r.tokens;
+        if (/<artefact\b/i.test(reply.content) && settings.designReview !== false) { const p = await design.polish(reply.content, { port: inst.port, signal: ac.signal, emit, direction: dz && dz.direction, ask, complete: llm.complete, maxTokens: Math.max(3000, preset.maxTokens || 0) }); reply.content = p.content; if (p.issues.length) dbg.review = { issues: p.issues, left: p.left }; }
         emit({ status: 'done', tokS: reply.tokS });
         // Learned rule: proposed under the reply, kept only on a click.
         if (preset.key !== 'chaton') { const rule = await require('./rules').propose(inst.port, conv, ac.signal).catch(() => null); if (rule) { reply.rule = { text: rule }; emit({ rule: reply.rule }); } }

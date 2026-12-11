@@ -1,0 +1,16 @@
+[
+ {"id":"c1","mode":"chat","prompt":"Explique simplement pourquoi le ciel est bleu, en 4 phrases au plus."},
+ {"id":"c2","mode":"chat","prompt":"Un train part à 14 h 10 et roule 2 h 55 min. Il a 25 min de retard. À quelle heure arrive-t-il ? Donne juste le calcul et l'heure."},
+ {"id":"c3","mode":"chat","prompt":"Écris un mail court et poli à ma proprio pour signaler une fuite sous l'évier depuis 3 jours. Je m'appelle Lulu."},
+ {"id":"c4","mode":"chat","prompt":"Résume ce texte en 3 points :\nLe conseil municipal a voté mardi le budget 2027. Les dépenses de voirie augmentent de 12 %, principalement pour refaire la rue des Lilas et la place du marché. La cantine scolaire passe au bio à 60 % dès septembre, pour un surcoût de 40 000 euros financé par une baisse des frais de réception. L'opposition a voté contre, jugeant la hausse des impôts locaux de 2 % injustifiée."},
+ {"id":"c5","mode":"chat","prompt":"Écris une fonction Python qui renvoie les mots les plus fréquents d'un texte (les 5 premiers), sans librairie externe, avec un exemple d'appel."},
+ {"id":"c6","mode":"chat","prompt":"Fais-moi une page de tirage aléatoire de mots pour ma classe : je colle une liste de mots, un bouton tire un mot au hasard."},
+ {"id":"c7","mode":"chat","prompt":"Fais un tableau de mes dépenses du mois : loyer 650, courses 320, transport 75, abonnement téléphone 15, sorties 90. Ajoute le total."},
+ {"id":"c8","mode":"chat","prompt":"Quelle est la capitale de l'Australie ? Réponds en une phrase."},
+ {"id":"a1","mode":"basic","prompt":"Quelle est la population actuelle de la ville de Lyon ? Donne le chiffre le plus récent avec sa source."},
+ {"id":"a2","mode":"basic","prompt":"Compare les prix et l'autonomie de deux vélos électriques urbains populaires en France en 2026. Fais un petit tableau sourcé."},
+ {"id":"a3","mode":"basic","prompt":"Va sur fr.wikipedia.org, cherche « Ada Lovelace » avec le moteur de recherche du site, et dis-moi en quelle année elle est née et pourquoi elle est connue."},
+ {"id":"a4","mode":"basic","prompt":"Prépare-moi une fiche de révision sur la Révolution française (dates clés, causes, conséquences) en document."},
+ {"id":"a5","mode":"basic","prompt":"Quelles sont les nouveautés de la dernière version stable de Python ? Cite tes sources."},
+ {"id":"a6","mode":"basic","prompt":"Je veux partir 3 jours à Lisbonne en avril avec un petit budget. Fais-moi un programme jour par jour avec une estimation des coûts."}
+]

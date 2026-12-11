@@ -1,0 +1,1 @@
+(async () => { await new Promise((r) => setTimeout(r, 2500)); const p = await fabro.host('sys.paths'); await fabro.tauri.core.invoke('ui_shot', { name: 'log:' + JSON.stringify(p) }); await fabro.tauri.core.invoke('ui_shot', { name: 'end' }); })();
