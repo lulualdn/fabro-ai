@@ -11,7 +11,7 @@ use std::time::Duration;
 
 static STATE: Mutex<Option<Value>> = Mutex::new(None);
 
-fn root() -> PathBuf { crate::places::env_root().unwrap_or_else(paths::shared_dir).join("engines").join("strata") }
+fn root() -> PathBuf { crate::places::engine_root("strata") }
 fn meta_file() -> PathBuf { root().join("meta.json") }
 fn read_meta() -> Option<Value> { std::fs::read_to_string(meta_file()).ok().and_then(|s| serde_json::from_str(&s).ok()) }
 fn set(v: Value) { *STATE.lock() = Some(v); }
@@ -21,6 +21,19 @@ pub fn call(f: &str, _a: &Value) -> Result<Value, String> {
         "meta" => Ok(read_meta().unwrap_or(Value::Null)),
         "progress" => Ok(STATE.lock().clone().unwrap_or(Value::Null)),
         "install" => { let r = install(); if let Err(e) = &r { set(json!({ "status": "error", "error": e })); } r }
+        // Where Strata keeps the models it downloads (--data-dir). The folder comes from the picker (granted).
+        "setData" => {
+            let mut m = read_meta().ok_or("Strata n'est pas installé.")?;
+            let from = m["dataDir"].as_str().map(PathBuf::from).unwrap_or_else(|| root().join("data"));
+            let to = match _a["path"].as_str().filter(|s| !s.is_empty()) {
+                Some(p) => { if crate::host::fs::check(p).is_err() { return Err("Choisis le dossier avec le bouton Changer.".into()); } PathBuf::from(p).join("strata-data") }
+                None => root().join("data"),
+            };
+            if paths::normalize(&from) != paths::normalize(&to) { crate::places::move_dir(&from, &to)?; }
+            m["dataDir"] = json!(to);
+            std::fs::write(meta_file(), serde_json::to_vec_pretty(&m).unwrap_or_default()).map_err(|e| e.to_string())?;
+            Ok(m)
+        }
         _ => Err(format!("unknown strata op {f}")),
     }
 }
@@ -126,9 +139,10 @@ fn install() -> Result<Value, String> {
     }
     // older versions: keep only this one
     for e in std::fs::read_dir(root()).map_err(|e| e.to_string())?.flatten() {
-        if e.path().is_dir() && e.file_name().to_string_lossy() != version { let _ = std::fs::remove_dir_all(e.path()); }
+        if e.path().is_dir() && e.file_name().to_string_lossy() != version && e.file_name() != "data" { let _ = std::fs::remove_dir_all(e.path()); }
     }
-    let m = json!({ "version": version, "tag": tag, "bin": bin, "dir": dir, "dataDir": root().join("data"), "installedAt": std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0) });
+    let data = read_meta().and_then(|o| o["dataDir"].as_str().map(PathBuf::from)).unwrap_or_else(|| root().join("data"));
+    let m = json!({ "version": version, "tag": tag, "bin": bin, "dir": dir, "dataDir": data, "installedAt": std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0) });
     std::fs::write(meta_file(), serde_json::to_vec_pretty(&m).unwrap_or_default()).map_err(|e| e.to_string())?;
     set(json!({ "status": "ready" }));
     Ok(m)

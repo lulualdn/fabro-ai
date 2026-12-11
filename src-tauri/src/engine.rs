@@ -172,7 +172,7 @@ pub fn bin_env(cmd: &mut Command, bin: &Path, dir: &Path) {
     cmd.current_dir(bdir);
     #[cfg(windows)] { use std::os::windows::process::CommandExt; cmd.creation_flags(0x0800_0000); }
 }
-fn run_bin(bin: &Path, dir: &Path, args: &[&str], timeout: Duration) -> (bool, String) {
+pub fn run_bin(bin: &Path, dir: &Path, args: &[&str], timeout: Duration) -> (bool, String) {
     let mut c = Command::new(bin);
     c.args(args).stdout(Stdio::piped()).stderr(Stdio::piped()).stdin(Stdio::null());
     bin_env(&mut c, bin, dir);
@@ -290,8 +290,10 @@ fn set_priority(pid: u32, level: &str) {
     }
 }
 
-fn spawn(key: &str, name: &str, args: &[String], port: u16, priority: &str) -> Result<Value, String> {
-    let meta = read_meta().ok_or("NOT_INSTALLED: engine not installed")?;
+/// llama.cpp, or ik_llama.cpp (same server API and flags family) when flavor is "ik".
+fn meta_for(flavor: &str) -> Option<Value> { if flavor == "ik" { crate::alt::read_meta("ik") } else { read_meta() } }
+fn spawn(key: &str, name: &str, args: &[String], port: u16, priority: &str, flavor: &str) -> Result<Value, String> {
+    let meta = meta_for(flavor).ok_or("NOT_INSTALLED: engine not installed")?;
     let bin = PathBuf::from(meta["bin"].as_str().unwrap_or(""));
     let dir = PathBuf::from(meta["dir"].as_str().unwrap_or(""));
     let mut c = Command::new(&bin);
@@ -357,9 +359,9 @@ pub fn stop(key: &str) {
 }
 pub fn stop_all() { let keys: Vec<String> = INST.lock().keys().cloned().collect(); for k in keys { stop(&k); } }
 
-fn help_text() -> Result<String, String> {
+fn help_text(flavor: &str) -> Result<String, String> {
     static CACHE: Lazy<Mutex<HashMap<String, String>>> = Lazy::new(|| Mutex::new(HashMap::new()));
-    let meta = read_meta().ok_or("NOT_INSTALLED")?;
+    let meta = meta_for(flavor).ok_or("NOT_INSTALLED")?;
     let bin = meta["bin"].as_str().unwrap_or("").to_string();
     if let Some(t) = CACHE.lock().get(&bin) { return Ok(t.clone()); }
     let (_, out) = run_bin(Path::new(&bin), Path::new(meta["dir"].as_str().unwrap_or("")), &["--help"], Duration::from_secs(20));
@@ -372,7 +374,7 @@ fn err(e: EngErr) -> String { serde_json::to_string(&json!({ "code": e.code, "me
 
 pub fn call(f: &str, a: &Value) -> Result<Value, String> {
     match f {
-        "meta" => Ok(read_meta().unwrap_or(Value::Null)),
+        "meta" => Ok(meta_for(a["flavor"].as_str().unwrap_or("")).unwrap_or(Value::Null)),
         "status" => {
             let mut s = STATE.lock().clone();
             s["instances"] = json!(INST.lock().iter().map(|(k, i)| json!({ "key": k, "name": i.name, "port": i.port, "pid": i.child.lock().id(), "upMs": i.started.elapsed().as_millis() as u64 })).collect::<Vec<_>>());
@@ -389,9 +391,9 @@ pub fn call(f: &str, a: &Value) -> Result<Value, String> {
             let b = builds.iter().find(|b| m["build"] == b.id).or(builds.first());
             Ok(json!(b.map(|b| b.tag.clone())))
         }
-        "help" => Ok(json!(help_text()?)),
+        "help" => Ok(json!(help_text(a["flavor"].as_str().unwrap_or(""))?)),
         "freePort" => Ok(json!(free_port())),
-        "spawn" => spawn(a["key"].as_str().ok_or("missing key")?, a["name"].as_str().unwrap_or("model"), &strs(&a["args"]), a["port"].as_u64().unwrap_or(0) as u16, a["priority"].as_str().unwrap_or("below")),
+        "spawn" => spawn(a["key"].as_str().ok_or("missing key")?, a["name"].as_str().unwrap_or("model"), &strs(&a["args"]), a["port"].as_u64().unwrap_or(0) as u16, a["priority"].as_str().unwrap_or("below"), a["flavor"].as_str().unwrap_or("")),
         "wait" => wait_ready(a["key"].as_str().unwrap_or(""), Duration::from_millis(a["timeoutMs"].as_u64().unwrap_or(300_000)))
             .map_err(|(c, d)| serde_json::to_string(&json!({ "code": c, "detail": d })).unwrap()),
         "alive" => Ok(json!(INST.lock().get(a["key"].as_str().unwrap_or("")).map(|i| matches!(i.child.lock().try_wait(), Ok(None))).unwrap_or(false))),

@@ -1,4 +1,6 @@
+mod alt;
 mod api;
+mod tabby;
 mod places;
 mod relay;
 mod searxng;
@@ -62,6 +64,6 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building Fabro")
         .run(|_app, ev| {
-            if let tauri::RunEvent::Exit = ev { host::proc::kill_all(); searxng::stop(); engine::stop_all(); db::close_all(); }
+            if let tauri::RunEvent::Exit = ev { host::proc::kill_all(); searxng::stop(); tabby::stop(); engine::stop_all(); db::close_all(); }
         });
 }

@@ -38,6 +38,8 @@ pub fn dispatch(body: &[u8]) -> Value {
         Some(("places", f)) => crate::places::call(f, a),
         Some(("searx", f)) => crate::searxng::call(f, a),
         Some(("strata", f)) => crate::strata::call(f, a),
+        Some(("alt", f)) => crate::alt::call(f, a),
+        Some(("tabby", f)) => crate::tabby::call(f, a),
         _ => Err(format!("unknown op {op}")),
     };
     match res {

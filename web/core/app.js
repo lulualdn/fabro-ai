@@ -69,6 +69,8 @@ function withCfg(p, settings = store.getSettings()) {
   if (c.moeCpu && c.moeCpu !== 'auto') eng.cpuMoe = c.moeCpu === 'all' ? 'on' : 'off';
   if (c.mlock) eng.mlock = true;
   if (c.args) eng.extraArgs = c.args;
+  if (c.engine === 'ik') eng.engine = 'ik';
+  if (c.draft) eng.draft = String(c.draft);
   q.engineOpts = eng;
   // Lion can run on Strata (bêta): same GGUF, Strata spreads it over the card, the RAM and the SSD.
   if (p.strata && c.engine === 'strata') q.ext = { engine: 'strata', pick: { fabro: 'lion' } };
@@ -107,11 +109,11 @@ async function fabroModels() {
       ramGB: +Math.max(0, p.sizeGB - (specs.gpuBudgetGB || 0)).toFixed(1) };
   });
 }
-async function install(key) {
+async function install(key, library) {
   const p = byKey(key); if (!p) throw new Error('Modèle inconnu');
   const r = await models.repoFiles(p.repo);
   const f = r.files.find((x) => x.quant === p.quant) || r.files.find((x) => x.file === r.preferred);
-  return models.download({ repo: p.repo, file: f.file, catalogId: 'fabro-' + p.key });
+  return models.download({ repo: p.repo, file: f.file, catalogId: 'fabro-' + p.key, library });
 }
 async function freeDisk() {
   try { const s = require('fs').statfsSync(path.join(require('./paths').sharedDir())); return Math.round(s.bavail * s.bsize / 1e9); } catch { return null; }
@@ -311,12 +313,12 @@ H('engines:start', async (id) => { await require('./engines-ext').B[id].start();
 H('models:others', async (force) => { await init(); await scanOthers(force); return otherModels(); });
 H('models:search', async (q) => { await init(); return (await models.searchRich(String(q || '').slice(0, 80), { limit: 12 })).filter((m) => !m.gated && !/asr|embed|rerank|guard|tts|whisper|mmproj|vision-encoder/i.test(m.repo)).map((m) => ({ repo: m.repo, downloads: m.downloads })); });
 // Any GGUF repo from Hugging Face: the quant the catalog prefers for this computer.
-H('models:installRepo', async (repo) => {
+H('models:installRepo', async (repo, library) => {
   await init();
   const r = await models.repoFiles(repo);
   const f = r.files.find((x) => x.file === r.preferred) || r.files[0];
   if (!f) throw new Error('Pas de fichier GGUF utilisable dans ce dépôt.');
-  return models.download({ repo, file: f.file });
+  return models.download({ repo, file: f.file, library });
 });
 H('agent:resume', (id) => resume(id));
 H('mem:list', async () => { await init(); return { cats: mem.CATS, items: mem.list() }; });
@@ -324,11 +326,12 @@ H('mem:add', async (t, c) => { await init(); return mem.add(t, c, 'dit'); });
 H('mem:update', async (id, p) => { await init(); return mem.update(id, p); });
 H('mem:delete', async (id) => { await init(); return mem.remove(id); });
 H('conv:export', async (id, anon = true) => { await init(); return require('./export').save(id, { anon }); });
+H('conv:truncate', async (id, i) => { await init(); const c = db.getConversation(id); if (c && i >= 0) { c.messages = c.messages.slice(0, i); db.saveConversation(c); } return true; });
 H('conv:rate', async (id, i, v) => { await init(); const c = db.getConversation(id); if (c && c.messages[i]) { c.messages[i].rate = v; db.saveConversation(c); } return true; });
 H('feedback:send', async (o) => { await init(); return require('./feedback').send(o); });
 H('app:init', async () => { await init(); return { settings: store.getSettings(), presets: PRESETS }; });
 H('models:fabro', async () => { await init(); return fabroModels(); });
-H('models:install', async (key) => { await init(); return install(key); });
+H('models:install', async (key, library) => { await init(); return install(key, library); });
 H('models:disk', freeDisk);
 // Emplacements : bibliothèques de modèles (un dossier choisi dans le sélecteur natif, déjà autorisé côté Rust),
 // déplacement d'un modèle, environnements et dossiers contrôlés (places.rs).
@@ -367,7 +370,7 @@ async function withEngine(fn) {
   engine.acquire(inst);
   try { return await fn(inst.port); } finally { engine.release(inst); }
 }
-require('./connectors').init();
+require('./connectors').init(); require('./engines-alt').init();
 require('./cloud').init();
 require('./projects').init({ init, withEngine });
 require('./harness').init({ send, presetOf, withCfg, localFor, PRESETS, onDone, otherModels: async () => { await scanOthers(); return otherModels(); } });

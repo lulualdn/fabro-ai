@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
 #[derive(Default, Clone)]
-struct Places { grants: Vec<Value>, env: Option<PathBuf>, output: Option<PathBuf> }
+struct Places { grants: Vec<Value>, env: Option<PathBuf>, output: Option<PathBuf>, engines: serde_json::Map<String, Value> }
 
 static P: Lazy<RwLock<Places>> = Lazy::new(|| RwLock::new(load()));
 
@@ -18,11 +18,11 @@ fn file() -> PathBuf { paths::shared_dir().join("places.json") }
 fn load() -> Places {
     let v: Value = std::fs::read_to_string(file()).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or(json!({}));
     let pb = |k: &str| v[k].as_str().filter(|s| !s.is_empty()).map(PathBuf::from);
-    Places { grants: v["grants"].as_array().cloned().unwrap_or_default(), env: pb("env"), output: pb("output") }
+    Places { grants: v["grants"].as_array().cloned().unwrap_or_default(), env: pb("env"), output: pb("output"), engines: v["engines"].as_object().cloned().unwrap_or_default() }
 }
 
 fn save(p: &Places) -> Result<(), String> {
-    let v = json!({ "grants": p.grants, "env": p.env, "output": p.output });
+    let v = json!({ "grants": p.grants, "env": p.env, "output": p.output, "engines": p.engines });
     std::fs::create_dir_all(paths::shared_dir()).map_err(|e| e.to_string())?;
     let tmp = file().with_extension("tmp");
     std::fs::write(&tmp, serde_json::to_vec_pretty(&v).unwrap()).map_err(|e| e.to_string())?;
@@ -35,11 +35,43 @@ pub fn init() {
     for g in &p.grants { if let Some(s) = g["path"].as_str() { fs::grant(PathBuf::from(s)); } }
     if let Some(e) = &p.env { fs::grant(e.clone()); }
     if let Some(o) = &p.output { fs::grant(o.clone()); }
+    for v in p.engines.values() { if let Some(s) = v.as_str() { fs::grant(PathBuf::from(s)); } }
 }
 
 /// Root of the environments (Python for SearXNG, Strata). Default: the shared data folder.
 pub fn env_root() -> Option<PathBuf> { P.read().env.clone() }
 pub fn output_dir() -> Option<PathBuf> { P.read().output.clone() }
+/// Engines installed by Fabro besides llama.cpp (strata, ik, tabby): a folder chosen for this one engine,
+/// else <environments>/engines/<name>.
+pub const ENGINES: [&str; 3] = ["strata", "ik", "tabby"];
+pub fn engine_custom(name: &str) -> Option<PathBuf> { P.read().engines.get(name).and_then(|v| v.as_str()).map(PathBuf::from) }
+pub fn engine_root(name: &str) -> PathBuf {
+    engine_custom(name).unwrap_or_else(|| env_root().unwrap_or_else(paths::shared_dir).join("engines").join(name))
+}
+/// Moves an engine to a folder chosen in the picker (purpose "env"), or back to the default (None).
+/// Absolute paths in its meta.json follow.
+pub fn set_engine_dir(name: &str, to: Option<PathBuf>) -> Result<Value, String> {
+    if !ENGINES.contains(&name) { return Err("Moteur inconnu.".into()); }
+    let from = engine_root(name);
+    let target = match &to {
+        Some(t) => { if fs::check(&t.to_string_lossy()).is_err() { return Err("Choisis le dossier avec le bouton Changer.".into()); } t.join(name) }
+        None => env_root().unwrap_or_else(paths::shared_dir).join("engines").join(name),
+    };
+    if paths::normalize(&from) != paths::normalize(&target) {
+        move_dir(&from, &target)?;
+        rewrite_meta(&target.join("meta.json"), &from, &target);
+    }
+    let mut p = P.write();
+    match to { Some(_) => { p.engines.insert(name.into(), json!(target)); } None => { p.engines.remove(name); } }
+    save(&p)?; drop(p);
+    Ok(view())
+}
+pub fn rewrite_meta(mf: &Path, a: &Path, b: &Path) {
+    if let Ok(s) = std::fs::read_to_string(mf) {
+        let esc = |p: &Path| serde_json::to_string(&p.to_string_lossy()).unwrap_or_default().trim_matches('"').to_string();
+        let _ = std::fs::write(mf, s.replace(&esc(a), &esc(b)));
+    }
+}
 
 /// Folders that would give access to too much: a drive root, the home folder itself.
 fn too_wide(p: &Path) -> bool {
@@ -99,7 +131,13 @@ pub fn move_dir(a: &Path, b: &Path) -> Result<(), String> {
 }
 
 /// Environments: <root>/deps (Python + SearXNG) and <root>/engines/strata.
-fn env_parts(root: &Path) -> [(PathBuf, &'static str); 2] { [(root.join("deps"), "deps"), (root.join("engines").join("strata"), "engines/strata")] }
+fn env_parts(root: &Path) -> Vec<(PathBuf, &'static str)> {
+    let mut v = vec![(root.join("deps"), "deps")];
+    for (n, rel) in [("strata", "engines/strata"), ("ik", "engines/ik"), ("tabby", "engines/tabby")] {
+        if engine_custom(n).is_none() { v.push((root.join("engines").join(n), rel)); }
+    }
+    v
+}
 
 fn dir_size(p: &Path) -> u64 {
     let Ok(rd) = std::fs::read_dir(p) else { return 0 };
@@ -117,14 +155,8 @@ fn set_env(to: Option<PathBuf>) -> Result<Value, String> {
     crate::searxng::stop();
     for ((a, rel), (b, _)) in env_parts(&from).into_iter().zip(env_parts(&target)) {
         move_dir(&a, &b).map_err(|e| format!("{rel} : {e}"))?;
-        if rel == "engines/strata" {
-            // meta.json keeps absolute paths: point them to the new place
-            let mf = b.join("meta.json");
-            if let Ok(s) = std::fs::read_to_string(&mf) {
-                let esc = |p: &Path| serde_json::to_string(&p.to_string_lossy()).unwrap_or_default().trim_matches('"').to_string();
-                let _ = std::fs::write(&mf, s.replace(&esc(&a), &esc(&b)));
-            }
-        }
+        // meta.json keeps absolute paths: point them to the new place
+        if rel.starts_with("engines/") { rewrite_meta(&b.join("meta.json"), &a, &b); }
     }
     let mut p = P.write();
     p.env = to;
@@ -142,12 +174,14 @@ fn view() -> Value {
         "envSize": env_parts(&env).iter().map(|(d, _)| dir_size(d)).sum::<u64>(),
         "output": paths::output_dir(), "outputCustom": p.output.is_some(),
         "grants": p.grants,
+        "engines": ENGINES.iter().map(|n| { let d = engine_root(n); json!({ "name": n, "path": d, "custom": engine_custom(n).is_some(), "size": dir_size(&d) }) }).collect::<Vec<_>>(),
     })
 }
 
 pub fn call(f: &str, a: &Value) -> Result<Value, String> {
     match f {
         "get" => Ok(view()),
+        "setEngine" => set_engine_dir(a["name"].as_str().unwrap_or(""), a["path"].as_str().filter(|s| !s.is_empty()).map(PathBuf::from)),
         "setEnv" => set_env(a["path"].as_str().filter(|s| !s.is_empty()).map(PathBuf::from)),
         "resetOutput" => { let mut p = P.write(); p.output = None; save(&p)?; drop(p); Ok(view()) }
         "setGrant" => {

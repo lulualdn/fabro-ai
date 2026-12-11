@@ -86,6 +86,28 @@ const B = {
   },
 };
 
+// ExLlamaV3 (TabbyAPI, NVIDIA): EXL3 model folders kept in the model libraries (<lib>/exl3/…). Fabro starts
+// TabbyAPI on the chosen one when a chat needs it (tabby.rs). Listed even when stopped.
+B.exl3 = {
+  id: 'exl3', name: 'ExLlamaV3', prefix: 'e3:', always: true, internal: true,
+  st: () => self.host.call('tabby.status', {}),
+  async find() { return (await this.st()).installed ? 'tabby' : null; },
+  async running() { try { return !!(await this.st()).running; } catch { return false; } },
+  port_() { return this._port; },
+  libs: async () => (await require('./models').librariesView()).map((l) => l.path),
+  async models() {
+    if (!(await this.find())) return [];
+    const list = await self.host.call('tabby.list', { libraries: await this.libs() });
+    return list.map((m) => ({ id: m.path, name: (m.repo ? String(m.repo).split('/')[1] : m.name) + (m.rev && m.rev !== 'main' ? ' ' + m.rev : ''), sizeGB: +((m.size || 0) / 1e9).toFixed(1), ctx: 32768 }));
+  },
+  async ensure(model) {
+    const c = ((store.getSettings().engines || {}).exl3Opts || {})[model] || {};
+    const r = await self.host.call('tabby.start', { model, ctx: c.ctx || 16384, cacheMode: c.cache || 'Q8', cpuMoeLayers: c.cpuMoe || 0 });
+    this._port = r.port;
+  },
+  async stop() { await self.host.call('tabby.stop', {}); },
+};
+
 // What the Réglages page shows.
 async function status() {
   const specs = await require('./system').getSpecs().catch(() => ({}));
@@ -104,7 +126,7 @@ async function status() {
 async function models() {
   const out = [];
   for (const b of Object.values(B)) {
-    if (!cfg()[b.id] || !(await b.running())) continue;
+    if (!b.always && (!cfg()[b.id] || !(await b.running()))) continue;
     try { for (const m of await b.models()) out.push({ key: b.prefix + m.id, name: m.name, source: b.name + (b.beta ? ' (bêta)' : ''), sizeGB: m.sizeGB, nativeCtx: m.ctx, untested: true, ext: { engine: b.id, model: m.id } }); }
     catch (e) { console.warn(b.id, e.message); }
   }
@@ -114,6 +136,7 @@ async function models() {
 // The endpoint llm.complete() talks to for an external model.
 async function endpoint(ext) {
   const b = B[ext.engine]; if (!b) throw new Error('Moteur inconnu');
+  if (b.ensure) { await b.ensure(ext.model); return { base: `http://127.0.0.1:${await relay()}/${b.port_()}/v1`, model: require('path').basename(ext.model) }; }
   if (!(await b.running())) { if (ext.pick) await b.launch(ext.pick, (l) => self.ui('engines', { id: b.id, line: l })); else await b.start(); for (let i = 0; i < 60 && !(await b.running()); i++) await new Promise((r) => setTimeout(r, 1000)); }
   if (!(await b.running())) throw new Error(`${b.name} ne répond pas.`);
   let model = ext.model;

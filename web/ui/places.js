@@ -23,7 +23,9 @@
       <button class="btn" data-pl="grant-remove" data-path="${esc(g.path)}">Retirer</button></div>`;
     return h.head('Emplacements', 'Choisis où Fabro range tes modèles, ses environnements et ce que l\'IA a le droit de lire.')
       + h.group('Dossiers des modèles', `<div class="list">${libs.map(libRow).join('')}</div>
-        <div class="row-b"><button class="btn" data-pl="lib-add">${h.ic('plus')}Ajouter un dossier</button><span class="meta">Les nouveaux modèles vont dans le dossier par défaut.</span></div>`)
+        <div class="row-b"><button class="btn" data-pl="lib-add">${h.ic('plus')}Ajouter un dossier</button><span class="meta">Les nouveaux modèles vont dans le dossier par défaut.</span></div>
+        <div class="list"><label class="li sw"><span>Demander le dossier à chaque téléchargement</span><span class="sp"></span><input type="checkbox" data-k="askLibrary" ${(C.S.settings || {}).askLibrary === false ? '' : 'checked'}><i class="tg"></i></label></div>
+        <p class="meta">Les moteurs (ik_llama.cpp, ExLlamaV3, Strata) se déplacent dans Modèles › Moteurs.</p>`)
       + h.group('Modèle par modèle', (p.models || []).length ? `<div class="list">${p.models.map(modelRow).join('')}</div>` : '<p class="meta">Aucun modèle téléchargé par Fabro.</p>')
       + h.group('Dossiers contrôlés', `<p class="meta">L'IA peut lire ces dossiers en mode Agent, et y écrire si tu coches Modification. Rien d'autre sur ton disque.</p>
         ${grants.length ? `<div class="list">${grants.map(gRow).join('')}</div>` : ''}

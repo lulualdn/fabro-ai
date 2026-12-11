@@ -167,11 +167,11 @@
   }
   const pulse = (st) => { pulseState = st; if (window.FabroPulse) window.FabroPulse.set(st); };
   function msgHtml(m, i) {
-    if (m.role === 'user') return `<div class="msg user">${m.files && m.files.length ? `<div class="files">${m.files.map((f) => `<span class="fchip">${icon('file') || icon('doc')}<span>${esc(f.name)}</span></span>`).join('')}</div>` : ''}<div class="b">${esc(m.content).replace(/\n/g, '<br>')}</div></div>`;
+    if (m.role === 'user') return `<div class="msg user">${m.files && m.files.length ? `<div class="files">${m.files.map((f) => `<span class="fchip">${icon('file') || icon('doc')}<span>${esc(f.name)}</span></span>`).join('')}</div>` : ''}<div class="b">${esc(m.content).replace(/\n/g, '<br>')}</div>${m.content ? `<div class="meta"><button class="ib" data-act="copy" data-i="${i}" title="Copier">${icon('copy')}</button><button class="ib" data-act="edit" data-i="${i}" title="Modifier">${icon('edit') || icon('pencil')}</button></div>` : ''}</div>`;
     const p = preset(m.model || S.model);
     return `<div class="msg" data-i="${i}"><div class="by">${mico(p.key)}${esc(p.name)}<small>${m.tokS ? m.tokS + ' tok/s' : ''}</small></div>
       ${m.agent ? agentBlock(m) : ''}<div class="md">${mdMsg(m)}${m.error ? `<p class="err">${esc(errText(m.error))}</p>` : ''}${m.stopped ? '<p style="color:var(--faint);font-size:var(--fs-sm)">Arrêté.</p>' : ''}</div>
-      ${!m.content ? '' : `<div class="meta"><button class="ib" data-act="copy" data-i="${i}" title="Copier">${icon('copy')}</button>
+      ${!m.content ? '' : `<div class="meta"><button class="ib" data-act="copy" data-i="${i}" title="Copier">${icon('copy')}</button><button class="ib" data-act="regen" data-i="${i}" title="Régénérer">${icon('refresh') || icon('redo')}</button>
         <button class="ib rate ${m.rate === 1 ? 'on' : ''}" data-act="rate" data-v="1" data-i="${i}" title="Bonne réponse">+</button><button class="ib rate ${m.rate === -1 ? 'on' : ''}" data-act="rate" data-v="-1" data-i="${i}" title="Mauvaise réponse">−</button>
         ${S.settings.debug && m.debug ? `<button class="ib" data-act="debug" data-i="${i}" title="Debug">${icon('bug')}</button>` : ''}</div>`}${ruleHtml(m, i)}</div>`;
   }
@@ -360,7 +360,8 @@
   async function startInstall(key) {
     const p = S.models.find((m) => m.key === key);
     if (p && p.heavy) { const ok = await heavyDialog(p); if (!ok) return; }
-    try { const id = await fabro.invoke('models:install', key); S.dl[id] = { key }; }
+    const lib = window.FabroWhere ? await window.FabroWhere.library(p && p.sizeGB) : undefined; if (lib === null) return;
+    try { const id = await fabro.invoke('models:install', key, lib); S.dl[id] = { key }; }
     catch (e) { notice('Téléchargement impossible : ' + e.message); }
   }
   fabro.on('dl', (d) => {
@@ -604,7 +605,7 @@
     if (t.dataset.idea) { const ta = $('#input'); ta.value = t.dataset.idea + ' : '; ta.focus(); return; }
     if (t.dataset.tab) { setTab = t.dataset.tab; return; }
     if (t.dataset.install) return startInstall(t.dataset.install);
-    if (t.dataset.hfi) { const repo = t.dataset.hfi; t.remove(); try { const id = await fabro.invoke('models:installRepo', repo); S.dl[id] = { key: repo, name: repo.split('/')[1] }; } catch (err) { notice('Téléchargement impossible : ' + err.message); } return; }
+    if (t.dataset.hfi) { const repo = t.dataset.hfi; const lib = window.FabroWhere ? await window.FabroWhere.library() : undefined; if (lib === null) return; t.remove(); try { const id = await fabro.invoke('models:installRepo', repo, lib); S.dl[id] = { key: repo, name: repo.split('/')[1] }; } catch (err) { notice('Téléchargement impossible : ' + err.message); } return; }
     if (t.dataset.use) { S.model = t.dataset.use; save(); return renderView(); }
     if (t.dataset.themeT) { localStorage.setItem('fabro.theme', t.dataset.themeT); applyTheme(); return renderView(); }
     if (t.dataset.themeS != null) { localStorage.setItem('fabro.skin', t.dataset.themeS); applyTheme(); return renderView(); }
@@ -631,6 +632,17 @@
     if (a === 'unattach') { S.files.splice(+t.dataset.i, 1); paintFiles(); return; }
     if (a === 'rule') { const i = +t.dataset.i, keep = t.dataset.keep === '1', m = S.conv.messages[i]; fabro.invoke('rules:answer', S.conv.id, i, keep).catch(() => {}); m.rule.answered = keep ? 'kept' : 'refused'; render(); notice(keep ? 'Retenu dans Mon Fabro › Préférences.' : 'D\'accord, je ne le proposerai plus.'); return; }
     if (a === 'copy') { const m = S.conv.messages[+t.dataset.i]; navigator.clipboard.writeText(m.content); notice('Copié.'); }
+    if (a === 'edit' || a === 'regen') {
+      if (S.streaming && S.conv && S.streaming === S.conv.id) return;
+      const i = +t.dataset.i, msgs = S.conv.messages;
+      let u = i; if (a === 'regen') { while (u >= 0 && msgs[u].role !== 'user') u--; if (u < 0) return; }
+      const text = msgs[u].content;
+      if (S.conv.id && !S.conv.ephemeral) await fabro.invoke('conv:truncate', S.conv.id, u).catch(() => {});
+      msgs.splice(u);
+      if (a === 'regen') { renderView(); sendMsg(text); return; }
+      renderView(); const ta = $('#input'); if (ta) { ta.value = text; ta.dispatchEvent(new Event('input')); ta.focus(); }
+      return;
+    }
   });
   document.addEventListener('change', (e) => { const k = e.target.dataset.set; if (!k) return; S.settings[k] = e.target.checked; fabro.invoke('settings:set', { [k]: e.target.checked }); applyTheme(); });
   function convMenu(btn, id) {

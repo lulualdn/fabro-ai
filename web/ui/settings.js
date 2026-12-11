@@ -102,7 +102,7 @@
             <button class="btn" data-x="strata-plan">Taille ?</button>${st.running ? `<button class="btn" data-x="strata-stop">Arrêter</button>` : `<button class="btn pri" data-x="strata-launch">${ic('play')}Télécharger et lancer</button>`}</div>
             <p class="meta" id="strata-log">${st.running ? 'Les modèles Strata sont dans le menu des modèles (« Sur ton ordinateur »).' : ''}</p>`}</div>`;
     }
-    return group('Moteurs', html + '</div>');
+    return group('Moteurs', html + '</div>') + (window.FabroEnginesMore ? await window.FabroEnginesMore.html() : '');
   }
   P.model = (key) => {
     const m = C.preset(key), cfg = (get('modelCfg', {})[key]) || {};
@@ -113,7 +113,8 @@
       + group('Réponses', `<div class="list">${range(`modelCfg.${key}.temp`, v('temp', m.temperature ?? 0.7), 'Température', 0, 2, 0.05, (x) => (+x).toFixed(2))}
         ${m.reasoning ? field(`modelCfg.${key}.reasoning`, v('reasoning', m.reasoning), 'Réflexion', { options: [['low', 'Courte'], ['medium', 'Moyenne'], ['high', 'Longue']] }) : ''}
         <label class="li col"><span>Instructions pour ce modèle<small class="help">Ajoutées au prompt système, seulement pour ce modèle.</small></span><textarea data-k="modelCfg.${key}.system" rows="3" placeholder="Ex. : réponds toujours avec des exemples.">${C.esc(v('system', ''))}</textarea></label></div>`)
-      + (m.strata ? group('Moteur', `<div class="list">${field(`modelCfg.${key}.engine`, v('engine', 'llama'), 'Moteur', { options: [['llama', 'llama.cpp (conseillé)'], ['strata', 'Strata (bêta)']], help: 'Strata répartit le modèle entre carte graphique, RAM et SSD. Il utilise le fichier déjà téléchargé. Installe-le d\'abord dans Modèles › Moteurs.' })}</div>`) : '')
+      + (m.ext ? '' : group('Moteur', `<div class="list">${field(`modelCfg.${key}.engine`, v('engine', 'llama'), 'Moteur', { options: [['llama', 'llama.cpp (conseillé)'], ['ik', 'ik_llama.cpp (optimisé)'], ...(m.strata ? [['strata', 'Strata (bêta)']] : [])], help: 'ik_llama.cpp va plus vite sur processeur et quand un gros modèle MoE ne tient pas en entier sur la carte graphique.' + (m.strata ? ' Strata répartit le modèle entre carte graphique, RAM et SSD.' : '') + ' Installe-les dans Modèles › Moteurs.' })}
+        <div class="li col" data-drafts="${C.esc(key)}" data-cur="${C.esc(v('draft', ''))}"><span>Turbo<small class="help">Recherche des petits modèles compatibles…</small></span></div></div>`))
       + group('Contexte', `<div class="slider" id="ctx" data-key="${key}" data-native="${m.nativeCtx || 32768}" data-reco="${m.ctx || 8192}"></div>`)
       + group('', adv(id, `<h6>Moteur</h6><div class="list">
           ${field(`modelCfg.${key}.gpuLayers`, v('gpuLayers', ''), 'Couches sur la carte graphique', { type: 'number', ph: 'auto', w: 80, help: 'Vide : calculé pour ta machine.' })}

@@ -62,3 +62,13 @@
 - Artefacts MyCahier avec Fabro Chat 1.1 : « fais une présentation sur … », « un tableau des … », « une fiche de révision ».
 - Accueil du premier lancement : sur une installation propre (ou après avoir supprimé le dossier Fabro de test).
 - Fabro Lion sur Strata : Réglages › Modèles › Fabro Lion › Moteur : Strata (bêta), puis un chat.
+
+## 0.8.0 « Moteurs »
+
+- Téléchargement d'un modèle (Fabro ou Hugging Face) : la fenêtre « Où ranger ce modèle ? » s'ouvre, « Autre dossier… » ajoute un dossier, « Ne plus demander » se réactive dans Système › Emplacements.
+- Modèles › Moteurs › ik_llama.cpp › Installer : la build CUDA (CUDA 12.4 + cudart de llama.cpp) doit démarrer sur la 3060. Si la release « engines » n'existe pas encore, l'installation dit « Liste des moteurs introuvable » : la CI la construit (2 à 4 h pour CUDA).
+- Régler un gros MoE (Lion ou Guépard) › Moteur ik_llama.cpp : comparer les tok/s avec llama.cpp. Gains attendus surtout quand le modèle ne tient pas en entier dans les 12 Go.
+- Turbo : Régler › Turbo propose un petit modèle compatible (même vocabulaire, 2 fois plus petit). Exemple : Qwen3 8B + Qwen3 0.6B. Vérifier les tok/s.
+- ExLlamaV3 : Installer (environ 5 Go, PyTorch CUDA), puis chercher « Qwen3 8B », choisir 4.0bpw, Télécharger, et l'utiliser depuis le menu des modèles. Premier chargement lent (compilation des noyaux).
+- Emplacements : déplacer ik_llama.cpp, ExLlamaV3 et Strata (programme et modèles) avec « Changer ».
+- Actions au survol d'un message : Copier / Modifier (message envoyé), Copier / Régénérer / + / − (réponse).

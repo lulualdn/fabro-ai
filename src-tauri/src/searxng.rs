@@ -14,8 +14,8 @@ static STATE: Mutex<Option<Value>> = Mutex::new(None);
 static PROC: Mutex<Option<(Child, u16)>> = Mutex::new(None);
 static BUSY: Mutex<()> = Mutex::new(());
 
-const PY_TAG: &str = "20251014";
-const PY_VER: &str = "3.12.12";
+pub const PY_TAG: &str = "20251014";
+pub const PY_VER: &str = "3.12.12";
 const SRC_ZIP: &str = "https://codeload.github.com/searxng/searxng/zip/refs/heads/master";
 
 fn deps() -> PathBuf { crate::places::env_root().unwrap_or_else(paths::shared_dir).join("deps") }
@@ -23,7 +23,7 @@ fn dir() -> PathBuf { deps().join("searxng") }
 fn src() -> PathBuf { dir().join("src") }
 fn set(v: Value) { *STATE.lock() = Some(v); }
 
-fn py_target() -> Result<&'static str, String> {
+pub fn py_target() -> Result<&'static str, String> {
     if cfg!(all(windows, target_arch = "x86_64")) { Ok("x86_64-pc-windows-msvc") }
     else if cfg!(all(windows, target_arch = "aarch64")) { Ok("aarch64-pc-windows-msvc") }
     else if cfg!(all(target_os = "linux", target_arch = "x86_64")) { Ok("x86_64-unknown-linux-gnu") }
@@ -79,7 +79,7 @@ fn fetch(url: &str, dest: &Path, step: &'static str, from: f64, to: f64) -> Resu
     r.map(|_| ()).map_err(|e| format!("{step} {e}"))
 }
 
-fn cmd(bin: &Path) -> Command {
+pub fn cmd(bin: &Path) -> Command {
     let mut c = Command::new(bin);
     c.env("PYTHONUTF8", "1").env("PYTHONIOENCODING", "utf-8").env("PIP_DISABLE_PIP_VERSION_CHECK", "1");
     #[cfg(windows)] { use std::os::windows::process::CommandExt; c.creation_flags(0x0800_0000); }

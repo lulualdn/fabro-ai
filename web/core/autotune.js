@@ -69,7 +69,7 @@ async function capabilities(meta, env) {
       if (j.tag === meta.tag && j.mtime === st.mtimeMs && j.flags && j.flags.length > 20) return { flags: new Set(j.flags), faValue: j.faValue, nglWords: j.nglWords, count: j.flags.length };
     } catch {}
     // 0.3: the host runs `--help` with the build's own library paths (engine.rs); plain Node runs it here.
-    const text = typeof self !== 'undefined' && self.host ? await self.host.call('engine.help').catch(() => '')
+    const text = typeof self !== 'undefined' && self.host ? await self.host.call('engine.help', { flavor: meta.engine || '' }).catch(() => '')
       : await new Promise((resolve) => execFile(meta.bin, ['--help'], { cwd: path.dirname(meta.bin), env, timeout: 20000, windowsHide: true, maxBuffer: 8 << 20 },
         (err, out, errOut) => resolve(String(out || '') + String(errOut || ''))));
     const caps = parseHelp(text);

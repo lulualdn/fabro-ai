@@ -1,0 +1,164 @@
+name: Moteurs optimisés (ik_llama.cpp, TabbyAPI)
+
+# Builds ik_llama.cpp for each platform and pins a TabbyAPI source, then publishes them with a manifest
+# (engines.json) in the `engines` prerelease of this repo. Fabro installs from there (src-tauri/src/alt.rs,
+# tabby.rs). A prerelease is never « latest », so the app updater is not affected.
+on:
+  push:
+    branches: [v1-rust, main]
+    paths: ['.github/workflows/engines.yml']
+  workflow_dispatch:
+    inputs:
+      ik_ref:
+        description: ik_llama.cpp commit or branch
+        default: main
+      tabby_ref:
+        description: TabbyAPI commit or branch
+        default: main
+
+permissions:
+  contents: write
+
+env:
+  IK_REF: ${{ github.event.inputs.ik_ref || 'main' }}
+  TABBY_REF: ${{ github.event.inputs.tabby_ref || 'main' }}
+  CUDA_ARCHS: '61;75;86;89'
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    outputs:
+      ik: ${{ steps.r.outputs.ik }}
+      tabby: ${{ steps.r.outputs.tabby }}
+      cudart: ${{ steps.r.outputs.cudart }}
+    steps:
+      - id: r
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          ik=$(gh api "repos/ikawrakow/ik_llama.cpp/commits/$IK_REF" --jq .sha)
+          tabby=$(gh api "repos/theroyallab/tabbyAPI/commits/$TABBY_REF" --jq .sha)
+          # CUDA 12.4 runtime published by llama.cpp (cudart + cuBLAS), same CUDA version as our build
+          cudart=""
+          for tag in $(gh api "repos/ggml-org/llama.cpp/releases?per_page=10" --jq '.[].tag_name'); do
+            u=$(gh api "repos/ggml-org/llama.cpp/releases/tags/$tag" --jq '.assets[] | select(.name|test("^cudart-llama-bin-win-cuda-12\\.4-x64\\.zip$")) | .browser_download_url' | head -1)
+            if [ -n "$u" ]; then cudart="$u"; break; fi
+          done
+          test -n "$cudart"
+          echo "ik=$ik" >> "$GITHUB_OUTPUT"; echo "tabby=$tabby" >> "$GITHUB_OUTPUT"; echo "cudart=$cudart" >> "$GITHUB_OUTPUT"
+          echo "ik $ik / tabby $tabby / $cudart"
+
+  ik:
+    needs: resolve
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { id: win-cuda12-x64, os: windows-2022, plat: windows, arch: x64, variant: cuda, ext: zip }
+          - { id: win-cpu-x64, os: windows-2022, plat: windows, arch: x64, variant: cpu, ext: zip }
+          - { id: linux-cpu-x64, os: ubuntu-22.04, plat: linux, arch: x64, variant: cpu, ext: tar.gz }
+          - { id: macos-metal-arm64, os: macos-14, plat: macos, arch: arm64, variant: metal, ext: tar.gz }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 300
+    steps:
+      - name: Source
+        shell: bash
+        run: |
+          git init ik && cd ik
+          git remote add origin https://github.com/ikawrakow/ik_llama.cpp
+          git fetch --depth 1 origin ${{ needs.resolve.outputs.ik }} && git checkout FETCH_HEAD
+      - name: CUDA 12.4
+        if: matrix.variant == 'cuda'
+        uses: Jimver/cuda-toolkit@v0.2.24
+        with:
+          cuda: '12.4.1'
+          method: network
+          sub-packages: '["nvcc", "cudart", "cublas", "cublas_dev", "thrust", "visual_studio_integration"]'
+      - name: Build
+        shell: bash
+        working-directory: ik
+        run: |
+          set -e
+          flags="-DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF"
+          case "${{ matrix.variant }}" in
+            cuda) flags="$flags -DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=$CUDA_ARCHS -DGGML_AVX2=ON" ;;
+            cpu) flags="$flags -DGGML_AVX2=ON" ;;
+            metal) flags="$flags -DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON" ;;
+          esac
+          cmake -B build $flags
+          cmake --build build --config Release --target llama-server -j 4
+      - name: Package
+        shell: bash
+        run: |
+          set -e
+          mkdir out
+          bin=$(find ik/build -type f \( -name llama-server -o -name llama-server.exe \) | head -1)
+          test -n "$bin"
+          cp "$bin" out/
+          # DLLs built next to it (none expected with static libs, kept if any)
+          find "$(dirname "$bin")" -maxdepth 1 -name '*.dll' -exec cp {} out/ \; || true
+          cp ik/LICENSE out/LICENSE-ik_llama.cpp.txt
+          echo "${{ needs.resolve.outputs.ik }}" > out/COMMIT.txt
+          name="ik-llama-${{ matrix.id }}.${{ matrix.ext }}"
+          if [ "${{ matrix.ext }}" = zip ]; then (cd out && 7z a "../$name" . >/dev/null); else tar -czf "$name" -C out .; fi
+          echo "NAME=$name" >> "$GITHUB_ENV"
+      - name: Smoke test
+        if: matrix.variant != 'cuda'
+        shell: bash
+        run: |
+          ./out/llama-server* --version 2>&1 | tail -3
+          ./out/llama-server* --help 2>&1 | grep -c -- '^-' || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.id }}
+          path: ${{ env.NAME }}
+
+  publish:
+    needs: [resolve, ik]
+    if: always() && needs.resolve.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: art
+          merge-multiple: true
+      - name: TabbyAPI source
+        run: |
+          set -e
+          curl -fsSL -o tabby.zip "https://codeload.github.com/theroyallab/tabbyAPI/zip/${{ needs.resolve.outputs.tabby }}"
+          mkdir t && cd t && unzip -q ../tabby.zip && mv tabbyAPI-* tabbyAPI && rm -rf tabbyAPI/.github tabbyAPI/docker
+          zip -qr ../art/tabbyapi.zip tabbyAPI
+      - name: Manifest
+        env:
+          IK: ${{ needs.resolve.outputs.ik }}
+          TABBY: ${{ needs.resolve.outputs.tabby }}
+          CUDART: ${{ needs.resolve.outputs.cudart }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const rows = [["win-cuda12-x64","windows","x64","cuda"],["win-cpu-x64","windows","x64","cpu"],["linux-cpu-x64","linux","x64","cpu"],["macos-metal-arm64","macos","arm64","metal"]];
+            const files = fs.readdirSync("art");
+            const builds = rows.map(([id, os, arch, variant]) => {
+              const asset = files.find((f) => f.startsWith("ik-llama-" + id + "."));
+              if (!asset) return null;
+              const b = { id, os, arch, variant, asset, size: fs.statSync("art/" + asset).size };
+              if (variant === "cuda") b.cudart = process.env.CUDART;
+              return b;
+            }).filter(Boolean);
+            const m = { builtAt: new Date().toISOString(),
+              ik: { tag: "ik-" + process.env.IK.slice(0, 7), commit: process.env.IK, repo: "ikawrakow/ik_llama.cpp", license: "MIT", builds },
+              tabby: { commit: process.env.TABBY, repo: "theroyallab/tabbyAPI", license: "AGPL-3.0", asset: "tabbyapi.zip" } };
+            fs.writeFileSync("art/engines.json", JSON.stringify(m, null, 1));
+            console.log(JSON.stringify(m, null, 1));'
+      - name: Publish (prerelease « engines »)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          if ! gh release view engines >/dev/null 2>&1; then
+            gh release create engines --prerelease --latest=false --target "$GITHUB_SHA" --title "Moteurs optimisés (pour Fabro)" \
+              --notes "ik_llama.cpp (MIT) compilé par la CI de Fabro, et la source de TabbyAPI (AGPL-3.0) que Fabro installe à la demande. Ce n'est pas une version de Fabro."
+          fi
+          gh release upload engines art/* --clobber

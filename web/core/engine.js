@@ -106,6 +106,20 @@ function argsFor(model, o, pl, port, tuned, safe, meta) {
     if (o.ubatch > 0) put('-ub', o.ubatch);
     if (o.userThreads > 0) put('-t', o.userThreads);
     if (o.mlock) put('--mlock', true);
+    // Turbo: a small draft model with the same tokenizer proposes tokens, the big one checks them.
+    if (o.draft && fs.existsSync(o.draft) && tuned.caps && tuned.caps.flags) {
+      const f = tuned.caps.flags, has = (x) => f.has(x);
+      pairs = pairs.filter((p) => !['--spec-type', '-md', '--model-draft', '--spec-draft-n-max', '--draft-max', '--draft', '-ngld', '--gpu-layers-draft', '--n-gpu-layers-draft'].includes(p[0]));
+      put(has('-md') ? '-md' : '--model-draft', o.draft);
+      const ngld = ['-ngld', '--gpu-layers-draft', '--n-gpu-layers-draft'].find(has); if (ngld && pl.ngl !== 0) put(ngld, 99);
+      const dm = ['--spec-draft-n-max', '--draft-max', '--draft'].find(has); if (dm) put(dm, 16);
+    }
+    // ik_llama.cpp: fused MoE, and the experts in RAM through a tensor override when --cpu-moe is unknown.
+    if (meta && meta.engine === 'ik' && tuned.caps && tuned.caps.flags) {
+      const f = tuned.caps.flags;
+      if (f.has('-fmoe') || f.has('--fused-moe')) put(f.has('-fmoe') ? '-fmoe' : '--fused-moe', true);
+      if (pl.cpuMoe && !f.has('--cpu-moe') && (f.has('-ot') || f.has('--override-tensor'))) put(f.has('-ot') ? '-ot' : '--override-tensor', 'exps=CPU');
+    }
   }
   const { args, dropped } = autotune.materialize(pairs, port, tuned.caps);
   if (!safe && o.extraArgs) args.push(...String(o.extraArgs).match(/"[^"]*"|\S+/g).map((a) => a.replace(/^"|"$/g, '')));
@@ -116,7 +130,7 @@ function argsFor(model, o, pl, port, tuned, safe, meta) {
 // ───────────────────────────── instances ─────────────────────────────
 // key → { key, model, opts, plan, port, proc, status, lastUsed, busy, startedAt }
 const instances = new Map();
-const keyFor = (model, o) => JSON.stringify([model.path, o.ctx, o.gpuLayers, o.threads, o.flashAttn, o.kvType, o.cpuMoe, o.variant, o.role || 'chat', o._bench ? 'bench' : '', o.spec || '', o.batch || 0, o.ubatch || 0, o.userThreads || 0, !!o.mlock, o.extraArgs || '']);
+const keyFor = (model, o) => JSON.stringify([o.engine === 'ik' ? 'ik' : '', o.draft || '', model.path, o.ctx, o.gpuLayers, o.threads, o.flashAttn, o.kvType, o.cpuMoe, o.variant, o.role || 'chat', o._bench ? 'bench' : '', o.spec || '', o.batch || 0, o.ubatch || 0, o.userThreads || 0, !!o.mlock, o.extraArgs || '']);
 
 function loadedList() {
   return [...instances.values()].filter((i) => !i.opts._bench).map((i) => ({
@@ -143,7 +157,7 @@ async function launch(meta, model, o, key, pl, tuned, safe = false) {
   instances.set(key, inst);
   governor.startWatcher();
   publish({ error: null, errorCode: null });
-  const r = await H('spawn', { key, name: model.name, args: args.map(String), port, priority: governor.processPriority(energyMode()) }).catch((e) => { instances.delete(key); throw new EngineError('START_FAILED', e.message); });
+  const r = await H('spawn', { key, name: model.name, args: args.map(String), port, priority: governor.processPriority(energyMode()), flavor: meta.engine || '' }).catch((e) => { instances.delete(key); throw new EngineError('START_FAILED', e.message); });
   inst.proc = { pid: r.pid, exitCode: null, kill: () => H('stop', { key }) };
   if (o._signal) o._signal.addEventListener('abort', () => { H('stop', { key }).catch(() => {}); }, { once: true });
   try {
@@ -218,8 +232,11 @@ async function ensure(model, overrides = {}) {
 
   const promise = (async () => {
     const specs = await system.getSpecs();
-    let meta = await ensureInstalled();
-    if (o.variant === 'cpu' && meta.variant !== 'cpu') meta = await install();
+    // ik_llama.cpp when chosen for this model (Réglages › Modèles › Régler); llama.cpp if it is missing.
+    let meta = o.engine === 'ik' ? await H('meta', { flavor: 'ik' }).catch(() => null) : null;
+    if (o.engine === 'ik' && !meta) note({ kind: 'engine', model: model.name, text: 'ik_llama.cpp n\'est pas installé : llama.cpp est utilisé.' });
+    if (!meta) meta = await ensureInstalled();
+    if (!meta.engine && o.variant === 'cpu' && meta.variant !== 'cpu') meta = await install();
     const cpuOnly = meta.variant === 'cpu';
     let tuned = await planLaunch(meta, model, o, key, specs);
     if (tuned.refused) {
@@ -239,7 +256,7 @@ async function ensure(model, overrides = {}) {
     const launch0 = (opts, plan, safe) => launch(meta, model, opts, key, plan, tuned, safe);
     try {
       const inst = await launch0(o, pl);
-      if (!meta.verified) { meta.verified = true; await writeMeta(meta); }
+      if (!meta.verified && !meta.engine) { meta.verified = true; await writeMeta(meta); }
       if (tuned.slow && !o.role && !o._bench) note({ kind: 'slow', model: model.name });
       return inst;
     } catch (e1) {
@@ -257,7 +274,7 @@ async function ensure(model, overrides = {}) {
         fail(e1); throw e1;
       }
       // A freshly updated build that never loaded a model: roll back to the previous one.
-      if (!meta.verified && meta.prev && fs.existsSync(meta.prev.bin)) {
+      if (!meta.engine && !meta.verified && meta.prev && fs.existsSync(meta.prev.bin)) {
         try {
           const back = await rollback(`auto: ${e1.code}`);
           tuned = await planLaunch(back, model, o, key, specs);
@@ -266,6 +283,8 @@ async function ensure(model, overrides = {}) {
         } catch { /* keep going */ }
       }
       // GPU build misbehaves: same build on CPU, then the next build.
+      // ik_llama.cpp fails here: same model on llama.cpp.
+      if (meta.engine && !o._noFallback) { note({ kind: 'engine', model: model.name, text: 'ik_llama.cpp n\'a pas pu charger ce modèle : llama.cpp est utilisé.' }); instances.delete(key); return ensure(model, { ...overrides, engine: 'llama', _noFallback: true }); }
       if (gpu) {
         try { return await launch0(o, { ...pl, ngl: 0, cpuMoe: false, mode: 'cpu' }); } catch { /* next build */ }
         try { meta = await install({ skip: [meta.build || meta.variant] }); tuned = await planLaunch(meta, model, o, key, specs); return await launch(meta, model, o, key, tuned.plan, tuned); }

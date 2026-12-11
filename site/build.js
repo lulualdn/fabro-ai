@@ -49,7 +49,7 @@ async function releases() {
   let cached = []; try { cached = JSON.parse(fs.readFileSync(cache, 'utf8')); } catch {}
   if (!raw) { console.warn('releases: GitHub unreachable, using the cached list'); return cached; }
   const cachedNotes = Object.fromEntries(cached.map((r) => [r.tag, r.body]));
-  const list = raw.filter((r) => !r.draft).map((r) => ({ tag: r.tag_name, date: r.published_at, url: r.html_url, prerelease: r.prerelease,
+  const list = raw.filter((r) => !r.draft && /^v\d/.test(r.tag_name)).map((r) => ({ tag: r.tag_name, date: r.published_at, url: r.html_url, prerelease: r.prerelease,
     body: (r.body || '').trim() || notesFromGit(r.tag_name) || cachedNotes[r.tag_name] || '',
     assets: (r.assets || []).map((a) => ({ name: a.name, size: a.size, url: a.browser_download_url })) }));
   fs.writeFileSync(cache, JSON.stringify(list, null, 1));
