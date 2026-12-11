@@ -35,7 +35,9 @@
   const P = {};
 
   P.account = () => head('Mon compte', `${C.esc(C.S.account.name)} · compte local${C.S.account.hasPassword ? ' protégé par un mot de passe' : ''}.`)
-    + group('Compte local', `<div class="list"><div class="li"><span>Nom</span><span class="sp"></span><b>${C.esc(C.S.account.name)}</b></div></div>`)
+    + group('Compte local', `<div class="list"><div class="li"><span>Nom</span><span class="sp"></span><b>${C.esc(C.S.account.name)}</b></div>
+      <div class="li"><span>Mot de passe<small class="help">${C.S.account.hasPassword ? 'Demandé à l\'ouverture. Tes clés et secrets sont chiffrés avec.' : 'Aucun : le compte s\'ouvre sans mot de passe.'}</small></span><span class="sp"></span>
+        <button class="btn" data-x="pw-set">${C.S.account.hasPassword ? 'Changer' : 'Ajouter'}</button>${C.S.account.hasPassword ? '<button class="btn" data-x="pw-off">Retirer</button>' : ''}</div></div>`)
     + group('Compte Fabro', `<div class="banner">${ic('info')}<span>Il faut un compte Fabro pour publier tes artefacts et pour Fabro Anywhere. Tes chats restent sur ton ordinateur.</span></div>
       <div class="row-b"><button class="btn pri" disabled>Se connecter</button><button class="btn" disabled>Créer un compte</button><span class="meta">Prochaine mise à jour</span></div>`);
 
@@ -288,6 +290,24 @@ fabro.ai.stream(messages, (mot) => sortie.textContent += mot);</pre>`)
       t.disabled = true; log.textContent = 'Préparation… (le premier lancement télécharge le moteur et le modèle)';
       try { await inv('engines:strataLaunch', { family, model }); C.S.others = await inv('models:others', true).catch(() => C.S.others); C.notice('Strata est lancé. Son modèle est dans le menu des modèles.'); } catch (err) { C.notice(err.message.slice(0, 300)); }
       return page();
+    }
+    if (x === 'pw-set' || x === 'pw-off') {
+      const has = !!C.S.account.hasPassword, off = x === 'pw-off';
+      const d = C.dialog(`<h3>${off ? 'Retirer le mot de passe' : has ? 'Changer le mot de passe' : 'Ajouter un mot de passe'}</h3>
+        ${has ? '<input class="search-in" type="password" id="pw-cur" placeholder="Mot de passe actuel">' : ''}
+        ${off ? '' : '<input class="search-in" type="password" id="pw-new" placeholder="Nouveau mot de passe" style="margin-top:8px"><input class="search-in" type="password" id="pw-new2" placeholder="Encore une fois" style="margin-top:8px">'}
+        <p class="err" id="pw-err"></p><div class="row-b end"><button class="btn" data-no>Annuler</button><button class="btn pri" data-yes>${off ? 'Retirer' : 'Enregistrer'}</button></div>`);
+      d.addEventListener('click', async (e) => {
+        if (e.target.closest('[data-no]')) return d.remove();
+        if (!e.target.closest('[data-yes]')) return;
+        const v = (id) => (d.querySelector(id) || {}).value || '', err = d.querySelector('#pw-err');
+        if (!off && !v('#pw-new')) { err.textContent = 'Écris un mot de passe.'; return; }
+        if (!off && v('#pw-new') !== v('#pw-new2')) { err.textContent = 'Les deux mots de passe sont différents.'; return; }
+        const r = await fabro.host('acct.setPassword', { current: v('#pw-cur'), next: off ? null : v('#pw-new') }).catch((er) => ({ ok: false, error: er.message }));
+        if (!r.ok) { err.textContent = r.wait ? `Trop d'essais. Réessaie dans ${Math.ceil(r.wait / 1000)} s.` : 'Mot de passe actuel incorrect.'; return; }
+        d.remove(); C.S.account.hasPassword = r.hasPassword; C.notice(r.hasPassword ? 'Mot de passe enregistré.' : 'Mot de passe retiré.'); page();
+      });
+      return;
     }
     if (x === 'sx-go') { t.disabled = true; t.textContent = 'Patiente…'; const port = await inv(t.textContent && C.$('#sx-state') ? 'searx:ensure' : 'searx:restart').catch((err) => { C.notice(err.message); return null; }); C.notice(port ? 'SearXNG est prêt.' : 'SearXNG n\'a pas démarré. La recherche passe par DuckDuckGo.'); return page(); }
     if (x === 'strata-stop') { await inv('engines:stop', 'strata').catch(() => {}); return page(); }

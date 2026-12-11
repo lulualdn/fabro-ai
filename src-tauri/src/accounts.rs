@@ -370,4 +370,42 @@ mod tests {
         assert_eq!(unwrap_key(&w, "pw"), Some(k));
         assert_eq!(unwrap_key(&w, "nope"), None);
     }
+
+    // The account flow of the picker and of Mon compte (ported from scripts/accounts-test.js, Electron 0.2).
+    #[test]
+    fn account_flow() {
+        let tmp = std::env::temp_dir().join(format!("fabro-acc-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp);
+        std::env::set_var("FABRO_DATA", &tmp);
+        std::env::set_var("FABRO_NO_KEYCHAIN", "1");
+        assert_eq!(create(&json!({ "name": "  " })).unwrap_err(), "NAME_REQUIRED");
+        let a = create(&json!({ "name": "Lulu<b>", "password": "chat" })).unwrap();
+        assert_eq!(a["name"], "Lulub");
+        let id = a["id"].as_str().unwrap().to_string();
+        let b = create(&json!({ "name": "Invité" })).unwrap();
+        let st = call("status", &json!({})).unwrap();
+        assert_eq!(st["accounts"].as_array().unwrap().len(), 2);
+        // no password: opens at once
+        assert_eq!(call("open", &json!({ "id": b["id"] })).unwrap()["ok"], true);
+        call("lock", &json!({})).unwrap();
+        // password: open asks for it, a wrong one fails, the right one opens
+        assert_eq!(call("open", &json!({ "id": id })).unwrap()["needPassword"], true);
+        assert_eq!(call("unlock", &json!({ "id": id, "password": "chien" })).unwrap()["ok"], false);
+        assert_eq!(call("unlock", &json!({ "id": id, "password": "chat" })).unwrap()["ok"], true);
+        // secrets sealed with the account key come back
+        let sealed = protect("clé-api");
+        assert_eq!(reveal(&sealed).as_deref(), Some("clé-api"));
+        // change the password, then the old one fails
+        assert_eq!(call("setPassword", &json!({ "current": "chat", "next": "lion" })).unwrap()["ok"], true);
+        call("lock", &json!({})).unwrap();
+        assert_eq!(call("unlock", &json!({ "id": id, "password": "chat" })).unwrap()["ok"], false);
+        assert_eq!(call("unlock", &json!({ "id": id, "password": "lion" })).unwrap()["ok"], true);
+        assert_eq!(reveal(&sealed).as_deref(), Some("clé-api"));
+        // rename, then delete needs the exact name and the password
+        assert_eq!(call("update", &json!({ "name": "Lulu" })).unwrap()["name"], "Lulu");
+        assert_eq!(call("delete", &json!({ "confirm": "lulu", "password": "lion" })).unwrap()["confirm"], true);
+        assert_eq!(call("delete", &json!({ "confirm": "Lulu", "password": "lion" })).unwrap()["ok"], true);
+        assert_eq!(call("status", &json!({})).unwrap()["accounts"].as_array().unwrap().len(), 1);
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
 }
