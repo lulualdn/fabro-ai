@@ -1,5 +1,6 @@
 mod api;
 mod relay;
+mod searxng;
 mod strata;
 mod browse;
 mod accounts;
@@ -58,6 +59,6 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building Fabro")
         .run(|_app, ev| {
-            if let tauri::RunEvent::Exit = ev { host::proc::kill_all(); engine::stop_all(); db::close_all(); }
+            if let tauri::RunEvent::Exit = ev { host::proc::kill_all(); searxng::stop(); engine::stop_all(); db::close_all(); }
         });
 }

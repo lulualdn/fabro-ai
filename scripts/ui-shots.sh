@@ -4,7 +4,7 @@
 set -e
 cd "$(dirname "$0")/.."
 SCRIPT=$(realpath "$1"); OUT=$(realpath -m "$2"); mkdir -p "$OUT"
-(cd src-tauri && cargo build >/dev/null 2>&1)
+(cd src-tauri && CARGO_HOME="${CARGO_HOME:-/root/.cargo}" HOME=/root cargo build >/dev/null 2>&1)
 export FABRO_DATA="${FABRO_DATA:-$(mktemp -d)}" FABRO_NO_KEYCHAIN=1 FABRO_UI_TEST="$SCRIPT"
 Xvfb :77 -screen 0 1360x820x24 >/dev/null 2>&1 & XP=$!
 sleep 1

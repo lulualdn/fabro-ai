@@ -413,3 +413,6 @@ pre.dbg { white-space: pre-wrap; font-size: 12px; background: var(--surface-2, #
   .li.strata .row-h { display: flex; align-items: center; gap: 10px; }
   .li.strata select { max-width: 380px; }
   .meta.state { white-space: nowrap; }
+  .rule-prop { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-md, 10px); font-size: var(--fs-sm); color: var(--text-2); }
+  .rule-prop svg { width: 14px; height: 14px; flex: none; }
+  .rule-prop .sp { flex: 1; }

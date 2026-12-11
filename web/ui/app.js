@@ -137,7 +137,12 @@
       ${m.agent ? agentBlock(m) : ''}<div class="md">${md(m.content)}${m.error ? `<p class="err">${esc(errText(m.error))}</p>` : ''}${m.stopped ? '<p style="color:var(--faint);font-size:var(--fs-sm)">Arrêté.</p>' : ''}</div>
       ${!m.content ? '' : `<div class="meta"><button class="ib" data-act="copy" data-i="${i}" title="Copier">${icon('copy')}</button>
         <button class="ib rate ${m.rate === 1 ? 'on' : ''}" data-act="rate" data-v="1" data-i="${i}" title="Bonne réponse">+</button><button class="ib rate ${m.rate === -1 ? 'on' : ''}" data-act="rate" data-v="-1" data-i="${i}" title="Mauvaise réponse">−</button>
-        ${S.settings.debug && m.debug ? `<button class="ib" data-act="debug" data-i="${i}" title="Debug">${icon('bug')}</button>` : ''}</div>`}</div>`;
+        ${S.settings.debug && m.debug ? `<button class="ib" data-act="debug" data-i="${i}" title="Debug">${icon('bug')}</button>` : ''}</div>`}${ruleHtml(m, i)}</div>`;
+  }
+  // Learned rule proposed after a correction: kept in Mon Fabro (Préférences) only on a click.
+  function ruleHtml(m, i) {
+    if (!m.rule || m.rule.answered) return '';
+    return `<div class="rule-prop">${icon('sparkle')}<span>Retenir pour la suite : <b>${esc(m.rule.text)}</b></span><span class="sp"></span><button class="btn sm" data-act="rule" data-keep="1" data-i="${i}">Garder</button><button class="btn sm ghost" data-act="rule" data-keep="0" data-i="${i}">Non</button></div>`;
   }
   // Agent modes: the steps, then the work notebook (folded). Interrompre while it runs, Reprendre after a stop.
   const PHASE = { plan: 'Planification', exec: 'Recherche et lecture', critic: 'Relecture', write: 'Rédaction', done: 'Terminé' };
@@ -221,6 +226,7 @@
     if (d.tool) return;
     if (d.thinking) { pulse('thinking'); return; }
     if (d.tok) { if (window.FabroPulse) { pulseState = 'writing'; window.FabroPulse.tok(); } m.content += d.tok; pend = m.content; if (!raf) raf = requestAnimationFrame(paint); return; }
+    if (d.rule) { m.rule = d.rule; render(); return; }
     if (d.learned) { notice(`Fabro a retenu ${d.learned} chose${d.learned > 1 ? 's' : ''} sur toi. Tu peux le voir dans Mon Fabro.`); return; }
     if (d.status === 'summarizing' || d.status === 'searching') pulse('thinking');
     if (d.status === 'summarizing') { const by = $$('.msg .by small').pop(); if (by) by.textContent = 'résumé de la conversation…'; return; }
@@ -330,7 +336,7 @@
       b.innerHTML = `<h3>Mon Fabro</h3><p class="lead">Ce que Fabro retient de toi. Les modes Agent l'enrichissent, le mode Chat le lit. Tout est modifiable.</p>
       <div class="list"><div class="li"><input class="hfq" id="mem-text" placeholder="Ajouter un souvenir… (ex. je travaille dans l'audiovisuel)"><select id="mem-cat">${Object.entries(M.cats).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select><button class="btn" data-act="mem-add">Ajouter</button></div></div>
       ${groups}
-      <div class="group"><h5>Réglages</h5><div class="list"><label class="li"><span>Mémoire</span><span class="sp"></span><input type="checkbox" data-set="memory" ${S.settings.memory !== false ? 'checked' : ''}></label>
+      <div class="group"><h5>Réglages</h5><div class="list"><label class="li"><span>Mémoire</span><span class="sp"></span><input type="checkbox" data-set="memory" ${S.settings.memory !== false ? 'checked' : ''}></label><label class="li"><span>Proposer des règles apprises<small class="meta" style="display:block">Après une correction (« plus court »…), Fabro propose de la retenir. Rien sans ton clic.</small></span><span class="sp"></span><input type="checkbox" data-set="learnRules" ${S.settings.learnRules !== false ? 'checked' : ''}></label>
       <label class="li"><span>Bandeau d'avis</span><span class="sp"></span><input type="checkbox" data-set="feedback" ${S.settings.feedback !== false ? 'checked' : ''}></label><label class="li"><span>Phrase d'accueil personnalisée</span><span class="sp"></span><input type="checkbox" data-set="homePhrase" ${S.settings.homePhrase !== false ? 'checked' : ''}></label>
       <label class="li"><span>Animations</span><span class="sp"></span><input type="checkbox" data-set="motion" ${S.settings.motion !== false ? 'checked' : ''}></label></div></div>`; return; }
     if (setTab === 'res') { const sp = await fabro.invoke('specs'); b.innerHTML = `<h3>Ressources</h3><p class="lead">Ce que Fabro a détecté sur ton ordinateur.</p><dl class="facts">
@@ -551,6 +557,7 @@
     if (a === 'mem-add') { const tx = $('#mem-text').value.trim(); if (!tx) return; await fabro.invoke('mem:add', tx, $('#mem-cat').value); return renderView(); }
     if (a === 'mem-del') { await fabro.invoke('mem:delete', t.dataset.id); return renderView(); }
     if (a === 'mem-edit') { const tx = prompt('Modifier', t.dataset.text); if (tx != null && tx.trim()) { await fabro.invoke('mem:update', t.dataset.id, { text: tx.trim() }); renderView(); } return; }
+    if (a === 'rule') { const i = +t.dataset.i, keep = t.dataset.keep === '1', m = S.conv.messages[i]; fabro.invoke('rules:answer', S.conv.id, i, keep).catch(() => {}); m.rule.answered = keep ? 'kept' : 'refused'; render(); notice(keep ? 'Retenu dans Mon Fabro › Préférences.' : 'D\'accord, je ne le proposerai plus.'); return; }
     if (a === 'copy') { const m = S.conv.messages[+t.dataset.i]; navigator.clipboard.writeText(m.content); notice('Copié.'); }
   });
   document.addEventListener('change', (e) => { const k = e.target.dataset.set; if (!k) return; S.settings[k] = e.target.checked; fabro.invoke('settings:set', { [k]: e.target.checked }); applyTheme(); });

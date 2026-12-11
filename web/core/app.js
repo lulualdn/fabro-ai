@@ -10,6 +10,7 @@ const system = require('./system');
 const phrase = require('./phrase');
 const echo = require('./agent/echo');
 const mem = require('./mem');
+const freeze = require('./freeze');
 const llm = require('./agent/llm');
 const webtools = require('./agent/web');
 require('./firstrun');
@@ -192,8 +193,10 @@ function generate(conv, reply, { preset, local, settings, mode, ephemeral, text,
         emit({ status: 'done', tokS: reply.tokS, final: reply.content });
         if (mode === 'ultra') self.ui('notify', { title: 'Fabro a fini', body: conv.title, convId: conv.id });
       } else {
-        let sys = systemPrompt(preset, settings);
-        if (preset.userSystem) sys += '\n\n' + preset.userSystem;
+        // Cache-stable prompt (freeze.js): the core stays the same for the whole chat; what depends on this
+        // message (skills, memory, search results) travels in a note in front of the latest user message.
+        const core = systemPrompt(preset, settings) + (preset.userSystem ? '\n\n' + preset.userSystem : '');
+        let sys = '';
         { const sk = require('./harness').skillsFor(text); if (sk) { sys += '\n\n' + sk.text; dbg.skills = sk.names; } }
         if (!ephemeral && settings.memory !== false) { const mb = mem.promptBlock(text, preset.size === 'tiny' ? 400 : 1200); if (mb) sys += '\n\n' + mb; }
         if (NEEDS_WEB.test(text) && (preset.tools === '*' || (preset.tools || []).includes('web_search'))) {
@@ -208,7 +211,7 @@ function generate(conv, reply, { preset, local, settings, mode, ephemeral, text,
         }
         let past = conv.messages.slice(0, -1).map((m) => ({ role: m.role, content: m.content }));
         // Rolling summary: past 70 % of the context, the oldest messages are replaced by a summary (kept in conv.summary).
-        const est = (l) => Math.round((sys.length + l.reduce((n, m) => n + m.content.length, 0)) / 3.2);
+        const est = (l) => Math.round((core.length + sys.length + l.reduce((n, m) => n + m.content.length, 0)) / 3.2);
         if (conv.summary && conv.summary.upTo > 0) past = [{ role: 'user', content: '(Résumé de la conversation plus haut)\n' + conv.summary.text }, { role: 'assistant', content: 'Compris.' }, ...past.slice(conv.summary.upTo)];
         if (est(past) > ctx * 0.7 && conv.messages.length > 6) {
           emit({ status: 'summarizing' });
@@ -222,13 +225,19 @@ function generate(conv, reply, { preset, local, settings, mode, ephemeral, text,
           dbg.summary = conv.summary.text;
           emit({ status: 'thinking' });
         }
-        const msgs = [{ role: 'system', content: sys }, ...past];
-        dbg.prompt = sys;
+        const fz = freeze.system(conv.id, `${preset.key}|${conv.mode || 'chat'}`, [{ id: 'core', text: core }], core);
+        const late = [fz.late, sys.trim()].filter(Boolean).join('\n\n');
+        if (late && past.length && past[past.length - 1].role === 'user') past[past.length - 1] = freeze.withNote(past[past.length - 1], late);
+        else if (late) fz.text += '\n\n' + late;
+        const msgs = [{ role: 'system', content: fz.text }, ...past];
+        dbg.prompt = fz.text + (late ? '\n\n--- note avant le dernier message ---\n' + late : '');
         const r = await llm.complete(inst.port, { messages: msgs, temperature: preset.temperature, reasoning: preset.reasoning, signal: ac.signal, maxTokens: preset.maxTokens, sampling: preset.sampling,
           onThink: (t) => emit({ thinking: t }), onTok: (t) => { reply.content += t; emit({ tok: t }); } });
         if (reply.sources && /\[\d\]/.test(reply.content)) { const add = '\n\n**Sources**\n' + reply.sources.map((x, i) => `${i + 1}. [${x.title}](${x.url})`).join('\n'); reply.content += add; emit({ tok: add }); }
         reply.tokS = r.tokS; dbg.promptTokens = r.promptTokens; dbg.tokens = r.tokens;
         emit({ status: 'done', tokS: reply.tokS });
+        // Learned rule: proposed under the reply, kept only on a click.
+        if (preset.key !== 'chaton') { const rule = await require('./rules').propose(inst.port, conv, ac.signal).catch(() => null); if (rule) { reply.rule = { text: rule }; emit({ rule: reply.rule }); } }
       }
     } catch (e) {
       if (e.name === 'AbortError') { reply.stopped = true; if (reply.agent) reply.agent.interrupted = true; emit({ status: 'done', stopped: true }); }
@@ -260,6 +269,17 @@ async function resume(convId) {
 
 
 // ── Handlers ────────────────────────────────────────────────────────────────
+H('searx:status', () => require('./searx').status());
+H('searx:ensure', () => require('./searx').ensure({ force: true }));
+H('searx:restart', () => require('./searx').restart());
+// SearXNG starts (and installs the first time) in the background, after the app is up.
+setTimeout(() => require('./searx').ensure().catch(() => {}), 15000);
+H('rules:answer', async (convId, i, keep) => {
+  const conv = db.getConversation(convId); const m = conv && conv.messages[i];
+  if (!m || !m.rule) return false;
+  if (keep) mem.add(m.rule.text, 'preferences', 'deduit'); else require('./rules').refuse(m.rule.text);
+  m.rule.answered = keep ? 'kept' : 'refused'; db.saveConversation(conv); return true;
+});
 H('engines:status', () => require('./engines-ext').status());
 H('engines:set', async (id, on) => { const e = store.getSettings().engines || {}; store.setSettings({ engines: { ...e, [id]: !!on } }); if (on) { const b = require('./engines-ext').B[id]; if (b && !(await b.running()) && (await b.find())) await b.start().catch(() => {}); } return require('./engines-ext').status(); });
 H('engines:install', async (id) => { if (id !== 'strata') throw new Error('Installe Ollama depuis ollama.com.'); await require('./engines-ext').B.strata.install(); return require('./engines-ext').status(); });

@@ -135,8 +135,14 @@
           <div class="li"><span>Remettre les réglages d'origine</span><span class="sp"></span><button class="btn" data-x="model-reset" data-key="${key}">Réinitialiser</button></div></div>`));
   };
 
-  P.agent = () => head('Agent', 'Comment travaillent les modes Agent Basic et Agent Ultra.')
-    + group('Recherche web', `<div class="list">${field('search.engine', get('search.engine', 'auto'), 'Moteur', { options: [['auto', 'Auto (SearXNG local, sinon DuckDuckGo)'], ['searxng', 'SearXNG'], ['duckduckgo', 'DuckDuckGo']] })}
+  const sxState = (x) => x.port ? `<span class="dot ok"></span><span class="meta state">En marche</span>`
+    : x.state && x.state.status === 'installing' ? `<span class="meta state" id="sx-state">${C.esc(x.state.step || '')} ${Math.round((x.state.progress || 0) * 100)} %</span>`
+    : `<span class="dot"></span><span class="meta state" id="sx-state">${x.installed ? 'Arrêté' : x.state && x.state.error ? 'Erreur' : 'Pas installé'}</span>`;
+  P.agent = async () => { const sx = await tryInv('searx:status', {}); return head('Agent', 'Comment travaillent les modes Agent Basic et Agent Ultra.')
+    + group('Recherche web', `<div class="list"><div class="li"><span><b>SearXNG local</b><small class="help">Moteur de recherche privé, sur ton ordinateur. Fabro l'installe tout seul (Python embarqué, environ 500 Mo). En attendant, la recherche passe par DuckDuckGo.${sx.state && sx.state.error ? '<br>' + C.esc(sx.state.error) : ''}</small></span><span class="sp"></span>${sxState(sx)}
+      <button class="btn" data-x="sx-go">${sx.port ? 'Relancer' : sx.installed ? 'Démarrer' : 'Installer'}</button></div>
+      ${sw('search.autoInstall', get('search.autoInstall', true), 'Installer SearXNG automatiquement')}
+      ${field('search.engine', get('search.engine', 'auto'), 'Moteur', { options: [['auto', 'Auto (SearXNG local, sinon DuckDuckGo)'], ['searxng', 'SearXNG'], ['duckduckgo', 'DuckDuckGo']] })}
       ${field('search.count', get('search.count', 20), 'Résultats par recherche', { type: 'number', min: 5, max: 50, w: 70 })}
       ${field('search.lang', get('search.lang', 'fr'), 'Langue', { options: [['fr', 'Français'], ['en', 'Anglais'], ['all', 'Toutes']] })}</div>`)
     + group('Limites', `<div class="list">${field('agent.basic.secs', get('agent.basic.secs', 180), 'Durée max Agent Basic (s)', { type: 'number', w: 80 })}
@@ -146,7 +152,7 @@
       ${field('agent.reads', get('agent.reads', 2), 'Pages lues en entier par recherche', { type: 'number', w: 70 })}
       ${field('agent.ultra.sources', get('agent.ultra.sources', 2), 'Sources par fait important (Ultra)', { type: 'number', w: 70 })}
       ${field('agent.rounds', get('agent.rounds', 1), 'Tours de relecture (Basic)', { type: 'number', w: 70 })}
-      ${field('search.searxngUrl', get('search.searxngUrl', ''), 'Adresse SearXNG', { ph: 'http://127.0.0.1:8888', w: 200 })}</div>`));
+      ${field('search.searxngUrl', get('search.searxngUrl', ''), 'Adresse SearXNG', { ph: 'http://127.0.0.1:8888', w: 200 })}</div>`)); };
 
   // Extensions: list + Importer, same pattern for skills, mods, themes, MCP.
   async function extPage(kind, title, lead, actions) {
@@ -282,6 +288,7 @@ fabro.ai.stream(messages, (mot) => sortie.textContent += mot);</pre>`)
       try { await inv('engines:strataLaunch', { family, model }); C.S.others = await inv('models:others', true).catch(() => C.S.others); C.notice('Strata est lancé. Son modèle est dans le menu des modèles.'); } catch (err) { C.notice(err.message.slice(0, 300)); }
       return page();
     }
+    if (x === 'sx-go') { t.disabled = true; t.textContent = 'Patiente…'; const port = await inv(t.textContent && C.$('#sx-state') ? 'searx:ensure' : 'searx:restart').catch((err) => { C.notice(err.message); return null; }); C.notice(port ? 'SearXNG est prêt.' : 'SearXNG n\'a pas démarré. La recherche passe par DuckDuckGo.'); return page(); }
     if (x === 'strata-stop') { await inv('engines:stop', 'strata').catch(() => {}); return page(); }
     if (x === 'task-new') return window.FabroTasks.editor(C, null, page);
     if (x === 'task-run') { const r = await inv('tasks:run', t.dataset.id).catch((err) => ({ message: err.message })); C.notice(r.message); return; }
@@ -329,6 +336,10 @@ document.addEventListener('click', (e) => {
   cb.checked = !cb.checked; cb.dispatchEvent(new Event('change', { bubbles: true }));
 });
 
+if (window.fabro && fabro.on) fabro.on('searx', (d) => {
+  const l = document.getElementById('sx-state'); if (!l) return;
+  l.textContent = d.status === 'installing' ? `${d.step || ''} ${Math.round((d.progress || 0) * 100)} %` : d.status === 'running' ? 'En marche' : d.status === 'error' ? 'Erreur' : l.textContent;
+});
 // Strata progress lines while it installs or downloads.
 if (window.fabro && fabro.on) fabro.on('engines', (d) => {
   const l = document.getElementById('strata-log'); if (!l || d.id !== 'strata') return;
