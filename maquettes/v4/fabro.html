@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Fabro v4 — maquette</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Instrument+Sans:wght@400..700&display=swap">
+<script src="../../web/ui/icons-data.js"></script>
+<style>
+/* Plan (avant le code, comme le demande frontend-design) :
+   Papier #F3F4F6 (froid, pas crème) · Feuille #FFFFFF · Encre #1A2030 · Encre 2 #586174 · Filet #E2E5EB
+   Couleur = le modèle actif : Chaton #E6925A, Chat #5470A6, Guépard #CF9A34, Lion #9A5231.
+   Titres : Bricolage Grotesque (caractère, chaleureux). Interface : Instrument Sans.
+   L'élément mémorable : le portrait du modèle (les chats), grand, vivant. Le reste reste calme. */
+:root { --paper:#F3F4F6; --sheet:#FFFFFF; --ink:#1A2030; --ink2:#586174; --ink3:#9AA1AF; --line:#E2E5EB; --line2:#D3D8E0;
+  --m:#5470A6; --m-soft:#EDF1F8; --m-ink:#34508A; --r:14px; --f-ui:"Instrument Sans",system-ui,sans-serif; --f-d:"Bricolage Grotesque",var(--f-ui); }
+* { box-sizing:border-box; } body { margin:0; background:#c9ccd2; font:14px/1.45 var(--f-ui); color:var(--ink); }
+.win { width:1360px; height:820px; margin:0; display:grid; grid-template-columns:248px 1fr; grid-template-rows:46px 1fr; background:var(--paper); overflow:hidden; position:relative; }
+.i { width:18px; height:18px; fill:currentColor; flex:none; }
+/* barre du haut, fondue dans la barre latérale */
+.top { grid-column:1/3; display:flex; align-items:center; gap:10px; padding:0 8px 0 14px; }
+.top .brand { display:flex; align-items:center; gap:9px; font:700 15px var(--f-d); letter-spacing:-.01em; width:226px; }
+.top .brand img { width:24px; height:24px; border-radius:7px; }
+.top .title { font-weight:600; color:var(--ink2); }
+.top .sp { flex:1; } .wc { display:flex; } .wc span { width:44px; height:32px; display:grid; place-items:center; color:var(--ink2); } .wc svg { width:10px; stroke:currentColor; fill:none; }
+.chip { display:inline-flex; align-items:center; gap:6px; height:30px; padding:0 10px; border-radius:9px; color:var(--ink2); font-weight:500; }
+.chip:hover { background:rgba(26,32,48,.06); }
+/* barre latérale */
+.side { padding:4px 10px 12px; display:flex; flex-direction:column; gap:2px; min-height:0; }
+.new { display:flex; align-items:center; gap:10px; height:40px; padding:0 12px; border-radius:11px; background:var(--ink); color:#fff; font-weight:600; margin-bottom:10px;
+  box-shadow:0 1px 0 rgba(255,255,255,.12) inset, 0 2px 6px rgba(26,32,48,.18); }
+.new kbd { margin-left:auto; font:500 11px var(--f-ui); opacity:.55; }
+.nav { display:flex; align-items:center; gap:10px; height:34px; padding:0 10px; border-radius:9px; color:var(--ink2); font-weight:500; }
+.nav.on { background:var(--sheet); color:var(--ink); box-shadow:0 1px 2px rgba(26,32,48,.08); }
+.nav .n { margin-left:auto; font-size:12px; color:var(--ink3); }
+.sec { margin:16px 10px 6px; font:600 12px var(--f-ui); color:var(--ink3); }
+.conv { display:flex; align-items:center; gap:9px; height:32px; padding:0 10px; border-radius:9px; color:var(--ink); white-space:nowrap; overflow:hidden; }
+.conv img { width:18px; height:18px; border-radius:5px; } .conv span { overflow:hidden; text-overflow:ellipsis; }
+.conv.on { background:rgba(26,32,48,.07); }
+.conv .live { width:7px; height:7px; border-radius:50%; background:#2f9e6e; margin-left:auto; box-shadow:0 0 0 3px rgba(47,158,110,.15); flex:none; }
+.me { margin-top:auto; display:flex; align-items:center; gap:10px; padding:8px; border-radius:11px; }
+.me .av { width:32px; height:32px; border-radius:10px; background:#2f6b59; color:#fff; display:grid; place-items:center; font:700 14px var(--f-d); }
+.me b { display:block; font-weight:600; } .me small { color:var(--ink3); }
+/* feuille */
+.sheet { background:var(--sheet); border-radius:var(--r) 0 0 0; box-shadow:0 0 0 1px var(--line), 0 8px 30px rgba(26,32,48,.06); overflow:hidden; position:relative; min-height:0; }
+/* ACCUEIL */
+.home { height:100%; display:grid; grid-template-rows:1fr auto; }
+.hero { padding:64px 0 0; width:760px; margin:0 auto; }
+.portrait { position:relative; width:104px; height:104px; margin-bottom:22px; }
+.portrait img { width:104px; height:104px; border-radius:30px; display:block; box-shadow:0 10px 24px -8px rgba(84,112,166,.55); }
+.portrait .px { position:absolute; inset:-7px; }
+.hello { font:700 44px/1.02 var(--f-d); letter-spacing:-.025em; margin:0; }
+.hello em { font-style:normal; color:var(--m-ink); }
+.sub { color:var(--ink2); font-size:15px; margin:10px 0 26px; }
+.sub a { color:var(--ink); font-weight:600; text-decoration:underline; text-decoration-color:var(--line2); text-underline-offset:3px; }
+.composer { border-radius:18px; background:var(--sheet); box-shadow:0 0 0 1px var(--line2), 0 12px 28px -12px rgba(26,32,48,.22); padding:16px 14px 10px 18px; }
+.composer .ph { font-size:16px; color:var(--ink3); height:56px; }
+.cbar { display:flex; align-items:center; gap:6px; }
+.pill { display:inline-flex; align-items:center; gap:7px; height:32px; padding:0 11px; border-radius:10px; border:1px solid var(--line); color:var(--ink); font-weight:550; background:#fff; }
+.pill img { width:20px; height:20px; border-radius:6px; }
+.pill.mode { background:var(--m-soft); border-color:transparent; color:var(--m-ink); }
+.send { width:36px; height:36px; border-radius:11px; background:var(--m); color:#fff; display:grid; place-items:center; margin-left:6px; box-shadow:0 4px 10px -4px var(--m); }
+.round { width:34px; height:34px; border-radius:10px; display:grid; place-items:center; color:var(--ink2); }
+.starts { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:22px; }
+.st { border-radius:14px; padding:14px; background:var(--paper); position:relative; }
+.st .ic { width:34px; height:34px; border-radius:10px; display:grid; place-items:center; margin-bottom:22px; color:#fff; }
+.st b { display:block; font:650 14px var(--f-ui); } .st small { color:var(--ink2); }
+.resume { width:760px; margin:28px auto 26px; display:flex; gap:10px; }
+.rc { flex:1; display:flex; gap:10px; align-items:center; padding:10px 12px; border-radius:12px; border:1px solid var(--line); }
+.rc img { width:28px; height:28px; border-radius:8px; } .rc b { display:block; font-weight:600; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:170px; } .rc small { color:var(--ink3); font-size:12px; }
+/* CHAT */
+.chat { height:100%; display:grid; grid-template-rows:1fr auto; }
+.thread { overflow:hidden; padding:34px 0 0; }
+.col { width:720px; margin:0 auto; }
+.u { display:flex; justify-content:flex-end; margin-bottom:26px; }
+.u div { background:var(--paper); padding:11px 16px; border-radius:16px 16px 4px 16px; max-width:76%; font-size:15px; }
+.a .by { display:flex; align-items:center; gap:9px; margin-bottom:10px; font-weight:600; }
+.a .by img { width:26px; height:26px; border-radius:8px; } .a .by small { color:var(--ink3); font-weight:500; }
+.steps { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 14px 35px; }
+.step { display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 10px; border-radius:8px; background:var(--paper); color:var(--ink2); font-size:13px; }
+.step.done svg { color:#2f9e6e; } .step.now { background:var(--m-soft); color:var(--m-ink); font-weight:600; }
+.md { margin-left:35px; font-size:15.5px; line-height:1.62; } .md p { margin:0 0 12px; } .md b { font-weight:650; }
+.src { display:inline-flex; align-items:center; height:20px; padding:0 6px; border-radius:6px; background:var(--m-soft); color:var(--m-ink); font-size:12px; font-weight:600; vertical-align:1px; }
+.art { margin:16px 0 0 35px; display:flex; gap:14px; align-items:center; padding:12px; border-radius:16px; border:1px solid var(--line); box-shadow:0 6px 16px -10px rgba(26,32,48,.3); width:460px; }
+.art .thumb { width:96px; height:64px; border-radius:9px; background:#0e3b2e; position:relative; overflow:hidden; }
+.art .thumb i { position:absolute; left:10px; top:12px; width:46px; height:7px; border-radius:3px; background:#f2c14e; } .art .thumb i+i { top:26px; width:66px; background:rgba(255,255,255,.7); } .art .thumb i+i+i { top:40px; width:30px; height:14px; border-radius:5px; background:#f2c14e; }
+.art b { display:block; font:650 15px var(--f-ui); } .art small { color:var(--ink2); }
+.art .open { margin-left:auto; height:34px; padding:0 14px; border-radius:10px; background:var(--ink); color:#fff; display:grid; place-items:center; font-weight:600; }
+.acts { display:flex; gap:2px; margin:10px 0 0 30px; color:var(--ink3); } .acts span { width:30px; height:30px; display:grid; place-items:center; border-radius:8px; } .acts svg { width:16px; height:16px; }
+.dock { padding:0 0 20px; } .dock .composer { width:720px; margin:0 auto; } .dock .composer .ph { height:28px; }
+.caret { display:inline-block; width:9px; height:18px; border-radius:2px; background:var(--m); vertical-align:-3px; margin-left:2px; }
+/* RÉGLAGES › MODÈLES */
+.set { display:grid; grid-template-columns:220px 1fr; height:100%; }
+.snav { border-right:1px solid var(--line); padding:18px 10px; }
+.snav .g { margin:14px 10px 6px; font-weight:600; font-size:12px; color:var(--ink3); }
+.snav .nav { height:32px; }
+.spage { padding:30px 40px; overflow:hidden; }
+.h1 { font:700 30px/1.05 var(--f-d); letter-spacing:-.02em; margin:0 0 4px; } .lead { color:var(--ink2); margin:0 0 22px; }
+.models { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
+.mc { border-radius:16px; padding:14px; border:1px solid var(--line); position:relative; }
+.mc.on { border-color:transparent; box-shadow:0 0 0 2px var(--m); }
+.mc img { width:52px; height:52px; border-radius:15px; display:block; margin-bottom:12px; }
+.mc b { font:700 17px var(--f-d); letter-spacing:-.01em; display:block; } .mc small { color:var(--ink2); display:block; margin:2px 0 10px; }
+.bar { height:6px; border-radius:3px; background:var(--paper); overflow:hidden; } .bar i { display:block; height:100%; border-radius:3px; }
+.mc .row { display:flex; justify-content:space-between; font-size:12px; color:var(--ink2); margin:10px 0 5px; }
+.mc .tag { position:absolute; top:14px; right:14px; font-size:12px; font-weight:600; color:var(--m-ink); background:var(--m-soft); padding:3px 8px; border-radius:7px; }
+.engines { margin-top:28px; display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+.ec { border-radius:16px; padding:16px; background:var(--paper); }
+.ec .hd { display:flex; align-items:center; gap:10px; margin-bottom:6px; } .ec b { font:700 16px var(--f-d); }
+.ec p { margin:0 0 14px; color:var(--ink2); font-size:13px; }
+.speed { display:flex; align-items:flex-end; gap:6px; height:54px; margin-bottom:12px; }
+.speed div { flex:1; border-radius:6px 6px 3px 3px; background:var(--line2); position:relative; } .speed div.me { background:var(--m); }
+.speed span { position:absolute; bottom:-18px; left:0; right:0; text-align:center; font-size:11px; color:var(--ink3); }
+.ec .btn { margin-top:22px; display:inline-flex; height:32px; align-items:center; padding:0 12px; border-radius:9px; background:#fff; border:1px solid var(--line2); font-weight:600; }
+.ec .btn.pri { background:var(--ink); color:#fff; border-color:var(--ink); }
+.ok { display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:600; color:#2f7d5b; margin-left:auto; } .ok::before { content:""; width:7px; height:7px; border-radius:50%; background:#2f9e6e; }
+.beta { font-size:11px; font-weight:700; color:#8a5a00; background:#fbecc9; padding:2px 6px; border-radius:6px; }
+/* sombre */
+.dark { --paper:#141821; --sheet:#1B202B; --ink:#EEF1F6; --ink2:#A6AEBD; --ink3:#6E7687; --line:#2A303C; --line2:#353C4A; --m-soft:#232C3E; --m-ink:#9DB3E3; }
+.dark .new { background:#EEF1F6; color:#141821; } .dark .art .open, .dark .ec .btn.pri { background:#EEF1F6; color:#141821; } .dark .pill { background:transparent; }
+.dark .nav.on { background:#232836; } .dark .st, .dark .ec { background:#202634; } .dark .ec .btn { background:transparent; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const I = (n) => { const d = ICON_DATA[n]; return d ? `<svg class="i" viewBox="${d[0]}">${d[1]}</svg>` : ''; };
+const M = { chaton: ['Fabro Chaton 1', '#E6925A'], chat: ['Fabro Chat 1.1', '#5470A6'], guepard: ['Fabro Guépard 1.1', '#CF9A34'], lion: ['Fabro Lion 1', '#9A5231'] };
+const img = (k) => `../../web/ui/models/${k}.png`;
+// cadre de pixels autour du portrait (l'indicateur animé existant, en grand)
+const px = (n = 36, lit = 22) => { let s = ''; for (let i = 0; i < n; i++) { const t = i / n * Math.PI * 2, x = 59 + 56 * Math.cos(t), y = 59 + 56 * Math.sin(t); s += `<rect x="${x - 2.5}" y="${y - 2.5}" width="5" height="5" rx="1" fill="var(--m)" opacity="${i < lit ? (0.25 + 0.75 * i / lit).toFixed(2) : 0.12}"/>`; } return `<svg class="px" viewBox="0 0 118 118">${s}</svg>`; };
+const WC = `<div class="wc"><span><svg viewBox="0 0 10 10"><path d="M0 5h10"/></svg></span><span><svg viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9"/></svg></span><span><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0 0 10"/></svg></span></div>`;
+const side = (active) => `<aside class="side">
+  <div class="new">${I('plus')}Nouveau chat<kbd>Ctrl N</kbd></div>
+  <div class="nav ${active === 'search' ? 'on' : ''}">${I('search')}Rechercher</div>
+  <div class="nav">${I('chat')}Chats<span class="n">48</span></div>
+  <div class="nav">${I('folder')}Projets<span class="n">5</span></div>
+  <div class="nav">${I('layers')}Artefacts<span class="n">12</span></div>
+  <div class="nav">${I('puzzle')}Mods</div>
+  <div class="sec">Récents</div>
+  ${[['chat', 'Rapport marché du vélo cargo', 1], ['guepard', 'Tirage au sort pour la classe', 0], ['chat', 'Résumé du PDF budget 2027', 0], ['lion', 'Plan de révision bac STI2D', 0], ['chaton', 'Idées de nom pour la chaîne', 0], ['chat', 'Comparatif RTX 3060 / 4060', 0]]
+    .map(([k, t, live], i) => `<div class="conv ${i === 1 && active === 'chat' ? 'on' : ''}"><img src="${img(k)}"><span>${t}</span>${live ? '<i class="live"></i>' : ''}</div>`).join('')}
+  <div class="me"><div class="av">L</div><div><b>Lulu</b><small>Compte local</small></div></div>
+</aside>`;
+const topBar = (title) => `<header class="top"><div class="brand"><img src="../../web/ui/logo.png">Fabro</div><span class="title">${title || ''}</span><span class="sp"></span><span class="chip">${I('eyeOff')}Éphémère</span>${WC}</header>`;
+const composer = (big) => `<div class="composer"><div class="ph">${big ? 'Demande ce que tu veux…' : 'Réponds…'}</div><div class="cbar"><span class="round">${I('plus')}</span><span class="pill mode">${I('agent')}Agent Basic</span><span style="flex:1"></span><span class="pill"><img src="${img('chat')}">Fabro Chat 1.1${I('down')}</span><span class="round">${I('mic')}</span><span class="send">${I('up')}</span></div></div>`;
+
+const screens = {
+  home: () => `${topBar('')}${side('home')}<main class="sheet"><div class="home"><div class="hero">
+    <div class="portrait"><img src="${img('chat')}">${px()}</div>
+    <h1 class="hello">On reprend <em>Cahier Web</em>,<br>Lulu ?</h1>
+    <p class="sub">Tu y as passé 6 chats cette semaine. <a>Ouvrir le projet</a></p>
+    ${composer(true)}
+    <div class="starts">${[['search', '#5470A6', 'Recherche approfondie', 'Lit les pages, cite ses sources'], ['file', '#2F7D5B', 'Rapport complet', 'Jusqu\'à 30 min, tu peux fermer'], ['shapes', '#C2553A', 'Créer une page', 'Un artefact prêt à partager'], ['calendar', '#7A5AB5', 'Tâche automatique', 'Refaite seule chaque jour']]
+      .map(([ic, c, t, s]) => `<div class="st"><div class="ic" style="background:${c}">${I(ic)}</div><b>${t}</b><small>${s}</small></div>`).join('')}</div></div>
+    <div class="resume">${[['chat', 'Rapport marché du vélo cargo', 'En cours · Agent Ultra'], ['guepard', 'Tirage au sort pour la classe', 'Hier · 1 artefact'], ['lion', 'Plan de révision bac STI2D', 'Lundi']].map(([k, t, s]) => `<div class="rc"><img src="${img(k)}"><div><b>${t}</b><small>${s}</small></div></div>`).join('')}</div></div></main>`,
+  chat: () => `${topBar('Tirage au sort pour la classe')}${side('chat')}<main class="sheet"><div class="chat"><div class="thread"><div class="col">
+    <div class="u"><div>Fais-moi une page pour tirer au sort des mots, pour ma classe. Simple mais jolie.</div></div>
+    <div class="a"><div class="by"><img src="${img('guepard')}">Fabro Guépard 1.1<small>· 41 tok/s</small></div>
+      <div class="steps"><span class="step done">${I('check')}Direction choisie : « tableau noir »</span><span class="step done">${I('check')}Page écrite</span><span class="step done">${I('check')}Relecture design : 2 corrections</span></div>
+      <div class="md"><p>Voici la page. Tu colles tes mots, un par ligne ou séparés par des virgules, puis <b>Tirer</b>. Le mot sort en grand, comme écrit à la craie, et il est retiré de la liste pour ne pas retomber deux fois.</p></div>
+      <div class="art"><div class="thumb"><i></i><i></i><i></i></div><div><b>Tirage de mots</b><small>Page · 1 écran · prête à partager</small></div><span class="open">Ouvrir</span></div>
+      <div class="acts"><span>${I('copy')}</span><span>${I('refresh')}</span><span>${I('share')}</span></div></div>
+  </div></div><div class="dock">${composer(false)}</div></div></main>`,
+  models: () => `${topBar('Réglages')}${side('')}<main class="sheet"><div class="set"><nav class="snav">
+    <div class="g">Général</div><div class="nav">${I('user')}Mon compte</div><div class="nav">${I('brush')}Apparence</div><div class="nav">${I('chat')}Barre de chat</div>
+    <div class="g">IA</div><div class="nav on">${I('cpu')}Modèles</div><div class="nav">${I('agent')}Agent</div><div class="nav">${I('brain')}Mon Fabro</div>
+    <div class="g">Extensions</div><div class="nav">${I('plug')}Connecteurs</div><div class="nav">${I('book')}Skills</div><div class="nav">${I('puzzle')}Mods</div>
+    <div class="g">Système</div><div class="nav">${I('folder')}Emplacements</div><div class="nav">${I('chart')}Ressources</div></nav>
+    <div class="spage"><h2 class="h1">Modèles</h2><p class="lead">Réglés pour ton ordinateur : RTX 3060, 12 Go.</p>
+    <div class="models">${[['chaton', 'Gemma 3 1B', 92, '~180 tok/s', 'Ultra rapide'], ['chat', 'Gemma 4 E4B', 70, '~75 tok/s', 'Par défaut'], ['guepard', 'gpt-oss-20b', 48, '~41 tok/s', 'Raisonne'], ['lion', 'Qwen4-35B-A3B', 26, '~18 tok/s', 'Le plus fort']]
+      .map(([k, b, v, s, t]) => `<div class="mc ${k === 'chat' ? 'on' : ''}" style="--c:${M[k][1]}">${k === 'chat' ? '<span class="tag">Utilisé</span>' : ''}<img src="${img(k)}"><b>${M[k][0].replace('Fabro ', '')}</b><small>${t} · basé sur ${b}</small>
+        <div class="row"><span>Vitesse</span><span>${s}</span></div><div class="bar"><i style="width:${v}%;background:${M[k][1]}"></i></div></div>`).join('')}</div>
+    <div class="engines">
+      <div class="ec"><div class="hd">${I('zap')}<b>llama.cpp</b><span class="ok">Intégré</span></div><p>Le moteur de base. Tous les fichiers GGUF.</p>
+        <div class="speed"><div class="me" style="height:60%"><span>Chat</span></div><div style="height:38%"><span>Guépard</span></div><div style="height:16%"><span>Lion</span></div></div></div>
+      <div class="ec"><div class="hd">${I('rocket')}<b>ik_llama.cpp</b><span class="ok">Installé</span></div><p>Plus rapide quand un gros modèle déborde de la carte : Lion ×1,8.</p>
+        <div class="speed"><div style="height:62%"><span>Chat</span></div><div class="me" style="height:52%"><span>Guépard</span></div><div class="me" style="height:30%"><span>Lion</span></div></div><span class="btn">Choisir par modèle</span></div>
+      <div class="ec"><div class="hd">${I('flask')}<b>ExLlamaV3</b><span class="beta">bêta</span></div><p>Cartes NVIDIA, modèles EXL3. Jusqu'à 2× quand tout tient sur la carte.</p>
+        <div class="speed"><div class="me" style="height:95%"><span>Chat</span></div><div style="height:0"><span>Guépard</span></div><div style="height:0"><span>Lion</span></div></div><span class="btn pri">Installer · 5 Go</span></div>
+    </div></div></div></main>`,
+};
+const q = new URLSearchParams(location.search), s = q.get('s') || 'home';
+document.getElementById('app').innerHTML = `<div class="win ${q.get('dark') ? 'dark' : ''}">${screens[s]()}</div>`;
+</script>
+</body>
+</html>
