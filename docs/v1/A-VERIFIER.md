@@ -49,3 +49,16 @@
 - Règles apprises : dire « plus court stp » après une réponse : une proposition « Retenir pour la suite » apparaît, Garder → Mon Fabro › Préférences.
 - Projets : créer un projet, des consignes, « Nouveau chat ici », puis le résumé du projet après le chat. Ranger un chat existant via « … ».
 - Mon compte : ajouter / changer / retirer le mot de passe, puis verrouiller et rouvrir.
+
+## 0.7.0
+
+- Réglages › Emplacements : « Ajouter un dossier » ouvre le sélecteur Windows ; un modèle se déplace vers un autre disque (barre de %) et se relance après.
+- Environnements déplacés (voir plus de paramètres › Changer) : SearXNG et Strata redémarrent depuis le nouveau dossier.
+- Dossiers contrôlés : en mode Agent, « liste les fichiers de mon dossier X » puis « écris un résumé dans X/resume.md » (avec Modification cochée).
+- Connecteurs : agenda Google (adresse iCal secrète), un flux RSS, GitHub avec jeton.
+- Compte Fabro : créer un compte, publier un artefact, ouvrir le lien sur ton téléphone, retirer le lien, supprimer le compte.
+- Partager une conversation (menu … du chat) : les chemins de ton disque ne doivent pas apparaître sur la page.
+- Mod : importer un mod qui ajoute un panneau et une commande /, puis le publier et l'importer par le lien.
+- Artefacts MyCahier avec Fabro Chat 1.1 : « fais une présentation sur … », « un tableau des … », « une fiche de révision ».
+- Accueil du premier lancement : sur une installation propre (ou après avoir supprimé le dossier Fabro de test).
+- Fabro Lion sur Strata : Réglages › Modèles › Fabro Lion › Moteur : Strata (bêta), puis un chat.

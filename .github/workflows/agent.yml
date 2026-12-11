@@ -22,7 +22,7 @@ jobs:
       - name: Unit tests
         run: |
           set -e
-          for t in perf voice sysprompt echo store ultra; do
+          for t in perf voice sysprompt echo store ultra cahier; do
             if [ -f scripts/$t-test.js ]; then echo "== $t"; node scripts/$t-test.js; fi
           done
       - name: llama.cpp (CPU) and a small model
