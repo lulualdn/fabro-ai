@@ -12,9 +12,9 @@
   const NAV = [
     ['Général', [['account', 'user', 'Mon compte'], ['look', 'paint', 'Apparence'], ['chatbar', 'chat', 'Barre de chat']]],
     ['IA', [['models', 'cpu', 'Modèles'], ['agent', 'sparkle', 'Agent'], ['fabro', 'brain', 'Mon Fabro']]],
-    ['Extensions', [['skills', 'book', 'Skills'], ['mods', 'puzzle', 'Mods'], ['themes', 'paint', 'Thèmes'], ['mcp', 'plug', 'Serveurs MCP']]],
+    ['Extensions', [['connectors', 'plug', 'Connecteurs'], ['skills', 'book', 'Skills'], ['mods', 'puzzle', 'Mods'], ['themes', 'paint', 'Thèmes'], ['mcp', 'box', 'Serveurs MCP']]],
     ['Automatisation', [['tasks', 'clock', 'Tâches automatiques'], ['api', 'server', 'Serveur API'], ['artifacts', 'layers', 'IA dans les artefacts']]],
-    ['Système', [['res', 'chart', 'Ressources'], ['adv', 'wrench', 'Avancé']]],
+    ['Système', [['places', 'folder', 'Emplacements'], ['res', 'chart', 'Ressources'], ['adv', 'wrench', 'Avancé']]],
   ];
   const ic = (n, alt) => (C.icon(n) || C.icon(alt || 'dot') || '');
 
@@ -34,12 +34,11 @@
   // ── pages ────────────────────────────────────────────────────────────────
   const P = {};
 
-  P.account = () => head('Mon compte', `${C.esc(C.S.account.name)} · compte local${C.S.account.hasPassword ? ' protégé par un mot de passe' : ''}.`)
+  P.account = async () => { if (window.FabroCloud) { await window.FabroCloud.refresh(); setTimeout(window.FabroCloud.fillShares, 0); } return head('Mon compte', `${C.esc(C.S.account.name)} · compte local${C.S.account.hasPassword ? ' protégé par un mot de passe' : ''}.`)
     + group('Compte local', `<div class="list"><div class="li"><span>Nom</span><span class="sp"></span><b>${C.esc(C.S.account.name)}</b></div>
       <div class="li"><span>Mot de passe<small class="help">${C.S.account.hasPassword ? 'Demandé à l\'ouverture. Tes clés et secrets sont chiffrés avec.' : 'Aucun : le compte s\'ouvre sans mot de passe.'}</small></span><span class="sp"></span>
         <button class="btn" data-x="pw-set">${C.S.account.hasPassword ? 'Changer' : 'Ajouter'}</button>${C.S.account.hasPassword ? '<button class="btn" data-x="pw-off">Retirer</button>' : ''}</div></div>`)
-    + group('Compte Fabro', `<div class="banner">${ic('info')}<span>Il faut un compte Fabro pour publier tes artefacts et pour Fabro Anywhere. Tes chats restent sur ton ordinateur.</span></div>
-      <div class="row-b"><button class="btn pri" disabled>Se connecter</button><button class="btn" disabled>Créer un compte</button><span class="meta">Prochaine mise à jour</span></div>`);
+    + group('Compte Fabro', window.FabroCloud ? window.FabroCloud.box(true) : ''); };
 
   P.look = () => {
     const t = localStorage.getItem('fabro.theme') || 'auto', skin = localStorage.getItem('fabro.skin') || '';
@@ -114,6 +113,7 @@
       + group('Réponses', `<div class="list">${range(`modelCfg.${key}.temp`, v('temp', m.temperature ?? 0.7), 'Température', 0, 2, 0.05, (x) => (+x).toFixed(2))}
         ${m.reasoning ? field(`modelCfg.${key}.reasoning`, v('reasoning', m.reasoning), 'Réflexion', { options: [['low', 'Courte'], ['medium', 'Moyenne'], ['high', 'Longue']] }) : ''}
         <label class="li col"><span>Instructions pour ce modèle<small class="help">Ajoutées au prompt système, seulement pour ce modèle.</small></span><textarea data-k="modelCfg.${key}.system" rows="3" placeholder="Ex. : réponds toujours avec des exemples.">${C.esc(v('system', ''))}</textarea></label></div>`)
+      + (m.strata ? group('Moteur', `<div class="list">${field(`modelCfg.${key}.engine`, v('engine', 'llama'), 'Moteur', { options: [['llama', 'llama.cpp (conseillé)'], ['strata', 'Strata (bêta)']], help: 'Strata répartit le modèle entre carte graphique, RAM et SSD. Il utilise le fichier déjà téléchargé. Installe-le d\'abord dans Modèles › Moteurs.' })}</div>`) : '')
       + group('Contexte', `<div class="slider" id="ctx" data-key="${key}" data-native="${m.nativeCtx || 32768}" data-reco="${m.ctx || 8192}"></div>`)
       + group('', adv(id, `<h6>Moteur</h6><div class="list">
           ${field(`modelCfg.${key}.gpuLayers`, v('gpuLayers', ''), 'Couches sur la carte graphique', { type: 'number', ph: 'auto', w: 80, help: 'Vide : calculé pour ta machine.' })}
@@ -161,21 +161,22 @@
   async function extPage(kind, title, lead, actions) {
     const l = await tryInv(kind + ':list', []);
     const rows = l.map((x) => `<div class="li">${ic(x.icon || 'puzzle')}<span><b>${C.esc(x.name)}</b>${x.desc ? `<small class="help">${C.esc(x.desc)}</small>` : ''}</span><span class="sp"></span>${x.source ? `<span class="meta">${C.esc(x.source)}</span>` : ''}
-      <input type="checkbox" data-ext="${kind}" data-id="${C.esc(x.id)}" ${x.enabled !== false ? 'checked' : ''}><i class="tg"></i><button class="ib" data-ext-del="${kind}" data-id="${C.esc(x.id)}" title="Retirer">${ic('trash')}</button></div>`).join('');
+      <input type="checkbox" data-ext="${kind}" data-id="${C.esc(x.id)}" ${x.enabled !== false ? 'checked' : ''}><i class="tg"></i>${kind === 'mods' ? `<button class="ib" data-cloud-pub="${kind}" data-id="${C.esc(x.id)}" data-name="${C.esc(x.name)}" title="Publier">${ic('share')}</button>` : ''}<button class="ib" data-ext-del="${kind}" data-id="${C.esc(x.id)}" title="Retirer">${ic('trash')}</button></div>`).join('');
     return head(title, lead) + `<div class="row-b">${actions}</div>`
       + group('Installés', `<div class="list">${rows || '<div class="li"><span class="meta">Rien pour l\'instant.</span></div>'}</div>`);
   }
   P.skills = () => extPage('skills', 'Skills', 'Des savoir-faire que l\'IA charge quand une demande en a besoin (format SKILL.md, compatible Claude Code).',
     `${imp('un skill (SKILL.md)', 'skill-file')}<button class="btn" data-x="skill-url">${ic('link')}Depuis une adresse</button>`);
   P.mods = () => extPage('mods', 'Mods', 'Des ajouts à l\'interface et à l\'IA. Un mod importé ne fait rien tant que tu ne l\'actives pas.',
-    `${imp('un mod (.json, .css, .js)', 'mod-file')}`);
+    `${imp('un mod (.json, .css, .js)', 'mod-file')}<button class="btn" data-x="mod-link">${ic('link')}Importer depuis un lien</button>`);
   P.themes = async () => {
     const l = await tryInv('themes:list', []);
     const cur = localStorage.getItem('fabro.skin') || '';
     const card = (id, name, sw1, sw2, sw3) => `<button class="theme-card ${cur === id ? 'on' : ''}" data-look-s="${id}"><span class="sw"><i style="background:${sw1}"></i><i style="background:${sw2}"></i><i style="background:${sw3}"></i></span><b>${C.esc(name)}</b></button>`;
     return head('Thèmes', 'Un thème change les couleurs, la police et les formes. Les thèmes sont des mods.')
-      + `<div class="row-b">${imp('un thème (.json, .css)', 'theme-file')}</div>`
-      + group('Galerie', `<div class="themes">${card('', 'Fabro', '#f7f5f0', '#efece5', '#bf5b30')}${card('cli', 'Terminal', '#0f1115', '#1a1d23', '#7ee787')}${card('halloween', 'Halloween', '#1b1320', '#2a1d30', '#f28b30')}${l.map((t) => card('mod:' + t.id, t.name, t.colors[0], t.colors[1], t.colors[2])).join('')}</div>`);
+      + `<div class="row-b">${imp('un thème (.json, .css)', 'theme-file')}<button class="btn" data-x="mod-link">${ic('link')}Importer depuis un lien</button></div>`
+      + group('Galerie', `<div class="themes">${card('', 'Fabro', '#f7f5f0', '#efece5', '#bf5b30')}${card('cli', 'Terminal', '#0f1115', '#1a1d23', '#7ee787')}${card('halloween', 'Halloween', '#1b1320', '#2a1d30', '#f28b30')}${l.map((t) => card('mod:' + t.id, t.name, t.colors[0], t.colors[1], t.colors[2])).join('')}</div>`)
+      + (l.length ? group('Mes thèmes importés', `<div class="list">${l.map((t) => `<div class="li"><span>${C.esc(t.name)}</span><span class="sp"></span><button class="btn" data-cloud-pub="themes" data-id="${C.esc(t.id)}" data-name="${C.esc(t.name)}">Publier</button><button class="ib" data-ext-del="themes" data-id="${C.esc(t.id)}" title="Retirer">${ic('trash')}</button></div>`).join('')}</div>`) : '');
   };
   P.mcp = async () => {
     const l = await tryInv('mcp:list', []);
@@ -235,7 +236,7 @@ fabro.ai.stream(messages, (mot) => sortie.textContent += mot);</pre>`)
     const b = C.$('#sbody'); if (!b) return;
     if (tab === 'models' && !modelKey) await C.loadModels();
     if (['fabro', 'res', 'adv'].includes(tab) && C.legacy) { await C.legacy(tab, b); return; }
-    const html = await P[tab]();
+    const fn = P[tab] || (window.FabroPages || {})[tab]; const html = fn ? await fn(C, { head, group, sw, field, adv, ic, get, tryInv, inv }) : '';
     b.innerHTML = html; b.classList.remove('in'); void b.offsetWidth; b.classList.add('in');
     if (C.$('#ctx')) C.hookSlider();
   }
@@ -311,6 +312,12 @@ fabro.ai.stream(messages, (mot) => sortie.textContent += mot);</pre>`)
     }
     if (x === 'sx-go') { t.disabled = true; t.textContent = 'Patiente…'; const port = await inv(t.textContent && C.$('#sx-state') ? 'searx:ensure' : 'searx:restart').catch((err) => { C.notice(err.message); return null; }); C.notice(port ? 'SearXNG est prêt.' : 'SearXNG n\'a pas démarré. La recherche passe par DuckDuckGo.'); return page(); }
     if (x === 'strata-stop') { await inv('engines:stop', 'strata').catch(() => {}); return page(); }
+    if (x === 'mod-link') {
+      const u = prompt('Adresse du mod ou du thème (fabro.ufstudios.eu/s/…)'); if (!u) return;
+      try { const r = await inv('share:importLink', u.trim()); await inv('ext:import', r.kind, r.file); C.notice(r.kind === 'themes' ? 'Thème ajouté à la galerie.' : 'Mod importé. Active-le pour l\'utiliser.'); if (window.FabroMods) window.FabroMods.apply(); }
+      catch (err) { C.notice(err.message); }
+      return page();
+    }
     if (x === 'task-new') return window.FabroTasks.editor(C, null, page);
     if (x === 'task-run') { const r = await inv('tasks:run', t.dataset.id).catch((err) => ({ message: err.message })); C.notice(r.message); return; }
     if (x === 'task-edit') { const l = await tryInv('tasks:list', []); return window.FabroTasks.editor(C, l.find((k) => k.id === t.dataset.id), page); }
@@ -348,7 +355,7 @@ fabro.ai.stream(messages, (mot) => sortie.textContent += mot);</pre>`)
   // Cards in the Models list open the per-model page.
   document.addEventListener('click', (e) => { const c = e.target.closest('.set .card h4, .set .card .mico, .set .cfg'); if (!c) return; const card = c.closest('[data-mkey]'); if (card) { modelKey = card.dataset.mkey; page(); } });
 
-  window.FabroSettings = { render, open: (t) => { tab = t; modelKey = null; } };
+  window.FabroSettings = { render, open: (t) => { tab = t; modelKey = null; }, refresh: () => page(), tab: () => tab };
 })();
 // Toggles outside a <label>: clicking the switch flips the checkbox before it.
 document.addEventListener('click', (e) => {

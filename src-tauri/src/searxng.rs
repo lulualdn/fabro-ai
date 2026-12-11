@@ -18,7 +18,7 @@ const PY_TAG: &str = "20251014";
 const PY_VER: &str = "3.12.12";
 const SRC_ZIP: &str = "https://codeload.github.com/searxng/searxng/zip/refs/heads/master";
 
-fn deps() -> PathBuf { paths::shared_dir().join("deps") }
+fn deps() -> PathBuf { crate::places::env_root().unwrap_or_else(paths::shared_dir).join("deps") }
 fn dir() -> PathBuf { deps().join("searxng") }
 fn src() -> PathBuf { dir().join("src") }
 fn set(v: Value) { *STATE.lock() = Some(v); }

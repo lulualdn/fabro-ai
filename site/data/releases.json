@@ -1,5 +1,652 @@
 [
  {
+  "tag": "v0.6.0",
+  "date": "2026-12-11T18:01:07Z",
+  "url": "https://github.com/lulualdn/fabro-ai/releases/tag/v0.6.0",
+  "prerelease": false,
+  "body": "Fabro 0.6.0\n\n- Moteurs : Ollama en option, Strata en bêta (installé et lancé par Fabro)\n- SearXNG installé et lancé tout seul (Python embarqué)\n- Pièces jointes (PDF, Office, texte) et dictée vocale dans la page\n- Agent Ultra : sous-agents, recherche et sources vérifiées par le code\n- Projets : consignes et résumé tenu par Fabro\n- Règles apprises, prompt stable (cache), mot de passe dans Mon compte",
+  "assets": [
+   {
+    "name": "Fabro-Installer.exe",
+    "size": 1230336,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.6.0/Fabro-Installer.exe"
+   },
+   {
+    "name": "Fabro-Installer.exe.sha256",
+    "size": 65,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.6.0/Fabro-Installer.exe.sha256"
+   },
+   {
+    "name": "Fabro_0.6.0_amd64.AppImage",
+    "size": 85989880,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.6.0/Fabro_0.6.0_amd64.AppImage"
+   },
+   {
+    "name": "Fabro_0.6.0_amd64.AppImage.sig",
+    "size": 436,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.6.0/Fabro_0.6.0_amd64.AppImage.sig"
+   },
+   {
+    "name": "Fabro_0.6.0_amd64.deb",
+    "size": 8046606,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.6.0/Fabro_0.6.0_amd64.deb"
+   },
+   {
+    "name": "Fabro_0.6.0_amd64.deb.sig",
+    "size": 428,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.6.0/Fabro_0.6.0_amd64.deb.sig"
+   },
+   {
+    "name": "Fabro_0.6.0_universal.dmg",
+    "size": 15294090,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.6.0/Fabro_0.6.0_universal.dmg"
+   },
+   {
+    "name": "Fabro_0.6.0_x64-setup.exe",
+    "size": 5611598,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.6.0/Fabro_0.6.0_x64-setup.exe"
+   },
+   {
+    "name": "Fabro_0.6.0_x64-setup.exe.sig",
+    "size": 432,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.6.0/Fabro_0.6.0_x64-setup.exe.sig"
+   },
+   {
+    "name": "Fabro_universal.app.tar.gz",
+    "size": 15125337,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.6.0/Fabro_universal.app.tar.gz"
+   },
+   {
+    "name": "Fabro_universal.app.tar.gz.sig",
+    "size": 420,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.6.0/Fabro_universal.app.tar.gz.sig"
+   },
+   {
+    "name": "latest-linux.yml",
+    "size": 348,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.6.0/latest-linux.yml"
+   },
+   {
+    "name": "latest.json",
+    "size": 5379,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.6.0/latest.json"
+   },
+   {
+    "name": "latest.yml",
+    "size": 345,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.6.0/latest.yml"
+   }
+  ]
+ },
+ {
+  "tag": "v0.5.1",
+  "date": "2026-12-11T14:05:50Z",
+  "url": "https://github.com/lulualdn/fabro-ai/releases/tag/v0.5.1",
+  "prerelease": false,
+  "body": "Indicateur pixelisé (chargement, réflexion, écriture + tok/s) et navigateur intégré pour les liens",
+  "assets": [
+   {
+    "name": "Fabro-Installer.exe",
+    "size": 1230336,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.5.1/Fabro-Installer.exe"
+   },
+   {
+    "name": "Fabro-Installer.exe.sha256",
+    "size": 65,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.5.1/Fabro-Installer.exe.sha256"
+   },
+   {
+    "name": "Fabro_0.5.1_amd64.AppImage",
+    "size": 85416440,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.5.1/Fabro_0.5.1_amd64.AppImage"
+   },
+   {
+    "name": "Fabro_0.5.1_amd64.AppImage.sig",
+    "size": 436,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.5.1/Fabro_0.5.1_amd64.AppImage.sig"
+   },
+   {
+    "name": "Fabro_0.5.1_amd64.deb",
+    "size": 7483538,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.5.1/Fabro_0.5.1_amd64.deb"
+   },
+   {
+    "name": "Fabro_0.5.1_amd64.deb.sig",
+    "size": 428,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.5.1/Fabro_0.5.1_amd64.deb.sig"
+   },
+   {
+    "name": "Fabro_0.5.1_universal.dmg",
+    "size": 14195120,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.5.1/Fabro_0.5.1_universal.dmg"
+   },
+   {
+    "name": "Fabro_0.5.1_x64-setup.exe",
+    "size": 5057206,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.5.1/Fabro_0.5.1_x64-setup.exe"
+   },
+   {
+    "name": "Fabro_0.5.1_x64-setup.exe.sig",
+    "size": 432,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.5.1/Fabro_0.5.1_x64-setup.exe.sig"
+   },
+   {
+    "name": "Fabro_universal.app.tar.gz",
+    "size": 14021077,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.5.1/Fabro_universal.app.tar.gz"
+   },
+   {
+    "name": "Fabro_universal.app.tar.gz.sig",
+    "size": 420,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.5.1/Fabro_universal.app.tar.gz.sig"
+   },
+   {
+    "name": "latest-linux.yml",
+    "size": 348,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.5.1/latest-linux.yml"
+   },
+   {
+    "name": "latest.json",
+    "size": 5379,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.5.1/latest.json"
+   },
+   {
+    "name": "latest.yml",
+    "size": 345,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.5.1/latest.yml"
+   }
+  ]
+ },
+ {
+  "tag": "v0.5.0",
+  "date": "2026-12-11T13:42:19Z",
+  "url": "https://github.com/lulualdn/fabro-ai/releases/tag/v0.5.0",
+  "prerelease": false,
+  "body": "0.5.0 « Harness » : réglages complets, moteur par modèle, extensions, tâches, serveur API, IA dans les artefacts\n\n- Accueil vivant et réglages en 5 groupes (barre de chat, apparence, modèles, agent, extensions, automatisation)\n- Réglages moteur et échantillonnage par modèle (couches GPU, threads, batch, cache KV, MoE, arguments)\n- Import de skills, mods, thèmes et serveurs MCP ; outils MCP dans les modes Agent\n- Tâches automatiques planifiées\n- Serveur API compatible OpenAI (Rust, clé, streaming), y compris modèles Ollama / LM Studio\n- Artefacts : vue, cadre isolé, fabro.ai.chat/stream",
+  "assets": [
+   {
+    "name": "Fabro-Installer.exe",
+    "size": 1230336,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.5.0/Fabro-Installer.exe"
+   },
+   {
+    "name": "Fabro-Installer.exe.sha256",
+    "size": 65,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.5.0/Fabro-Installer.exe.sha256"
+   },
+   {
+    "name": "Fabro_0.5.0_amd64.AppImage",
+    "size": 85420536,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.5.0/Fabro_0.5.0_amd64.AppImage"
+   },
+   {
+    "name": "Fabro_0.5.0_amd64.AppImage.sig",
+    "size": 436,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.5.0/Fabro_0.5.0_amd64.AppImage.sig"
+   },
+   {
+    "name": "Fabro_0.5.0_amd64.deb",
+    "size": 7475014,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.5.0/Fabro_0.5.0_amd64.deb"
+   },
+   {
+    "name": "Fabro_0.5.0_amd64.deb.sig",
+    "size": 428,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.5.0/Fabro_0.5.0_amd64.deb.sig"
+   },
+   {
+    "name": "Fabro_0.5.0_universal.dmg",
+    "size": 14177704,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.5.0/Fabro_0.5.0_universal.dmg"
+   },
+   {
+    "name": "Fabro_0.5.0_x64-setup.exe",
+    "size": 5047490,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.5.0/Fabro_0.5.0_x64-setup.exe"
+   },
+   {
+    "name": "Fabro_0.5.0_x64-setup.exe.sig",
+    "size": 432,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.5.0/Fabro_0.5.0_x64-setup.exe.sig"
+   },
+   {
+    "name": "Fabro_universal.app.tar.gz",
+    "size": 14008195,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.5.0/Fabro_universal.app.tar.gz"
+   },
+   {
+    "name": "Fabro_universal.app.tar.gz.sig",
+    "size": 420,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.5.0/Fabro_universal.app.tar.gz.sig"
+   },
+   {
+    "name": "latest-linux.yml",
+    "size": 348,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.5.0/latest-linux.yml"
+   },
+   {
+    "name": "latest.json",
+    "size": 5379,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.5.0/latest.json"
+   },
+   {
+    "name": "latest.yml",
+    "size": 345,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.5.0/latest.yml"
+   }
+  ]
+ },
+ {
+  "tag": "v0.4.1",
+  "date": "2026-12-11T13:13:18Z",
+  "url": "https://github.com/lulualdn/fabro-ai/releases/tag/v0.4.1",
+  "prerelease": false,
+  "body": "Téléchargement des gros modèles corrigé (« offset is out of bounds »), logo officiel\n\nLa vérification SHA-256 d'un modèle passait par la mémoire JS (5 Go pour Fabro Chat 1.1) : elle se fait maintenant en Rust.",
+  "assets": [
+   {
+    "name": "Fabro-Installer.exe",
+    "size": 1230336,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.4.1/Fabro-Installer.exe"
+   },
+   {
+    "name": "Fabro-Installer.exe.sha256",
+    "size": 65,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.4.1/Fabro-Installer.exe.sha256"
+   },
+   {
+    "name": "Fabro_0.4.1_amd64.AppImage",
+    "size": 85359096,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.4.1/Fabro_0.4.1_amd64.AppImage"
+   },
+   {
+    "name": "Fabro_0.4.1_amd64.AppImage.sig",
+    "size": 436,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.4.1/Fabro_0.4.1_amd64.AppImage.sig"
+   },
+   {
+    "name": "Fabro_0.4.1_amd64.deb",
+    "size": 7426008,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.4.1/Fabro_0.4.1_amd64.deb"
+   },
+   {
+    "name": "Fabro_0.4.1_amd64.deb.sig",
+    "size": 428,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.4.1/Fabro_0.4.1_amd64.deb.sig"
+   },
+   {
+    "name": "Fabro_0.4.1_universal.dmg",
+    "size": 14097721,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.4.1/Fabro_0.4.1_universal.dmg"
+   },
+   {
+    "name": "Fabro_0.4.1_x64-setup.exe",
+    "size": 5006570,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.4.1/Fabro_0.4.1_x64-setup.exe"
+   },
+   {
+    "name": "Fabro_0.4.1_x64-setup.exe.sig",
+    "size": 432,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.4.1/Fabro_0.4.1_x64-setup.exe.sig"
+   },
+   {
+    "name": "Fabro_universal.app.tar.gz",
+    "size": 13910077,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.4.1/Fabro_universal.app.tar.gz"
+   },
+   {
+    "name": "Fabro_universal.app.tar.gz.sig",
+    "size": 420,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.4.1/Fabro_universal.app.tar.gz.sig"
+   },
+   {
+    "name": "latest-linux.yml",
+    "size": 348,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.4.1/latest-linux.yml"
+   },
+   {
+    "name": "latest.json",
+    "size": 5379,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.4.1/latest.json"
+   },
+   {
+    "name": "latest.yml",
+    "size": 345,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.4.1/latest.yml"
+   }
+  ]
+ },
+ {
+  "tag": "v0.4.0",
+  "date": "2026-12-11T12:43:47Z",
+  "url": "https://github.com/lulualdn/fabro-ai/releases/tag/v0.4.0",
+  "prerelease": false,
+  "body": "Modes Agent (boucle Écho), recherche web, mémoire classée, Debug, export, avis\n\n- Agent Basic / Ultra : Planificateur → Exécutant (recherche, pages lues en entier par le code) → Critique (critères + vérifications par le code : pages lues, sources distinctes) → Rédacteur (réponse sourcée)\n- progression visible, carnet de travail replié, Interrompre, reprise après arrêt (checkpoints), notification\n- mode Chat : une recherche web quand la question en a besoin, sources citées\n- Chaton et les modèles non testés restent hors de la boucle\n- mémoire classée (Profil, Préférences, Projets, Personnes, Connaissances) visible et modifiable dans Mon Fabro\n- résumé glissant de la conversation à 70 % du contexte\n- mode Debug (prompt, appels de la boucle, tok/s) et export HTML + JSON anonymisé\n- bandeau d'avis (rien ne part sans clic) et Worker Cloudflare + D1 prêt, non déployé",
+  "assets": [
+   {
+    "name": "Fabro-Installer.exe",
+    "size": 1230336,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.4.0/Fabro-Installer.exe"
+   },
+   {
+    "name": "Fabro-Installer.exe.sha256",
+    "size": 65,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.4.0/Fabro-Installer.exe.sha256"
+   },
+   {
+    "name": "Fabro_0.4.0_amd64.AppImage",
+    "size": 85350904,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.4.0/Fabro_0.4.0_amd64.AppImage"
+   },
+   {
+    "name": "Fabro_0.4.0_amd64.AppImage.sig",
+    "size": 436,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.4.0/Fabro_0.4.0_amd64.AppImage.sig"
+   },
+   {
+    "name": "Fabro_0.4.0_amd64.deb",
+    "size": 7389816,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.4.0/Fabro_0.4.0_amd64.deb"
+   },
+   {
+    "name": "Fabro_0.4.0_amd64.deb.sig",
+    "size": 428,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.4.0/Fabro_0.4.0_amd64.deb.sig"
+   },
+   {
+    "name": "Fabro_0.4.0_universal.dmg",
+    "size": 14031448,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.4.0/Fabro_0.4.0_universal.dmg"
+   },
+   {
+    "name": "Fabro_0.4.0_x64-setup.exe",
+    "size": 4972214,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.4.0/Fabro_0.4.0_x64-setup.exe"
+   },
+   {
+    "name": "Fabro_0.4.0_x64-setup.exe.sig",
+    "size": 432,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.4.0/Fabro_0.4.0_x64-setup.exe.sig"
+   },
+   {
+    "name": "Fabro_universal.app.tar.gz",
+    "size": 13842702,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.4.0/Fabro_universal.app.tar.gz"
+   },
+   {
+    "name": "Fabro_universal.app.tar.gz.sig",
+    "size": 420,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.4.0/Fabro_universal.app.tar.gz.sig"
+   },
+   {
+    "name": "latest-linux.yml",
+    "size": 348,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.4.0/latest-linux.yml"
+   },
+   {
+    "name": "latest.json",
+    "size": 5379,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.4.0/latest.json"
+   },
+   {
+    "name": "latest.yml",
+    "size": 345,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.4.0/latest.yml"
+   }
+  ]
+ },
+ {
+  "tag": "v0.3.1",
+  "date": "2026-12-11T12:16:30Z",
+  "url": "https://github.com/lulualdn/fabro-ai/releases/tag/v0.3.1",
+  "prerelease": false,
+  "body": "Installeur, chemin de l'icône corrigé",
+  "assets": [
+   {
+    "name": "Fabro-Installer.exe",
+    "size": 1230336,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.3.1/Fabro-Installer.exe"
+   },
+   {
+    "name": "Fabro-Installer.exe.sha256",
+    "size": 65,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.3.1/Fabro-Installer.exe.sha256"
+   },
+   {
+    "name": "Fabro_0.3.1_amd64.AppImage",
+    "size": 85338616,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.3.1/Fabro_0.3.1_amd64.AppImage"
+   },
+   {
+    "name": "Fabro_0.3.1_amd64.AppImage.sig",
+    "size": 436,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.3.1/Fabro_0.3.1_amd64.AppImage.sig"
+   },
+   {
+    "name": "Fabro_0.3.1_amd64.deb",
+    "size": 7372182,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.3.1/Fabro_0.3.1_amd64.deb"
+   },
+   {
+    "name": "Fabro_0.3.1_amd64.deb.sig",
+    "size": 428,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.3.1/Fabro_0.3.1_amd64.deb.sig"
+   },
+   {
+    "name": "Fabro_0.3.1_universal.dmg",
+    "size": 13983897,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.3.1/Fabro_0.3.1_universal.dmg"
+   },
+   {
+    "name": "Fabro_0.3.1_x64-setup.exe",
+    "size": 4954411,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.3.1/Fabro_0.3.1_x64-setup.exe"
+   },
+   {
+    "name": "Fabro_0.3.1_x64-setup.exe.sig",
+    "size": 432,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.3.1/Fabro_0.3.1_x64-setup.exe.sig"
+   },
+   {
+    "name": "Fabro_universal.app.tar.gz",
+    "size": 13809486,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.3.1/Fabro_universal.app.tar.gz"
+   },
+   {
+    "name": "Fabro_universal.app.tar.gz.sig",
+    "size": 420,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.3.1/Fabro_universal.app.tar.gz.sig"
+   },
+   {
+    "name": "latest-linux.yml",
+    "size": 348,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.3.1/latest-linux.yml"
+   },
+   {
+    "name": "latest.json",
+    "size": 5379,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.3.1/latest.json"
+   },
+   {
+    "name": "latest.yml",
+    "size": 345,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.3.1/latest.yml"
+   }
+  ]
+ },
+ {
+  "tag": "v0.3.0",
+  "date": "2026-12-11T11:31:31Z",
+  "url": "https://github.com/lulualdn/fabro-ai/releases/tag/v0.3.0",
+  "prerelease": false,
+  "body": "Nouvelle interface, cœur en Rust\n\n- Nouvelle interface : barre latérale en 3 états, barre du haut intégrée, accueil personnalisé\n- Gamme Fabro : Chaton 1, Chat 1.1, Guépard 1.1, Lion 1, installables depuis l'appli\n- Cœur en Rust (Tauri) : démarrage plus rapide, moins de mémoire\n- Mise à jour automatique signée\n- Les modes Agent, les artefacts et la voix reviennent dans la 0.4",
+  "assets": [
+   {
+    "name": "Fabro-Installer.exe",
+    "size": 1230336,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.3.0/Fabro-Installer.exe"
+   },
+   {
+    "name": "Fabro-Installer.exe.sha256",
+    "size": 65,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.3.0/Fabro-Installer.exe.sha256"
+   },
+   {
+    "name": "Fabro_0.3.0_amd64.AppImage",
+    "size": 85105144,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.3.0/Fabro_0.3.0_amd64.AppImage"
+   },
+   {
+    "name": "Fabro_0.3.0_amd64.AppImage.sig",
+    "size": 436,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.3.0/Fabro_0.3.0_amd64.AppImage.sig"
+   },
+   {
+    "name": "Fabro_0.3.0_amd64.deb",
+    "size": 7176554,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.3.0/Fabro_0.3.0_amd64.deb"
+   },
+   {
+    "name": "Fabro_0.3.0_amd64.deb.sig",
+    "size": 428,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.3.0/Fabro_0.3.0_amd64.deb.sig"
+   },
+   {
+    "name": "Fabro_0.3.0_universal.dmg",
+    "size": 13613274,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.3.0/Fabro_0.3.0_universal.dmg"
+   },
+   {
+    "name": "Fabro_0.3.0_x64-setup.exe",
+    "size": 4757474,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.3.0/Fabro_0.3.0_x64-setup.exe"
+   },
+   {
+    "name": "Fabro_0.3.0_x64-setup.exe.sig",
+    "size": 432,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.3.0/Fabro_0.3.0_x64-setup.exe.sig"
+   },
+   {
+    "name": "Fabro_universal.app.tar.gz",
+    "size": 13413649,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.3.0/Fabro_universal.app.tar.gz"
+   },
+   {
+    "name": "Fabro_universal.app.tar.gz.sig",
+    "size": 420,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.3.0/Fabro_universal.app.tar.gz.sig"
+   },
+   {
+    "name": "latest-linux.yml",
+    "size": 348,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.3.0/latest-linux.yml"
+   },
+   {
+    "name": "latest.json",
+    "size": 5379,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.3.0/latest.json"
+   },
+   {
+    "name": "latest.yml",
+    "size": 345,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.3.0/latest.yml"
+   }
+  ]
+ },
+ {
+  "tag": "v0.1.66",
+  "date": "2026-11-28T15:43:10Z",
+  "url": "https://github.com/lulualdn/fabro-ai/releases/tag/v0.1.66",
+  "prerelease": false,
+  "body": "The whole app in the new interface, competing engines with automatic fallback, merged tools\n\nNew pages: Models and engines, Library, Projects, Automations, Memory; Voice and System settings; read aloud; Intelligent UI blocks. Engines: llama.cpp (+MTP, n-gram, DFlash), ik_llama.cpp, MLX, LiteRT-LM, Strata, with an arena per model (speed, first word, long prompt, 6 quality checks) and automatic fallback to llama.cpp. Merged tools: browser_navigate, browser_inspect, browser_act, computer, export_file, search_images, manage_files. Website: Dev page, Labs, docs with Copy for LLM, FAQ help; Fabro Anywhere folders and mobile sidebar.",
+  "assets": [
+   {
+    "name": "Fabro-0.1.66-arm64-mac.zip",
+    "size": 148603201,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.66/Fabro-0.1.66-arm64-mac.zip"
+   },
+   {
+    "name": "Fabro-0.1.66-arm64-mac.zip.blockmap",
+    "size": 155091,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.66/Fabro-0.1.66-arm64-mac.zip.blockmap"
+   },
+   {
+    "name": "Fabro-0.1.66-arm64.dmg",
+    "size": 149344699,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.66/Fabro-0.1.66-arm64.dmg"
+   },
+   {
+    "name": "Fabro-0.1.66-arm64.dmg.blockmap",
+    "size": 156604,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.66/Fabro-0.1.66-arm64.dmg.blockmap"
+   },
+   {
+    "name": "Fabro-0.1.66-mac.zip",
+    "size": 152372181,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.66/Fabro-0.1.66-mac.zip"
+   },
+   {
+    "name": "Fabro-0.1.66-mac.zip.blockmap",
+    "size": 161808,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.66/Fabro-0.1.66-mac.zip.blockmap"
+   },
+   {
+    "name": "Fabro-0.1.66.AppImage",
+    "size": 145843232,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.66/Fabro-0.1.66.AppImage"
+   },
+   {
+    "name": "Fabro-0.1.66.dmg",
+    "size": 153069960,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.66/Fabro-0.1.66.dmg"
+   },
+   {
+    "name": "Fabro-0.1.66.dmg.blockmap",
+    "size": 161191,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.66/Fabro-0.1.66.dmg.blockmap"
+   },
+   {
+    "name": "Fabro-Installer.exe",
+    "size": 1228288,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.66/Fabro-Installer.exe"
+   },
+   {
+    "name": "Fabro-Installer.exe.sha256",
+    "size": 65,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.66/Fabro-Installer.exe.sha256"
+   },
+   {
+    "name": "Fabro-Setup-0.1.66.exe",
+    "size": 125261546,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.66/Fabro-Setup-0.1.66.exe"
+   },
+   {
+    "name": "Fabro-Setup-0.1.66.exe.blockmap",
+    "size": 131761,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.66/Fabro-Setup-0.1.66.exe.blockmap"
+   },
+   {
+    "name": "latest-linux.yml",
+    "size": 365,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.66/latest-linux.yml"
+   },
+   {
+    "name": "latest-mac.yml",
+    "size": 795,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.66/latest-mac.yml"
+   },
+   {
+    "name": "latest.yml",
+    "size": 342,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.66/latest.yml"
+   },
+   {
+    "name": "sd-bin-Darwin-x86_64.zip",
+    "size": 36161325,
+    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.66/sd-bin-Darwin-x86_64.zip"
+   }
+  ]
+ },
+ {
   "tag": "v0.1.65",
   "date": "2026-11-27T21:08:37Z",
   "url": "https://github.com/lulualdn/fabro-ai/releases/tag/v0.1.65",
@@ -3439,518 +4086,6 @@
     "name": "latest.yml",
     "size": 342,
     "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.24/latest.yml"
-   }
-  ]
- },
- {
-  "tag": "v0.1.23",
-  "date": "2026-10-17T21:33:39Z",
-  "url": "https://github.com/lulualdn/fabro-ai/releases/tag/v0.1.23",
-  "prerelease": false,
-  "body": "Tous fichiers + bac à sable, sources numérotées, résumé des outils, markdown utilisateur, précisions pendant la réponse\n\n- Pièces jointes de tout type (Word, PDF, audio…) copiées dans l'espace de travail, avec taille, pages, vignette et aperçu\n- convert_file (texte, transcription, pages en images), pdf_find_text, pdf_edit (modifier en gardant la mise en page)\n- Captures prises par l'IA affichées dans la conversation\n- Gros collage → texte-colle.txt\n- Markdown rendu aussi dans les messages de l'utilisateur\n- Sources numérotées sur toute la réponse, citations cliquables, liste des sources citées\n- Plusieurs outils → une ligne de résumé repliable\n- Précisions envoyées pendant la génération, intégrées au prochain tour sans interrompre",
-  "assets": [
-   {
-    "name": "Fabro-0.1.23-arm64-mac.zip",
-    "size": 139648179,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.23/Fabro-0.1.23-arm64-mac.zip"
-   },
-   {
-    "name": "Fabro-0.1.23-arm64-mac.zip.blockmap",
-    "size": 145714,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.23/Fabro-0.1.23-arm64-mac.zip.blockmap"
-   },
-   {
-    "name": "Fabro-0.1.23-arm64.dmg",
-    "size": 140219232,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.23/Fabro-0.1.23-arm64.dmg"
-   },
-   {
-    "name": "Fabro-0.1.23-arm64.dmg.blockmap",
-    "size": 148074,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.23/Fabro-0.1.23-arm64.dmg.blockmap"
-   },
-   {
-    "name": "Fabro-0.1.23.AppImage",
-    "size": 136844205,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.23/Fabro-0.1.23.AppImage"
-   },
-   {
-    "name": "Fabro-Installer.exe",
-    "size": 1214976,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.23/Fabro-Installer.exe"
-   },
-   {
-    "name": "Fabro-Setup-0.1.23.exe",
-    "size": 118721399,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.23/Fabro-Setup-0.1.23.exe"
-   },
-   {
-    "name": "Fabro-Setup-0.1.23.exe.blockmap",
-    "size": 123699,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.23/Fabro-Setup-0.1.23.exe.blockmap"
-   },
-   {
-    "name": "latest-linux.yml",
-    "size": 365,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.23/latest-linux.yml"
-   },
-   {
-    "name": "latest-mac.yml",
-    "size": 503,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.23/latest-mac.yml"
-   },
-   {
-    "name": "latest.yml",
-    "size": 342,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.23/latest.yml"
-   }
-  ]
- },
- {
-  "tag": "v0.1.22",
-  "date": "2026-10-17T17:54:49Z",
-  "url": "https://github.com/lulualdn/fabro-ai/releases/tag/v0.1.22",
-  "prerelease": false,
-  "body": "Fabro Anywhere — computer voices on the phone, artifacts, web, no-account mode\n\n- Voice on the phone: the computer's Piper voice is generated on the PC and played on the phone (one unlocked audio element, works on iOS); the computer's voice can be installed from the phone\n- Artifacts on the phone, read only: documents, slides, web pages, drawings, code; documents and PDFs made by tools open from the conversation (PDF downloaded from the computer)\n- The same app in a desktop browser: calmer wide layout, pairing by typed code\n- No-account mode: use Fabro Anywhere with the WebGPU model only, without any computer; pair later\n- Website: Anywhere page mentions voices, documents and the no-account mode\n- E2E: artifact viewer, desktop-width layout, guest mode",
-  "assets": [
-   {
-    "name": "Fabro-0.1.22-arm64-mac.zip",
-    "size": 134911457,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.22/Fabro-0.1.22-arm64-mac.zip"
-   },
-   {
-    "name": "Fabro-0.1.22-arm64-mac.zip.blockmap",
-    "size": 140614,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.22/Fabro-0.1.22-arm64-mac.zip.blockmap"
-   },
-   {
-    "name": "Fabro-0.1.22-arm64.dmg",
-    "size": 135475038,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.22/Fabro-0.1.22-arm64.dmg"
-   },
-   {
-    "name": "Fabro-0.1.22-arm64.dmg.blockmap",
-    "size": 143984,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.22/Fabro-0.1.22-arm64.dmg.blockmap"
-   },
-   {
-    "name": "Fabro-0.1.22.AppImage",
-    "size": 132008838,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.22/Fabro-0.1.22.AppImage"
-   },
-   {
-    "name": "Fabro-Installer.exe",
-    "size": 1214976,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.22/Fabro-Installer.exe"
-   },
-   {
-    "name": "Fabro-Setup-0.1.22.exe",
-    "size": 116117954,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.22/Fabro-Setup-0.1.22.exe"
-   },
-   {
-    "name": "Fabro-Setup-0.1.22.exe.blockmap",
-    "size": 121142,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.22/Fabro-Setup-0.1.22.exe.blockmap"
-   },
-   {
-    "name": "latest-linux.yml",
-    "size": 365,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.22/latest-linux.yml"
-   },
-   {
-    "name": "latest-mac.yml",
-    "size": 503,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.22/latest-mac.yml"
-   },
-   {
-    "name": "latest.yml",
-    "size": 342,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.22/latest.yml"
-   }
-  ]
- },
- {
-  "tag": "v0.1.21",
-  "date": "2026-10-17T17:51:05Z",
-  "url": "https://github.com/lulualdn/fabro-ai/releases/tag/v0.1.21",
-  "prerelease": false,
-  "body": "The tools Fabro asked for, and speech generation\n\n- Browser: click, type, select and press keys on CSS selectors; wait for an element to appear or disappear (or for text); screenshot of a single element; download the images of a page\n- wait: pause for a while (uploads, builds, external processes) then continue\n- import_files: the user picks files (PDF, DOCX, ZIP…) — copied to Documents/Fabro/Imports, ZIPs unpacked, text extracted for the AI\n- generate_speech: text → MP3 or WAV with the local Piper voices (any length, voice by name or language)\n- Step cards for the new tools (audio player, PDF chips)\n- Tests: browser selectors / wait / element screenshot / image download; speech files in the voice test",
-  "assets": [
-   {
-    "name": "Fabro-0.1.21-arm64-mac.zip",
-    "size": 134911209,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.21/Fabro-0.1.21-arm64-mac.zip"
-   },
-   {
-    "name": "Fabro-0.1.21-arm64-mac.zip.blockmap",
-    "size": 140131,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.21/Fabro-0.1.21-arm64-mac.zip.blockmap"
-   },
-   {
-    "name": "Fabro-0.1.21-arm64.dmg",
-    "size": 135474856,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.21/Fabro-0.1.21-arm64.dmg"
-   },
-   {
-    "name": "Fabro-0.1.21-arm64.dmg.blockmap",
-    "size": 144027,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.21/Fabro-0.1.21-arm64.dmg.blockmap"
-   },
-   {
-    "name": "Fabro-0.1.21.AppImage",
-    "size": 132004778,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.21/Fabro-0.1.21.AppImage"
-   },
-   {
-    "name": "Fabro-Installer.exe",
-    "size": 1214976,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.21/Fabro-Installer.exe"
-   },
-   {
-    "name": "Fabro-Setup-0.1.21.exe",
-    "size": 116117631,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.21/Fabro-Setup-0.1.21.exe"
-   },
-   {
-    "name": "Fabro-Setup-0.1.21.exe.blockmap",
-    "size": 121062,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.21/Fabro-Setup-0.1.21.exe.blockmap"
-   },
-   {
-    "name": "latest-linux.yml",
-    "size": 365,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.21/latest-linux.yml"
-   },
-   {
-    "name": "latest-mac.yml",
-    "size": 503,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.21/latest-mac.yml"
-   },
-   {
-    "name": "latest.yml",
-    "size": 342,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.21/latest.yml"
-   }
-  ]
- },
- {
-  "tag": "v0.1.20",
-  "date": "2026-10-17T17:47:19Z",
-  "url": "https://github.com/lulualdn/fabro-ai/releases/tag/v0.1.20",
-  "prerelease": false,
-  "body": "Designed PDFs the AI can see and fix, line-by-line artifact edits, Fabro v2 instructions\n\n- create_pdf: full layouts from HTML + CSS (A4/A3/A5/Letter/Legal/16:9 slides, cover pages, grids, tables, page breaks); returns a picture of the pages and detected problems (cut content, page wider than the paper, nearly empty pages, tiny text, missing images)\n- inspect_document: look at any PDF or artifact as pages; read_artifact (numbered lines) and edit_artifact (exact text or line ranges, new version, PDF regenerated and shown again); user edits of a PDF's artifact rebuild the PDF; the open artifact refreshes when the AI edits it\n- The AI reviews its documents like a designer and fixes them (up to 3 rounds) before saying it's done\n- Fabro v2 instructions (written with the user): intent triage, action plan (objective, tool, parameters, expected result) shown with update_plan, tools first, up to 5 retries with changed parameters, concise structured answers — in agent and chat-with-tools modes\n- CI: layout test with the real tools",
-  "assets": [
-   {
-    "name": "Fabro-0.1.20-arm64-mac.zip",
-    "size": 134741502,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.20/Fabro-0.1.20-arm64-mac.zip"
-   },
-   {
-    "name": "Fabro-0.1.20-arm64-mac.zip.blockmap",
-    "size": 140344,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.20/Fabro-0.1.20-arm64-mac.zip.blockmap"
-   },
-   {
-    "name": "Fabro-0.1.20-arm64.dmg",
-    "size": 135343104,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.20/Fabro-0.1.20-arm64.dmg"
-   },
-   {
-    "name": "Fabro-0.1.20-arm64.dmg.blockmap",
-    "size": 142045,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.20/Fabro-0.1.20-arm64.dmg.blockmap"
-   },
-   {
-    "name": "Fabro-0.1.20.AppImage",
-    "size": 131861241,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.20/Fabro-0.1.20.AppImage"
-   },
-   {
-    "name": "Fabro-Installer.exe",
-    "size": 1214976,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.20/Fabro-Installer.exe"
-   },
-   {
-    "name": "Fabro-Setup-0.1.20.exe",
-    "size": 115906026,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.20/Fabro-Setup-0.1.20.exe"
-   },
-   {
-    "name": "Fabro-Setup-0.1.20.exe.blockmap",
-    "size": 121164,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.20/Fabro-Setup-0.1.20.exe.blockmap"
-   },
-   {
-    "name": "latest-linux.yml",
-    "size": 365,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.20/latest-linux.yml"
-   },
-   {
-    "name": "latest-mac.yml",
-    "size": 503,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.20/latest-mac.yml"
-   },
-   {
-    "name": "latest.yml",
-    "size": 342,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.20/latest.yml"
-   }
-  ]
- },
- {
-  "tag": "v0.1.19",
-  "date": "2026-10-17T17:20:35Z",
-  "url": "https://github.com/lulualdn/fabro-ai/releases/tag/v0.1.19",
-  "prerelease": false,
-  "body": "Fabro Anywhere and the website on fabro.ufstudios.eu\n\n- The pairing screen, the phone app link and push notifications use https://fabro.ufstudios.eu",
-  "assets": [
-   {
-    "name": "Fabro-0.1.19-arm64-mac.zip",
-    "size": 134734188,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.19/Fabro-0.1.19-arm64-mac.zip"
-   },
-   {
-    "name": "Fabro-0.1.19-arm64-mac.zip.blockmap",
-    "size": 140544,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.19/Fabro-0.1.19-arm64-mac.zip.blockmap"
-   },
-   {
-    "name": "Fabro-0.1.19-arm64.dmg",
-    "size": 135331881,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.19/Fabro-0.1.19-arm64.dmg"
-   },
-   {
-    "name": "Fabro-0.1.19-arm64.dmg.blockmap",
-    "size": 142116,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.19/Fabro-0.1.19-arm64.dmg.blockmap"
-   },
-   {
-    "name": "Fabro-0.1.19.AppImage",
-    "size": 131852992,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.19/Fabro-0.1.19.AppImage"
-   },
-   {
-    "name": "Fabro-Installer.exe",
-    "size": 1214976,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.19/Fabro-Installer.exe"
-   },
-   {
-    "name": "Fabro-Setup-0.1.19.exe",
-    "size": 115900153,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.19/Fabro-Setup-0.1.19.exe"
-   },
-   {
-    "name": "Fabro-Setup-0.1.19.exe.blockmap",
-    "size": 120792,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.19/Fabro-Setup-0.1.19.exe.blockmap"
-   },
-   {
-    "name": "latest-linux.yml",
-    "size": 365,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.19/latest-linux.yml"
-   },
-   {
-    "name": "latest-mac.yml",
-    "size": 503,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.19/latest-mac.yml"
-   },
-   {
-    "name": "latest.yml",
-    "size": 342,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.19/latest.yml"
-   }
-  ]
- },
- {
-  "tag": "v0.1.18",
-  "date": "2026-10-17T17:15:33Z",
-  "url": "https://github.com/lulualdn/fabro-ai/releases/tag/v0.1.18",
-  "prerelease": false,
-  "body": "Fabro Anywhere — your computer's AI on your phone\n\n- Phone app (installable PWA at /app/ on the website, EN/FR/ES/DE, light/dark): pairs by reading the computer's circular code with the camera (or typing it), conversations offline in IndexedDB, messages queued while the computer is away, two-way sync with conflict-free merging, streaming answers, photos to vision models, agent permission prompts, dictation and hands-free voice mode (computer's Whisper/Piper, else the phone's own speech), notifications, and a small model on the phone (WebLLM, WebGPU)\n- Circular pairing code: data rings of arcs around the propeller, Reed-Solomon protected, revealed by a circular sweep; read from camera frames in a worker (rotation, tilt, blur, both themes)\n- Security: P-256 keys exchanged at pairing (proofs over the code's secret), AES-GCM end to end; public MQTT relays only put devices in touch (or carry ciphertext as a fallback); direct WebRTC channel when possible; your own relay supported (scripts/mqtt-relay.js)\n- Computer: Settings › Fabro Anywhere (pair, rename, remove phones, relays, TURN), hidden network window, phone runs use the desktop's prompt/tools/model, Web Push sent straight to the phone's push service (RFC 8291/8292), agent-task notifications, removed phones are told so\n- Tests: core, code reading, and a full computer ↔ phone run (fake camera, local relay) in CI\n- Website: Anywhere page with the phone app, privacy section for Anywhere",
-  "assets": [
-   {
-    "name": "Fabro-0.1.18-arm64-mac.zip",
-    "size": 134734194,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.18/Fabro-0.1.18-arm64-mac.zip"
-   },
-   {
-    "name": "Fabro-0.1.18-arm64-mac.zip.blockmap",
-    "size": 139873,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.18/Fabro-0.1.18-arm64-mac.zip.blockmap"
-   },
-   {
-    "name": "Fabro-0.1.18-arm64.dmg",
-    "size": 135332058,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.18/Fabro-0.1.18-arm64.dmg"
-   },
-   {
-    "name": "Fabro-0.1.18-arm64.dmg.blockmap",
-    "size": 142111,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.18/Fabro-0.1.18-arm64.dmg.blockmap"
-   },
-   {
-    "name": "Fabro-0.1.18.AppImage",
-    "size": 131853069,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.18/Fabro-0.1.18.AppImage"
-   },
-   {
-    "name": "Fabro-Installer.exe",
-    "size": 1214976,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.18/Fabro-Installer.exe"
-   },
-   {
-    "name": "Fabro-Setup-0.1.18.exe",
-    "size": 115900228,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.18/Fabro-Setup-0.1.18.exe"
-   },
-   {
-    "name": "Fabro-Setup-0.1.18.exe.blockmap",
-    "size": 120887,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.18/Fabro-Setup-0.1.18.exe.blockmap"
-   },
-   {
-    "name": "latest-linux.yml",
-    "size": 365,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.18/latest-linux.yml"
-   },
-   {
-    "name": "latest-mac.yml",
-    "size": 503,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.18/latest-mac.yml"
-   },
-   {
-    "name": "latest.yml",
-    "size": 342,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.18/latest.yml"
-   }
-  ]
- },
- {
-  "tag": "v0.1.17",
-  "date": "2026-10-17T12:37:13Z",
-  "url": "https://github.com/lulualdn/fabro-ai/releases/tag/v0.1.17",
-  "prerelease": false,
-  "body": "Fabro website\n\n- Website in site/: home \"Lift off, locally.\" with the animated propeller and app screenshots, feature pages (Chat, Agent, Code, Voice, Anywhere), \"Can my PC run it?\" (graphics card + RAM → recommended models, same catalog and fit rules as the installer), privacy, changelog from GitHub Releases, legal notice with third-party licences\n- Smart download: detects Windows / macOS / Linux and links the right file of the latest release (Fabro-Installer.exe, .dmg, .AppImage), with the other platforms one click away\n- English by default, French / Spanish / German from the browser language or the switcher; light / dark theme with the app's colours; works without JavaScript; no cookies or trackers\n- Static build (node site/build.js), netlify.toml, built in CI; release notes are now written from the release commit message\n- Images: when a Metal / Vulkan driver fails on large buffers, retry with the text encoder and VAE on the processor",
-  "assets": [
-   {
-    "name": "Fabro-0.1.17-arm64-mac.zip",
-    "size": 134702895,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.17/Fabro-0.1.17-arm64-mac.zip"
-   },
-   {
-    "name": "Fabro-0.1.17-arm64-mac.zip.blockmap",
-    "size": 140186,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.17/Fabro-0.1.17-arm64-mac.zip.blockmap"
-   },
-   {
-    "name": "Fabro-0.1.17-arm64.dmg",
-    "size": 135287165,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.17/Fabro-0.1.17-arm64.dmg"
-   },
-   {
-    "name": "Fabro-0.1.17-arm64.dmg.blockmap",
-    "size": 143184,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.17/Fabro-0.1.17-arm64.dmg.blockmap"
-   },
-   {
-    "name": "Fabro-0.1.17.AppImage",
-    "size": 131820244,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.17/Fabro-0.1.17.AppImage"
-   },
-   {
-    "name": "Fabro-Installer.exe",
-    "size": 1214976,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.17/Fabro-Installer.exe"
-   },
-   {
-    "name": "Fabro-Setup-0.1.17.exe",
-    "size": 115873787,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.17/Fabro-Setup-0.1.17.exe"
-   },
-   {
-    "name": "Fabro-Setup-0.1.17.exe.blockmap",
-    "size": 120943,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.17/Fabro-Setup-0.1.17.exe.blockmap"
-   },
-   {
-    "name": "latest-linux.yml",
-    "size": 365,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.17/latest-linux.yml"
-   },
-   {
-    "name": "latest-mac.yml",
-    "size": 503,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.17/latest-mac.yml"
-   },
-   {
-    "name": "latest.yml",
-    "size": 342,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.17/latest.yml"
-   }
-  ]
- },
- {
-  "tag": "v0.1.16",
-  "date": "2026-10-17T12:10:33Z",
-  "url": "https://github.com/lulualdn/fabro-ai/releases/tag/v0.1.16",
-  "prerelease": false,
-  "body": "Accessibility, separate tool runtime, opt-in crash reports\n\n- Accessibility: every clickable element reachable and usable with the keyboard, icon buttons named, menus with arrow keys / Home / End / Escape (focus returns to the opener), dialogs trap focus, skip link to the message box, visible focus rings, screen-reader announcements (answer done, errors, permission requests), in-app 'Reduce animations' (also follows the system), forced colours; e2e runs axe-core (WCAG 2 A/AA): no violations\n- Tool runtime: commands from tools (terminal, Python, tests, lint, git, Code terminal) run in a separate Electron utility process, restarted automatically; permissions stay in the main process\n- Crash reports: nothing collected or sent by default; opt-in keeps reports locally and offers a pre-filled GitHub issue the user reviews and sends (home paths masked)\n",
-  "assets": [
-   {
-    "name": "Fabro-0.1.16-arm64-mac.zip",
-    "size": 134702737,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.16/Fabro-0.1.16-arm64-mac.zip"
-   },
-   {
-    "name": "Fabro-0.1.16-arm64-mac.zip.blockmap",
-    "size": 139981,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.16/Fabro-0.1.16-arm64-mac.zip.blockmap"
-   },
-   {
-    "name": "Fabro-0.1.16-arm64.dmg",
-    "size": 135287139,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.16/Fabro-0.1.16-arm64.dmg"
-   },
-   {
-    "name": "Fabro-0.1.16-arm64.dmg.blockmap",
-    "size": 143308,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.16/Fabro-0.1.16-arm64.dmg.blockmap"
-   },
-   {
-    "name": "Fabro-0.1.16.AppImage",
-    "size": 131820277,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.16/Fabro-0.1.16.AppImage"
-   },
-   {
-    "name": "Fabro-Installer.exe",
-    "size": 1214976,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.16/Fabro-Installer.exe"
-   },
-   {
-    "name": "Fabro-Setup-0.1.16.exe",
-    "size": 115873466,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.16/Fabro-Setup-0.1.16.exe"
-   },
-   {
-    "name": "Fabro-Setup-0.1.16.exe.blockmap",
-    "size": 120851,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.16/Fabro-Setup-0.1.16.exe.blockmap"
-   },
-   {
-    "name": "latest-linux.yml",
-    "size": 365,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.16/latest-linux.yml"
-   },
-   {
-    "name": "latest-mac.yml",
-    "size": 503,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.16/latest-mac.yml"
-   },
-   {
-    "name": "latest.yml",
-    "size": 342,
-    "url": "https://github.com/lulualdn/fabro-ai/releases/download/v0.1.16/latest.yml"
    }
   ]
  }

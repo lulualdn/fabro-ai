@@ -24,7 +24,7 @@ window.fabro={ai:{chat:function(m){return call('chat',m);},stream:function(m,cb)
     if (!a) { openId = null; return view(el, C); }
     const v = a.versions[a.versions.length - 1];
     el.innerHTML = `<div class="art-view"><div class="art-bar"><button class="back" data-art-back>${C.icon('back')}Artefacts</button><b>${C.esc(a.title)}</b><span class="sp"></span>
-      <span class="meta" id="art-ai">${allowed.has(id) ? 'IA autorisée' : ''}</span><button class="ib" data-art-del="${id}" title="Supprimer">${C.icon('trash')}</button></div>
+      <span class="meta" id="art-ai">${allowed.has(id) ? 'IA autorisée' : ''}</span><button class="btn" data-cloud-pub="artifact" data-id="${id}" data-name="${C.esc(a.title)}">${C.icon('share')}Publier</button><button class="ib" data-art-del="${id}" title="Supprimer">${C.icon('trash')}</button></div>
       <iframe id="art-frame" sandbox="allow-scripts allow-forms allow-modals allow-popups"></iframe></div>`;
     frame = el.querySelector('#art-frame');
     frame.srcdoc = withBridge(v.content || '');
@@ -80,5 +80,20 @@ window.fabro={ai:{chat:function(m){return call('chat',m);},stream:function(m,cb)
     i.onchange = async () => { const f = i.files[0]; i.remove(); if (!f) return res(null); res({ name: f.name, text: await f.text() }); };
     document.body.appendChild(i); i.click();
   });
-  window.FabroArtifacts = { view, close: () => { openId = null; frame = null; } };
+  // Opened from a chat: over the conversation, same sandbox and same fabro.ai bridge.
+  async function overlay(id, ctx) {
+    C = ctx || C;
+    const a = await fabro.invoke('art:get', id); if (!a) return C.notice('Artefact introuvable.');
+    const v = a.versions[a.versions.length - 1];
+    document.querySelectorAll('.art-over').forEach((x) => x.remove());
+    const o = document.createElement('div'); o.className = 'art-over';
+    o.innerHTML = `<div class="art-bar"><b>${C.esc(a.title)}</b><span class="sp"></span><button class="btn" data-cloud-pub="artifact" data-id="${id}" data-name="${C.esc(a.title)}">${C.icon('share')}Publier</button>
+      <button class="ib" data-over-close title="Fermer (Échap)">${C.icon('close') || '×'}</button></div><iframe sandbox="allow-scripts allow-forms allow-modals allow-popups allow-downloads"></iframe>`;
+    (document.querySelector('.win') || document.body).appendChild(o);
+    openId = id; frame = o.querySelector('iframe'); frame.srcdoc = withBridge(v.content || '');
+    const close = () => { o.remove(); openId = null; frame = null; removeEventListener('keydown', esc); };
+    const esc = (e) => { if (e.key === 'Escape') close(); };
+    o.querySelector('[data-over-close]').onclick = close; addEventListener('keydown', esc);
+  }
+  window.FabroArtifacts = { view, overlay, close: () => { openId = null; frame = null; } };
 })();

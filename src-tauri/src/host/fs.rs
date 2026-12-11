@@ -8,9 +8,9 @@ use std::path::{Path, PathBuf};
 
 static GRANTS: Lazy<RwLock<Vec<PathBuf>>> = Lazy::new(|| RwLock::new(Vec::new()));
 
-/// Only Rust code (native file dialogs) may call this: never exposed as an op.
-#[allow(dead_code)]
-pub fn grant(dir: PathBuf) { GRANTS.write().push(paths::normalize(&dir)); }
+/// Only Rust code (native file dialogs, places.rs) may call this: never exposed as an op.
+pub fn grant(dir: PathBuf) { let d = paths::normalize(&dir); let mut g = GRANTS.write(); if !g.contains(&d) { g.push(d); } }
+pub fn revoke(dir: &Path) { let d = paths::normalize(dir); GRANTS.write().retain(|g| g != &d); }
 
 pub fn roots() -> Vec<PathBuf> {
     let mut r = vec![paths::shared_dir(), paths::output_dir(), std::env::temp_dir().join("fabro")];

@@ -11,7 +11,7 @@ use std::time::Duration;
 
 static STATE: Mutex<Option<Value>> = Mutex::new(None);
 
-fn root() -> PathBuf { paths::shared_dir().join("engines").join("strata") }
+fn root() -> PathBuf { crate::places::env_root().unwrap_or_else(paths::shared_dir).join("engines").join("strata") }
 fn meta_file() -> PathBuf { root().join("meta.json") }
 fn read_meta() -> Option<Value> { std::fs::read_to_string(meta_file()).ok().and_then(|s| serde_json::from_str(&s).ok()) }
 fn set(v: Value) { *STATE.lock() = Some(v); }

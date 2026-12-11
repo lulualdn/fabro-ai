@@ -14,6 +14,7 @@ pub fn shared_dir() -> PathBuf {
 pub fn data_dir() -> PathBuf { CURRENT.read().clone().unwrap_or_else(shared_dir) }
 pub fn set_data_dir(dir: Option<PathBuf>) { *CURRENT.write() = dir; }
 pub fn output_dir() -> PathBuf {
+    if let Some(o) = crate::places::output_dir() { return o; }
     dirs::document_dir().or_else(dirs::home_dir).unwrap_or_else(std::env::temp_dir).join("Fabro")
 }
 pub fn in_shared(p: &str) -> PathBuf { shared_dir().join(p) }

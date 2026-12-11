@@ -35,6 +35,7 @@ pub fn dispatch(body: &[u8]) -> Value {
         Some(("migrate", f)) => crate::migrate::call(f, a),
         Some(("api", f)) => crate::api::call(f, a),
         Some(("relay", f)) => crate::relay::call(f, a),
+        Some(("places", f)) => crate::places::call(f, a),
         Some(("searx", f)) => crate::searxng::call(f, a),
         Some(("strata", f)) => crate::strata::call(f, a),
         _ => Err(format!("unknown op {op}")),

@@ -31,6 +31,7 @@
     box.innerHTML = `<header class="sh-head row"><div><p class="kicker">${esc(t('sh_art'))} · ${esc(date(d.created))}</p><h1>${esc(d.title || '…')}</h1></div>
       <div class="sh-acts"><button class="btn pri" id="dl">${esc(t('sh_dl'))} .${ext}</button>${visual(d) ? `<a class="btn" href="/api/share?id=${esc(id)}&raw=1" target="_blank" rel="noopener">${esc(t('sh_full'))}</a>` : ''}</div></header>
       ${visual(d) ? `<div class="sh-frame"><iframe src="/api/share?id=${esc(id)}&raw=1" sandbox="allow-scripts allow-popups" referrerpolicy="no-referrer" title="${esc(d.title)}"></iframe></div>`
+        : /^fabro-(mod|theme)$/.test(d.type) ? `<p class="hint">Pour l'installer : dans Fabro, Réglages › ${d.type === 'fabro-theme' ? 'Thèmes' : 'Mods'} › Importer depuis un lien, puis colle l'adresse de cette page.</p><pre class="sh-code"><code>${esc(d.content)}</code></pre>`
         : ext === 'md' ? `<article class="prose sh-doc">${md(d.content)}</article>` : `<pre class="sh-code"><code>${esc(d.content)}</code></pre>`}`;
     $('#dl').onclick = () => {
       const blob = new Blob([d.content], { type: ext === 'html' ? 'text/html' : ext === 'svg' ? 'image/svg+xml' : 'text/plain' });

@@ -70,6 +70,8 @@ function withCfg(p, settings = store.getSettings()) {
   if (c.mlock) eng.mlock = true;
   if (c.args) eng.extraArgs = c.args;
   q.engineOpts = eng;
+  // Lion can run on Strata (bêta): same GGUF, Strata spreads it over the card, the RAM and the SSD.
+  if (p.strata && c.engine === 'strata') q.ext = { engine: 'strata', pick: { fabro: 'lion' } };
   return q;
 }
 async function presetOf(key) {
@@ -100,7 +102,7 @@ async function fabroModels() {
     const read = p.moe ? p.sizeGB / 7 : p.sizeGB;
     const gpuPart = Math.min(1, (specs.gpuBudgetGB || 0) / (p.sizeGB * 1.15));
     const bw = specs.accel === 'cpu' ? 40 : 1 / (gpuPart / 380 + (1 - gpuPart) / 40);
-    return { ...p, installed: !!have, localId: have ? have.id : null, fitsGpu, fits: p.sizeGB * 1.1 <= mem,
+    return { ...p, installed: !!have, localId: have ? have.id : null, library: have ? have.library || 'default' : null, fitsGpu, fits: p.sizeGB * 1.1 <= mem,
       tokS: Math.max(1, Math.round(bw / read * 0.55)), gpuGB: +Math.min(p.sizeGB, specs.gpuBudgetGB || 0).toFixed(1),
       ramGB: +Math.max(0, p.sizeGB - (specs.gpuBudgetGB || 0)).toFixed(1) };
   });
@@ -127,6 +129,7 @@ function refusalFor(preset, text) {
   return null;
 }
 
+const WANTS_ART = /\b(document|rapport|fiche|pr[ée]sentation|diapo|slides?|tableau|tableur|page|app(li(cation)?)?|site|quiz|cv|lettre)\b/i;
 function systemPrompt(preset, settings) {
   const name = (settings.profile && settings.profile.name) || '';
   const short = preset.size === 'tiny';
@@ -135,6 +138,7 @@ function systemPrompt(preset, settings) {
     name ? `L'utilisateur s'appelle ${name}.` : '',
     'Réponds dans la langue de l\'utilisateur. Va droit au but. Utilise le Markdown quand ça aide.',
     short ? 'Fais des réponses courtes. Si tu ne sais pas, dis-le.' : 'Structure les réponses longues avec des titres courts.',
+    preset.key !== 'chaton' && settings.artifacts !== false ? '\n' + require('./cahier').PROMPT : '',
   ].filter(Boolean).join('\n');
 }
 
@@ -190,8 +194,8 @@ function generate(conv, reply, { preset, local, settings, mode, ephemeral, text,
       if (mode === 'basic' || mode === 'ultra') {
         const pbA = conv.project ? require('./projects').promptBlock(conv.project) : '';
         const memo = [pbA, !ephemeral && settings.memory !== false ? mem.promptBlock(ask, 2000) : ''].filter(Boolean).join('\n\n');
-        const hz = require('./harness'); const mtools = await hz.mcpTools().catch(() => []);
-        const st = await echo.run({ port: inst.port, preset, mode, request: text, memory: memo, tools: mtools, callTool: hz.mcpCall, history: conv.messages.slice(0, -2), state, signal: ac.signal, ctxTokens: ctx,
+        const hz = require('./harness'); const cn = require('./connectors'); const mtools = [...cn.tools(), ...await hz.mcpTools().catch(() => [])];
+        const st = await echo.run({ port: inst.port, preset, mode, request: text, memory: memo, tools: mtools, callTool: (n, a) => (cn.has(n) ? cn.call(n, a) : hz.mcpCall(n, a)), writerExtra: settings.artifacts !== false && WANTS_ART.test(text) ? require('./cahier').PROMPT : '', history: conv.messages.slice(0, -2), state, signal: ac.signal, ctxTokens: ctx,
           emit: (d) => {
             if (d.agent) { reply.agent = d.agent; emit({ agent: d.agent }); persist(); }
             if (d.tool) emit({ tool: d.tool });
@@ -255,6 +259,10 @@ function generate(conv, reply, { preset, local, settings, mode, ephemeral, text,
       if (e.name === 'AbortError') { reply.stopped = true; if (reply.agent) reply.agent.interrupted = true; emit({ status: 'done', stopped: true }); }
       else { reply.error = e.message; if (reply.agent) reply.agent.interrupted = true; emit({ status: 'error', error: e.message, code: e.code }); }
     } finally {
+      // MyCahier artifacts: <artefact …> blocks become saved pages; the reply keeps a card marker.
+      if (!reply.error && !ephemeral && /<artefact\b/i.test(reply.content || '')) {
+        try { const r = require('./cahier').save(reply.content, { conv, db, uid }); reply.content = r.text; reply.artifacts = r.ids; emit({ content: r.text, artifacts: r.ids }); } catch (e) { console.warn('cahier', e.message); }
+      }
       dbg.tokS = reply.tokS; dbg.secs = Math.round((Date.now() - dbg.at) / 1000); reply.debug = dbg;
       emit({ debug: dbg });
       running.delete(conv.id);
@@ -322,6 +330,19 @@ H('app:init', async () => { await init(); return { settings: store.getSettings()
 H('models:fabro', async () => { await init(); return fabroModels(); });
 H('models:install', async (key) => { await init(); return install(key); });
 H('models:disk', freeDisk);
+// Emplacements : bibliothèques de modèles (un dossier choisi dans le sélecteur natif, déjà autorisé côté Rust),
+// déplacement d'un modèle, environnements et dossiers contrôlés (places.rs).
+const placesView = async () => { await init(); const [p, libs, local] = await Promise.all([self.host.call('places.get', {}), models.librariesView(), models.listLocal()]);
+  return { ...p, libraries: libs, defaultLibrary: store.getSettings().defaultLibrary || 'default',
+    models: local.filter((m) => !m.imported).map((m) => ({ id: m.id, name: m.name || m.id, library: m.library || 'default', size: m.sizeBytes || 0 })) }; };
+H('places:get', placesView);
+H('places:addLibrary', async (dir) => { await models.addLibrary(String(dir)); return placesView(); });
+H('places:setDefaultLibrary', async (id) => { await models.setDefaultLibrary(id); return placesView(); });
+H('places:removeLibrary', async (id) => { const l = (await models.librariesView()).find((x) => x.id === id); await models.removeLibrary(id);
+  if (l) { const g = ((await self.host.call('places.get', {})).grants || []).find((x) => x.path === l.path); if (g && !g.controlled) await self.host.call('places.revoke', { path: l.path }); }
+  return placesView(); });
+H('places:move', async (id, lib) => { await init(); await models.move(id, lib, () => engine.stop(id)); return placesView(); });
+H('places:op', async (op, a) => { if (!['setEnv', 'revoke', 'setGrant', 'resetOutput'].includes(op)) throw new Error('op'); await self.host.call('places.' + op, a || {}); return placesView(); });
 H('models:catalog', async () => { await init(); return models.catalog(); });
 H('chat:send', send);
 H('chat:stop', (convId) => { const a = running.get(convId); if (a) a.abort(); return !!a; });
@@ -346,6 +367,8 @@ async function withEngine(fn) {
   engine.acquire(inst);
   try { return await fn(inst.port); } finally { engine.release(inst); }
 }
+require('./connectors').init();
+require('./cloud').init();
 require('./projects').init({ init, withEngine });
 require('./harness').init({ send, presetOf, withCfg, localFor, PRESETS, onDone, otherModels: async () => { await scanOthers(); return otherModels(); } });
 module.exports = { send, fabroModels, PRESETS };

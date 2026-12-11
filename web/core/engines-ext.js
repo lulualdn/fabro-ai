@@ -55,8 +55,16 @@ const B = {
       }
       return { out, code };
     },
-    flags(pick) { return ['--family', pick.family, '--model', pick.model, '--access', 'local', '--port', String(this.port_()), '--no-api-key', '--data-dir', '__DATA__', '--yes', '--no-tui']; },
-    async args(pick) { const m = await this.meta(); return this.flags(pick).map((x) => (x === '__DATA__' ? m.dataDir : x)); },
+    // Fabro Lion (Qwen4-35B-A3B, a Strata family): the GGUF Fabro already downloaded, used in place (no new download).
+    async lionPick() {
+      const lion = (require('../presets/fabro-models.json').models || []).find((m) => m.key === 'lion');
+      const m = lion && (await require('./models').listLocal()).find((x) => x.repo === lion.repo && x.role !== 'mmproj');
+      return m ? { fabro: 'lion', path: (m.parts && m.parts[0]) || m.path, name: 'Fabro Lion 1 (déjà téléchargé)', about: 'Ton fichier Lion, sans nouveau téléchargement.' } : null;
+    },
+    flags(pick) { const tail = ['--access', 'local', '--port', String(this.port_()), '--no-api-key', '--data-dir', '__DATA__', '--yes', '--no-tui'];
+      if (pick.path) return ['--model-path', pick.path, '--custom-label', 'Fabro Lion 1', ...tail];
+      return ['--family', pick.family, '--model', pick.model, '--access', 'local', '--port', String(this.port_()), '--no-api-key', '--data-dir', '__DATA__', '--yes', '--no-tui']; },
+    async args(pick) { if (pick && pick.fabro === 'lion' && !pick.path) pick = await this.lionPick() || pick; const m = await this.meta(); return this.flags(pick).map((x) => (x === '__DATA__' ? m.dataDir : x)); },
     async plan(pick) {
       const r = await this.run(['launch', '--plan', '--output', 'json', ...(await this.args(pick))]);
       const j = JSON.parse(r.out.slice(r.out.indexOf('{')));
@@ -87,7 +95,7 @@ async function status() {
     const [bin, run] = await Promise.all([b.find().catch(() => null), b.running()]);
     let why = '';
     if (b.id === 'strata') why = ram && ram < 24 ? `Avec ${ram} Go de RAM, les modèles Strata seront lents.` : '';
-    out.push({ id: b.id, name: b.name, beta: !!b.beta, internal: !!b.internal, installed: !!bin, running: run, on: !!cfg()[b.id], why, models: b.id === 'strata' ? STRATA_MODELS : undefined, pick: b.id === 'strata' ? cfg().strataModel || null : undefined });
+    out.push({ id: b.id, name: b.name, beta: !!b.beta, internal: !!b.internal, installed: !!bin, running: run, on: !!cfg()[b.id], why, models: b.id === 'strata' ? [await b.lionPick().catch(() => null), ...STRATA_MODELS].filter(Boolean) : undefined, pick: b.id === 'strata' ? cfg().strataModel || null : undefined });
   }
   return out;
 }
@@ -106,9 +114,11 @@ async function models() {
 // The endpoint llm.complete() talks to for an external model.
 async function endpoint(ext) {
   const b = B[ext.engine]; if (!b) throw new Error('Moteur inconnu');
-  if (!(await b.running())) { await b.start(); for (let i = 0; i < 60 && !(await b.running()); i++) await new Promise((r) => setTimeout(r, 1000)); }
+  if (!(await b.running())) { if (ext.pick) await b.launch(ext.pick, (l) => self.ui('engines', { id: b.id, line: l })); else await b.start(); for (let i = 0; i < 60 && !(await b.running()); i++) await new Promise((r) => setTimeout(r, 1000)); }
   if (!(await b.running())) throw new Error(`${b.name} ne répond pas.`);
-  return { base: `http://127.0.0.1:${await relay()}/${b.port_ ? b.port_() : b.port}/v1`, model: ext.model };
+  let model = ext.model;
+  if (!model && b.models) model = ((await b.models().catch(() => []))[0] || {}).id;
+  return { base: `http://127.0.0.1:${await relay()}/${b.port_ ? b.port_() : b.port}/v1`, model };
 }
 
 module.exports = { B, status, models, endpoint, relay, STRATA_MODELS };

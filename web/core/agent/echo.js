@@ -39,7 +39,7 @@ function codeChecks(st, cfg) {
   return issues;
 }
 
-async function run({ port, preset, mode, request, history = [], state, signal, emit, ctxTokens = 8192, memory = '', tools = [], callTool = null }) {
+async function run({ port, preset, mode, request, history = [], state, signal, emit, ctxTokens = 8192, memory = '', tools = [], callTool = null, writerExtra = '' }) {
   const toolLine = tools.length ? `\n{"action":"outil","nom":"…","args":{…}} : utilise un outil externe. Outils : ${tools.slice(0, 40).map((t) => `${t.name} (${String(t.description).slice(0, 90)}; args ${JSON.stringify(t.schema.properties ? Object.keys(t.schema.properties) : [])})`).join(' ; ')}` : '';
   const cfg = { ...(MODES[mode] || MODES.basic) };
   { // Réglages › Agent
@@ -205,9 +205,9 @@ async function run({ port, preset, mode, request, history = [], state, signal, e
     say('write');
     const used = st.sources.map((s, i) => ({ ...s, n: i + 1 })).filter((s) => s.read || st.notebook.some((n) => (n.refs || []).includes(s.n)));
     const r = await call('rédacteur',
-      `Tu es le Rédacteur de Fabro${st.role ? ', dans le rôle : ' + st.role : ''}. ${ctxLine}\nÉcris la réponse finale à l'utilisateur, dans sa langue, à partir du carnet seulement.\nCite les sources avec leur numéro entre crochets, comme [2]. N'invente ni fait ni source.${mode === 'ultra' ? ' Chaque affirmation importante doit être sourcée, idéalement par 2 sources.' : ''}\nSi le carnet ne suffit pas, dis clairement ce qui manque.\nUtilise le Markdown (titres courts, listes) quand ça aide. Ne recopie pas la liste des sources : elle est ajoutée après ta réponse. Ne parle pas du carnet ni de ton travail : donne la réponse.`,
+      `Tu es le Rédacteur de Fabro${st.role ? ', dans le rôle : ' + st.role : ''}. ${ctxLine}\nÉcris la réponse finale à l'utilisateur, dans sa langue, à partir du carnet seulement.\nCite les sources avec leur numéro entre crochets, comme [2]. N'invente ni fait ni source.${mode === 'ultra' ? ' Chaque affirmation importante doit être sourcée, idéalement par 2 sources.' : ''}\nSi le carnet ne suffit pas, dis clairement ce qui manque.\nUtilise le Markdown (titres courts, listes) quand ça aide. Ne recopie pas la liste des sources : elle est ajoutée après ta réponse. Ne parle pas du carnet ni de ton travail : donne la réponse.${writerExtra ? '\n' + writerExtra : ''}`,
       `Demande : ${request}${memLine}\n\nCritères :\n${st.criteria.map((c) => '- ' + c).join('\n')}\n\nCarnet :\n${notebookText(st, budget)}\n\nSources :\n${used.map((s) => `[${s.n}] ${s.title} — ${s.url}`).join('\n') || '(aucune)'}`,
-      { temp: preset.temperature ?? 0.6, max: mode === 'ultra' ? 3000 : 1500, onTok: (t) => emit({ tok: t }) });
+      { temp: preset.temperature ?? 0.6, max: (mode === 'ultra' ? 3000 : 1500) + (writerExtra ? 2500 : 0), onTok: (t) => emit({ tok: t }) });
     let text = r.text;
     // Code check: a sourced answer cites its sources. Without any [n] (small models forget), one more pass adds
     // them from the notebook (Basic and Ultra), else the pages read are listed as « Sources consultées ».

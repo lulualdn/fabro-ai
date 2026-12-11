@@ -44,7 +44,7 @@
     const convs = S.convs.slice(0, 40).map((c) => `<button class="row conv ${S.conv && S.conv.id === c.id ? 'on' : ''}" data-conv="${c.id}"><span>${esc(c.title || 'Sans titre')}</span>${S.streaming === c.id ? '<span class="run" title="En cours"></span>' : ''}<span class="more" data-act="conv-menu" data-id="${c.id}">${icon('dots')}</span></button>`).join('');
     const a = S.account || { name: '?' };
     return `<div class="toprow"><button class="newchat tip" data-act="new" data-tip="Nouveau chat (Ctrl N)"><span class="plus">${icon('plus')}</span><span>Nouveau chat</span><span class="k">Ctrl N</span></button><button class="ib tip" data-go="search" title="Rechercher (Ctrl K)">${icon('search')}</button></div>
-      <div class="nav-g">${r('chats', 'chat', 'Chats')}${r('projects', 'folder', 'Projets')}${r('artifacts', 'layers', 'Artefacts')}${r('mods', 'puzzle', 'Mods')}</div>
+      <div class="nav-g">${r('chats', 'chat', 'Chats')}${r('projects', 'folder', 'Projets')}${r('artifacts', 'layers', 'Artefacts')}${r('mods', 'puzzle', 'Mods')}${window.FabroModAPI ? window.FabroModAPI.panels().map((p) => r('mod:' + p.id, p.icon, esc(p.title))).join('') : ''}</div>
       <div class="convs">${convs ? `<div class="sec-h">Récents</div>${convs}` : ''}</div>
       <div class="bottom"><button class="acct" data-act="acct"><span class="av">${esc(a.name[0] || '?').toUpperCase()}</span><span class="nm">${esc(a.name)}<small>${a.hasPassword ? 'Compte local protégé' : 'Compte local'}</small></span>${icon('down')}</button></div>`;
   }
@@ -59,6 +59,7 @@
     if (S.view === 'projects') return window.FabroProjects.view(el, projCtx());
     if (S.view === 'artifacts') return window.FabroArtifacts.view(el, { S, esc, icon, dialog, renderView, notice });
     if (S.view === 'mods') return modsView(el);
+    if (String(S.view).startsWith('mod:') && window.FabroModAPI) return window.FabroModAPI.renderPanel(S.view.slice(4), el);
   }
   function simple(el, title, body) { el.innerHTML = `<div class="content"><div class="col" style="padding-top:28px"><h3 style="margin:0 0 12px;font-size:20px">${title}</h3><div class="list">${body}</div></div></div>`; }
 
@@ -169,7 +170,7 @@
     if (m.role === 'user') return `<div class="msg user">${m.files && m.files.length ? `<div class="files">${m.files.map((f) => `<span class="fchip">${icon('file') || icon('doc')}<span>${esc(f.name)}</span></span>`).join('')}</div>` : ''}<div class="b">${esc(m.content).replace(/\n/g, '<br>')}</div></div>`;
     const p = preset(m.model || S.model);
     return `<div class="msg" data-i="${i}"><div class="by">${mico(p.key)}${esc(p.name)}<small>${m.tokS ? m.tokS + ' tok/s' : ''}</small></div>
-      ${m.agent ? agentBlock(m) : ''}<div class="md">${md(m.content)}${m.error ? `<p class="err">${esc(errText(m.error))}</p>` : ''}${m.stopped ? '<p style="color:var(--faint);font-size:var(--fs-sm)">Arrêté.</p>' : ''}</div>
+      ${m.agent ? agentBlock(m) : ''}<div class="md">${mdMsg(m)}${m.error ? `<p class="err">${esc(errText(m.error))}</p>` : ''}${m.stopped ? '<p style="color:var(--faint);font-size:var(--fs-sm)">Arrêté.</p>' : ''}</div>
       ${!m.content ? '' : `<div class="meta"><button class="ib" data-act="copy" data-i="${i}" title="Copier">${icon('copy')}</button>
         <button class="ib rate ${m.rate === 1 ? 'on' : ''}" data-act="rate" data-v="1" data-i="${i}" title="Bonne réponse">+</button><button class="ib rate ${m.rate === -1 ? 'on' : ''}" data-act="rate" data-v="-1" data-i="${i}" title="Mauvaise réponse">−</button>
         ${S.settings.debug && m.debug ? `<button class="ib" data-act="debug" data-i="${i}" title="Debug">${icon('bug')}</button>` : ''}</div>`}${ruleHtml(m, i)}</div>`;
@@ -217,6 +218,16 @@
   }
   const errText = (e) => /OUT_OF_MEMORY|NO_ROOM/.test(e) ? 'Pas assez de mémoire pour ce modèle. Essaie un modèle plus petit ou un contexte plus court.' : e;
   const md = (t) => DOMPurify.sanitize(marked.parse(String(t || ''), { breaks: false, gfm: true }));
+  // MyCahier artifacts in a reply: [[artefact:id]] → a card; a block still being written → « en cours ».
+  const ART_KIND = { cahierdoc: ['Document', 'doc'], cahierslide: ['Présentation', 'layers'], cahiertab: ['Tableau', 'grid'], html: ['Page', 'code'] };
+  function mdMsg(m) {
+    let t = String(m.content || '');
+    t = t.replace(/<artefact\b[^>]*>[\s\S]*?(<\/artefact>|$)/gi, '\n\n@@ARTW@@\n\n').replace(/\[\[artefact:([\w-]+)\]\]/g, '\n\n@@ART:$1@@\n\n');
+    const meta = (id) => (m.artifacts || []).find((a) => a.id === id) || { title: 'Artefact', kind: 'html' };
+    return md(t).replace(/<p>@@ARTW@@<\/p>|@@ARTW@@/g, `<div class="art-chip busy">${icon('layers')}<span><b>Création de l'artefact…</b><small>MyCahier</small></span></div>`)
+      .replace(/<p>@@ART:([\w-]+)@@<\/p>|@@ART:([\w-]+)@@/g, (x, a, b) => { const id = a || b; const r = meta(id); const k = ART_KIND[r.kind] || ART_KIND.html;
+        return `<button class="art-chip" data-art-open="${esc(id)}">${icon(k[1]) || icon('layers')}<span><b>${esc(r.title)}</b><small>${k[0]} · MyCahier</small></span><span class="sp"></span><span class="go">Ouvrir</span></button>`; });
+  }
   function scrollEnd(force) { const s = $('#scroll'); if (!s) return; if (force || s.scrollHeight - s.scrollTop - s.clientHeight < 120) s.scrollTop = s.scrollHeight; }
 
   function hookComposer() {
@@ -239,7 +250,13 @@
   // ── Sending ───────────────────────────────────────────────────────────────
   async function sendMsg(textIn) {
     const ta = $('#input');
-    const text = (textIn || (ta && ta.value) || '').trim();
+    let text = (textIn || (ta && ta.value) || '').trim();
+    if (window.FabroModAPI && !textIn && text.startsWith('/') && window.FabroModAPI.commands().some((c) => text.slice(1).toLowerCase().split(/\s/)[0] === c.name)) {
+      if (ta) { ta.value = ''; ta.dispatchEvent(new Event('input')); }
+      await window.FabroModAPI.tryCommand(text, { send: (t) => sendMsg(String(t)), insert: (t) => { const i = $('#input'); if (i) { i.value = String(t); i.dispatchEvent(new Event('input')); i.focus(); } } });
+      return;
+    }
+    if (window.FabroModAPI && text) text = window.FabroModAPI.emit('send', text);
     if (S.files.some((f) => f.busy)) { notice('Patiente, je lis encore le fichier.'); return; }
     const files = textIn ? [] : S.files.map(({ name, kind, text: t }) => ({ name, kind, text: t }));
     if ((!text && !files.length) || (S.streaming && S.conv && S.streaming === S.conv.id)) return;
@@ -274,6 +291,7 @@
     if (d.thinking) { pulse('thinking'); return; }
     if (d.tok) { if (window.FabroPulse) { pulseState = 'writing'; window.FabroPulse.tok(); } m.content += d.tok; pend = m.content; if (!raf) raf = requestAnimationFrame(paint); return; }
     if (d.rule) { m.rule = d.rule; render(); return; }
+    if (d.artifacts) { m.content = d.content; m.artifacts = d.artifacts; if (!S.streaming) render(); return; }
     if (d.learned) { notice(`Fabro a retenu ${d.learned} chose${d.learned > 1 ? 's' : ''} sur toi. Tu peux le voir dans Mon Fabro.`); return; }
     if (d.status === 'summarizing' || d.status === 'searching') pulse('thinking');
     if (d.status === 'summarizing') { const by = $$('.msg .by small').pop(); if (by) by.textContent = 'résumé de la conversation…'; return; }
@@ -284,6 +302,7 @@
       if (raf) { cancelAnimationFrame(raf); raf = 0; }
       if (window.FabroPulse) window.FabroPulse.stop(); pulseState = 'loading';
       S.streaming = null; render(); refreshConvs();
+      if (d.status === 'done' && window.FabroModAPI) window.FabroModAPI.emit('reply', m.content);
       if (d.status === 'done' && c.messages.length === 2 && !c.ephemeral) maybeFeedback();
       if (d.learned) notice(`Fabro a retenu ${d.learned} chose${d.learned > 1 ? 's' : ''} sur toi (Mon Fabro).`);
     }
@@ -314,7 +333,7 @@
   function paint() {
     raf = 0;
     const last = $$('#msgs .msg').pop(); if (!last) return;
-    const box = $('.md', last); if (box) box.innerHTML = md(pend) + '<span class="caret"></span>';
+    const box = $('.md', last); if (box) box.innerHTML = mdMsg({ content: pend }) + '<span class="caret"></span>';
     scrollEnd();
   }
 
@@ -490,9 +509,8 @@
   }
   async function acctMenu(btn) {
     const st = await fabro.host('acct.status');
-    const p = pop(btn, `<div class="cloud"><div class="ct"><img class="fl" src="ui/logo.png" alt=""><span><b>Compte Fabro</b><small>Pas connecté</small></span></div>
-      <p>Il faut un compte Fabro pour publier tes artefacts et pour utiliser Fabro Anywhere. Tes chats restent sur ton ordinateur.</p>
-      <div class="ca"><button class="btn pri" disabled title="Bientôt">Se connecter</button><button class="btn" disabled title="Bientôt">Créer un compte</button></div></div>
+    if (window.FabroCloud) await window.FabroCloud.refresh();
+    const p = pop(btn, `${window.FabroCloud ? window.FabroCloud.box(false) : ''}
       <div class="lbl">Comptes sur cet ordinateur</div>
       ${st.accounts.map((a) => `<button class="mi ${S.account && a.id === S.account.id ? 'on' : ''}" data-acc="${a.id}"><span class="av sm">${esc(a.name[0]).toUpperCase()}</span>${esc(a.name)}${S.account && a.id === S.account.id ? `<span class="ck">${icon('check')}</span>` : a.hasPassword ? `<span class="k">${icon('lock')}</span>` : ''}</button>`).join('')}
       ${st.accounts.length < st.max ? `<button class="mi" data-a="add">${icon('plus')}Ajouter un compte</button>` : ''}
@@ -616,9 +634,10 @@
   });
   document.addEventListener('change', (e) => { const k = e.target.dataset.set; if (!k) return; S.settings[k] = e.target.checked; fabro.invoke('settings:set', { [k]: e.target.checked }); applyTheme(); });
   function convMenu(btn, id) {
-    const p = pop(btn, `<button class="mi" data-c="rename">${icon('edit')}Renommer</button><button class="mi" data-c="move">${icon('folder')}Ranger dans un projet</button><button class="mi" data-c="export">${icon('download')}Exporter (HTML + JSON)</button><button class="mi" data-c="delete">${icon('trash')}Supprimer</button>`, 'down');
+    const p = pop(btn, `<button class="mi" data-c="rename">${icon('edit')}Renommer</button><button class="mi" data-c="move">${icon('folder')}Ranger dans un projet</button><button class="mi" data-c="share">${icon('share')}Partager le lien</button><button class="mi" data-c="export">${icon('download')}Exporter (HTML + JSON)</button><button class="mi" data-c="delete">${icon('trash')}Supprimer</button>`, 'down');
     p.onclick = async (e) => {
       const b = e.target.closest('[data-c]'); if (!b) return; p.remove();
+      if (b.dataset.c === 'share') { const c = S.convs.find((x) => x.id === id); return window.FabroCloud.share('conv', id, c && c.title); }
       if (b.dataset.c === 'export') { try { const r = await fabro.invoke('conv:export', id, true); notice(`Exporté (anonymisé) dans ${r.dir}`); } catch (err) { notice('Export impossible : ' + err.message); } return; }
       if (b.dataset.c === 'move') {
         await refreshProjects();
@@ -637,6 +656,7 @@
       else { const c = S.convs.find((x) => x.id === id); const t = prompt('Nouveau nom', c ? c.title : ''); if (t) { await fabro.invoke('conv:rename', id, t.trim()); if (S.conv && S.conv.id === id) S.conv.title = t.trim(); render(); refreshConvs(); } }
     };
   }
+  document.addEventListener('click', (e) => { const t = e.target.closest && e.target.closest('[data-art-open]'); if (!t) return; e.preventDefault(); window.FabroArtifacts.overlay(t.dataset.artOpen, { S, esc, icon, dialog, renderView, notice }); });
   addEventListener('keydown', (e) => {
     const mod = e.ctrlKey || e.metaKey;
     if (mod && e.key.toLowerCase() === 'n') { e.preventDefault(); newChat(); }
@@ -649,6 +669,8 @@
 
   // ── Premier lancement : réglage auto (~20 s) ──
   async function firstRun() {
+    const OB = window.FabroOnboarding; const ctx = { S, icon, applyTheme };
+    if (OB) await OB.before(ctx);
     const steps = ['Carte graphique et mémoire', 'Vitesse du processeur', 'Vitesse du disque', 'Choix du modèle'];
     const sc = document.createElement('div'); sc.className = 'scrim picker';
     sc.innerHTML = `<div class="dialog fr"><div class="hd"><img src="ui/logo.png" style="width:36px;height:36px" alt=""><h3>Je règle Fabro pour ton ordinateur</h3></div>
@@ -656,7 +678,7 @@
     document.body.appendChild(sc);
     const off = fabro.on('firstrun', (d) => { $$('[data-s]', sc).forEach((li) => { const k = +li.dataset.s; li.className = k < d.i ? 'done' : k === d.i ? 'cur' : ''; }); });
     let t;
-    try { t = await fabro.invoke('firstrun:run'); } catch (e) { off(); sc.remove(); return; }
+    try { t = await fabro.invoke('firstrun:run'); } catch (e) { off(); sc.remove(); if (OB) OB.tour(ctx); return; }
     off(); S.settings = await fabro.invoke('settings:get');
     const m = S.models.find((x) => x.key === t.model) || preset(t.model);
     S.model = t.model; save();
@@ -667,7 +689,7 @@
       ${t.slowDisk ? '<p>Ton disque est lent : les petits modèles (Chaton, Chat) se chargeront bien plus vite.</p>' : ''}
       ${also ? `<p>Ton ordinateur peut aussi faire tourner ${esc(also)}. Tu les trouveras dans Réglages › Mes modèles.</p>` : ''}
       <div class="actions"><button class="btn" data-x>Plus tard</button>${m.installed ? '<button class="btn pri" data-x>C\'est parti</button>' : `<button class="btn pri" data-go-install>Installer (${String(m.sizeGB).replace('.', ',')} Go)</button>`}</div>`;
-    sc.onclick = (e) => { if (e.target.closest('[data-x]')) { sc.remove(); renderView(); } else if (e.target.closest('[data-go-install]')) { sc.remove(); renderView(); startInstall(m.key); } };
+    sc.onclick = (e) => { if (e.target.closest('[data-x]')) { sc.remove(); renderView(); if (OB) OB.tour(ctx); } else if (e.target.closest('[data-go-install]')) { sc.remove(); renderView(); startInstall(m.key); if (OB) OB.tour(ctx); } };
   }
 
   // ── Mise à jour automatique (signée) ──
@@ -688,7 +710,7 @@
   }
 
   // ── Boot ──────────────────────────────────────────────────────────────────
-  window.FabroUI = { state: () => S,
+  window.FabroUI = { refreshSide: () => { if (S.account) render(); }, state: () => S, notice: (t, b) => notice(t, b), dialog: (h, c) => dialog(h, c), go: (v) => { if (v === 'settings' && window.FabroSettings) setTab = window.FabroSettings.tab(); go(v); },
     async start() {
       const st = await fabro.host('acct.status');
       S.account = st.current; S.accounts = st.accounts;

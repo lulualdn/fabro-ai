@@ -1,4 +1,5 @@
 mod api;
+mod places;
 mod relay;
 mod searxng;
 mod strata;
@@ -37,9 +38,11 @@ fn selftest_done(app: tauri::AppHandle, report: serde_json::Value) {
 
 pub fn run() {
     db::init_extensions();
+    places::init();
     tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_dialog::init())
         .register_asynchronous_uri_scheme_protocol("fabro", |_ctx, req, responder| {
             // Off the main thread: a worker's sync XHR blocks only that worker.
             std::thread::spawn(move || {
@@ -55,7 +58,7 @@ pub fn run() {
                 responder.respond(cors(Response::builder()).header("Content-Type", "application/json").body(body).unwrap());
             });
         })
-        .invoke_handler(tauri::generate_handler![host_token, boot_info, selftest_done, ui_shot, update::update_check, update::update_install, browse::browse_open, browse::open_external])
+        .invoke_handler(tauri::generate_handler![host_token, boot_info, selftest_done, ui_shot, update::update_check, update::update_install, browse::browse_open, browse::open_external, places::pick_folder])
         .build(tauri::generate_context!())
         .expect("error while building Fabro")
         .run(|_app, ev| {
