@@ -409,3 +409,7 @@ pre.dbg { white-space: pre-wrap; font-size: 12px; background: var(--surface-2, #
   .msg .by small { font-variant-numeric: tabular-nums; }
   .msg .by { overflow: visible; }
   .msg .by .pulse-host { margin: 0 6px; }
+  .tag.beta { background: var(--warn-soft); color: var(--warn); font-size: var(--fs-2xs); padding: 1px 6px; border-radius: 99px; }
+  .li.strata .row-h { display: flex; align-items: center; gap: 10px; }
+  .li.strata select { max-width: 380px; }
+  .meta.state { white-space: nowrap; }

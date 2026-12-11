@@ -32,6 +32,7 @@ async function init() {
 
 // ── Models ──────────────────────────────────────────────────────────────────
 async function localFor(preset) {
+  if (preset.ext) return { ext: preset.ext };
   const l = await models.listLocal();
   if (preset.localId) return l.find((m) => m.id === preset.localId) || null;
   return l.find((m) => m.repo === preset.repo) || null;
@@ -41,9 +42,11 @@ async function localFor(preset) {
 const SRC = { ollama: 'Ollama', lmstudio: 'LM Studio', folder: 'Dossier', hf: 'Hugging Face' };
 async function otherModels() {
   const repos = new Set(PRESETS.models.map((p) => p.repo));
-  return (await models.listLocal()).filter((m) => !repos.has(m.repo) && m.role !== 'mmproj' && m.role !== 'embed')
+  const ext = await require('./engines-ext').models().catch(() => []);
+  const viaOllama = ext.some((m) => m.ext.engine === 'ollama');
+  return [...ext, ...(await models.listLocal()).filter((m) => !repos.has(m.repo) && m.role !== 'mmproj' && m.role !== 'embed' && !(viaOllama && m.source === 'ollama'))
     .map((m) => ({ key: 'x:' + m.id, localId: m.id, name: m.name || m.file, source: SRC[m.source] || (m.imported ? 'Dossier' : 'Hugging Face'),
-      sizeGB: +((m.sizeBytes || 0) / 1e9).toFixed(1), nativeCtx: m.ctxTrain || 8192, moe: !!m.moe, untested: true }));
+      sizeGB: +((m.sizeBytes || 0) / 1e9).toFixed(1), nativeCtx: m.ctxTrain || 8192, moe: !!m.moe, untested: true }))];
 }
 // Réglages › Modèles › Régler : values chosen by the user for one model, on top of its preset.
 function withCfg(p, settings = store.getSettings()) {
@@ -69,7 +72,7 @@ function withCfg(p, settings = store.getSettings()) {
   return q;
 }
 async function presetOf(key) {
-  if (String(key).startsWith('x:')) {
+  if (/^[xos]:/.test(String(key))) {
     const o = (await otherModels()).find((m) => m.key === key);
     if (o) return { ...o, temperature: 0.7, ctx: Math.min(8192, o.nativeCtx), size: o.sizeGB < 3 ? 'tiny' : o.sizeGB < 8 ? 'small' : 'large',
       tools: ['web_search'], agent: false, based: o.name, license: 'Inconnue' };
@@ -170,8 +173,8 @@ function generate(conv, reply, { preset, local, settings, mode, ephemeral, text,
     const dbg = { model: preset.name, mode, ctx, at: Date.now() };
     try {
       emit({ status: 'loading' });
-      inst = await engine.ensure(local, { ctx, ...(preset.engineOpts || {}) });
-      engine.acquire(inst);
+      if (local.ext) inst = { port: await require('./engines-ext').endpoint(local.ext), ext: true };
+      else { inst = await engine.ensure(local, { ctx, ...(preset.engineOpts || {}) }); engine.acquire(inst); }
       emit({ status: 'thinking' });
       if (mode === 'basic' || mode === 'ultra') {
         const memo = !ephemeral && settings.memory !== false ? mem.promptBlock(text, 2000) : '';
@@ -233,7 +236,7 @@ function generate(conv, reply, { preset, local, settings, mode, ephemeral, text,
     } finally {
       dbg.tokS = reply.tokS; dbg.secs = Math.round((Date.now() - dbg.at) / 1000); reply.debug = dbg;
       emit({ debug: dbg });
-      if (inst) engine.release(inst);
+      if (inst && !inst.ext) engine.release(inst);
       running.delete(conv.id);
       persist(true);
       for (const f of doneHooks.get(conv.id) || []) try { f(reply); } catch {}
@@ -257,6 +260,13 @@ async function resume(convId) {
 
 
 // ── Handlers ────────────────────────────────────────────────────────────────
+H('engines:status', () => require('./engines-ext').status());
+H('engines:set', async (id, on) => { const e = store.getSettings().engines || {}; store.setSettings({ engines: { ...e, [id]: !!on } }); if (on) { const b = require('./engines-ext').B[id]; if (b && !(await b.running()) && (await b.find())) await b.start().catch(() => {}); } return require('./engines-ext').status(); });
+H('engines:install', async (id) => { if (id !== 'strata') throw new Error('Installe Ollama depuis ollama.com.'); await require('./engines-ext').B.strata.install(); return require('./engines-ext').status(); });
+H('engines:strataPlan', (pick) => require('./engines-ext').B.strata.plan(pick));
+H('engines:strataLaunch', async (pick) => { const e = store.getSettings().engines || {}; store.setSettings({ engines: { ...e, strata: true, strataModel: pick } }); await require('./engines-ext').B.strata.launch(pick, (l) => self.ui('engines', { id: 'strata', line: l })); return require('./engines-ext').status(); });
+H('engines:stop', async (id) => { const b = require('./engines-ext').B[id]; if (b.stop) await b.stop(); return require('./engines-ext').status(); });
+H('engines:start', async (id) => { await require('./engines-ext').B[id].start(); return true; });
 H('models:others', async (force) => { await init(); await scanOthers(force); return otherModels(); });
 H('models:search', async (q) => { await init(); return (await models.searchRich(String(q || '').slice(0, 80), { limit: 12 })).filter((m) => !m.gated && !/asr|embed|rerank|guard|tts|whisper|mmproj|vision-encoder/i.test(m.repo)).map((m) => ({ repo: m.repo, downloads: m.downloads })); });
 // Any GGUF repo from Hugging Face: the quant the catalog prefers for this computer.

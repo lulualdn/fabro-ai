@@ -212,8 +212,23 @@ pub fn disk_bench(dir: &std::path::Path) -> Value {
     json!({ "writeMBs": write_mbs.round(), "readMBs": (read / mb / rsecs).round(), "slow": write_mbs < 150.0 })
 }
 
+/// Finds a program: PATH, then the extra folders given (relative ones are under the home folder). Existence only.
+fn which(a: &Value) -> Value {
+    let names: Vec<String> = a["names"].as_array().map(|l| l.iter().filter_map(|v| v.as_str().map(String::from)).collect()).unwrap_or_default();
+    let home = dirs::home_dir().unwrap_or_default();
+    let mut ds: Vec<std::path::PathBuf> = std::env::var_os("PATH").map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
+    for d in a["dirs"].as_array().into_iter().flatten().filter_map(|v| v.as_str()) {
+        let d = d.replace("%LOCALAPPDATA%", &std::env::var("LOCALAPPDATA").unwrap_or_default());
+        let p = std::path::PathBuf::from(&d);
+        ds.push(if p.is_absolute() { p } else { home.join(p) });
+    }
+    for d in ds { for n in &names { let f = d.join(n); if f.is_file() { return json!(f); } } }
+    Value::Null
+}
+
 pub fn call(f: &str, a: &Value) -> Result<Value, String> {
     match f {
+        "which" => Ok(which(a)),
         "paths" => Ok(json!({
             "account": crate::accounts::current_id(),
             "shared": paths::shared_dir(), "data": paths::data_dir(), "output": paths::output_dir(),

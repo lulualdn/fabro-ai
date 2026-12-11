@@ -5,8 +5,11 @@ async function complete(port, { messages, temperature = 0.6, reasoning, maxToken
   if (maxTokens) body.max_tokens = maxTokens;
   if (sampling) for (const [k, v] of Object.entries(sampling)) if (v !== null && v !== undefined && v !== '') body[k] = v;
   if (json) body.response_format = { type: 'json_object' };
+  // port: a llama-server port, or { base, model } for an external engine (Ollama, Strata) through the relay
+  const ep = typeof port === 'object' && port ? port : { base: `http://127.0.0.1:${port}/v1` };
+  if (ep.model) { body.model = ep.model; delete body.chat_template_kwargs; }
   const t0 = performance.now();
-  const r = await fetch(`http://127.0.0.1:${port}/v1/chat/completions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
+  const r = await fetch(`${ep.base}/chat/completions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal });
   if (!r.ok) throw new Error(`Le moteur a répondu ${r.status} : ${(await r.text()).slice(0, 300)}`);
   if (!onTok) {
     const j = await r.json();

@@ -6,7 +6,7 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ALIAS = { paint: 'brush', clock: 'calendar', doc: 'file', grip: 'dots', left: 'back', menu: 'dots', 'eye-off': 'eye', dot: 'pending' };
   const icon = (n) => { const d = ICON_DATA[n] || ICON_DATA[ALIAS[n]]; return d ? `<svg class="i" viewBox="${d[0]}">${d[1]}</svg>` : ''; };
-  const mico = (k, cls = '') => String(k).startsWith('x:') ? `<span class="mico gen ${cls}">${icon('cpu')}</span>` : `<span class="mico ${cls}"><img src="ui/models/${k}.png" alt=""></span>`;
+  const mico = (k, cls = '') => /^[xos]:/.test(String(k)) ? `<span class="mico gen ${cls}">${icon('cpu')}</span>` : `<span class="mico ${cls}"><img src="ui/models/${k}.png" alt=""></span>`;
   const win = window.__TAURI__ && window.__TAURI__.window ? window.__TAURI__.window.getCurrentWindow() : null;
 
   const S = {
@@ -81,7 +81,7 @@
 
   function stModel() {
     const p = preset(S.model), st = (S.models || []).find((m) => m.key === p.key) || (S.others || []).find((m) => m.key === p.key);
-    const ok = st && (st.installed || String(p.key).startsWith('x:'));
+    const ok = st && (st.installed || /^[xos]:/.test(String(p.key)));
     return `<i class="dot ${ok ? 'ok' : ''}"></i>${!S.models || !S.models.length ? 'Vérification…' : ok ? 'Prêt' : 'À installer'} · ${esc(p.name)}${st && st.tokS ? ` · ~${st.tokS} tok/s` : ''}`;
   }
   async function home(el) {
@@ -303,7 +303,7 @@
   async function loadModels() {
     S.models = await fabro.invoke('models:fabro');
     S.others = await fabro.invoke('models:others').catch(() => []);
-    if (String(S.model).startsWith('x:') && !S.others.find((m) => m.key === S.model)) { S.model = S.presets.default; save(); }
+    if (/^[xos]:/.test(String(S.model)) && !S.others.find((m) => m.key === S.model)) { S.model = S.presets.default; save(); }
   }
   function heavyDialog(p) {
     return new Promise(async (resolve) => {
@@ -423,7 +423,7 @@
     const ord = (S.settings.chatbar && S.settings.chatbar.models) || null;
     const all = [...S.presets.models, ...(S.others || [])];
     const shown = ord ? ord.filter((x) => x.on).map((x) => all.find((m) => m.key === x.key)).filter(Boolean) : S.presets.models;
-    const fab = shown.filter((m) => !String(m.key).startsWith('x:')), oth = ord ? shown.filter((m) => String(m.key).startsWith('x:')) : (S.others || []).slice(0, 6);
+    const fab = shown.filter((m) => !/^[xos]:/.test(String(m.key))), oth = ord ? shown.filter((m) => /^[xos]:/.test(String(m.key))) : (S.others || []).slice(0, 6);
     const p = pop(btn, fab.map((m) => { const st = S.models.find((x) => x.key === m.key); return `<button class="mi ${m.key === S.model ? 'on' : ''}" data-pick="${m.key}">${mico(m.key)}<span><b>${esc(m.name)}</b><small>${esc(m.short || '')}${st && !st.installed ? ' · à installer' : ''}</small></span>${m.key === S.model ? `<span class="ck">${icon('check')}</span>` : ''}</button>`; }).join('') +
       (oth.length ? `<hr><div class="mlbl">Sur ton ordinateur · non testés</div>` + oth.map((m) => `<button class="mi ${m.key === S.model ? 'on' : ''}" data-pick="${esc(m.key)}">${mico(m.key)}<span><b>${esc(m.name)}</b><small>${esc(m.source)} · ${String(m.sizeGB).replace('.', ',')} Go</small></span>${m.key === S.model ? `<span class="ck">${icon('check')}</span>` : ''}</button>`).join('') : '') +
       `<hr><button class="mi" data-pick="untested"><span style="width:28px"></span><span><b>Non testés…</b><small>Autres modèles, sans garantie</small></span></button>`);

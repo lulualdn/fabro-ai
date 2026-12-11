@@ -34,6 +34,8 @@ pub fn dispatch(body: &[u8]) -> Value {
         Some(("acct", f)) => crate::accounts::call(f, a),
         Some(("migrate", f)) => crate::migrate::call(f, a),
         Some(("api", f)) => crate::api::call(f, a),
+        Some(("relay", f)) => crate::relay::call(f, a),
+        Some(("strata", f)) => crate::strata::call(f, a),
         _ => Err(format!("unknown op {op}")),
     };
     match res {

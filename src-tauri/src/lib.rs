@@ -1,4 +1,6 @@
 mod api;
+mod relay;
+mod strata;
 mod browse;
 mod accounts;
 mod db;

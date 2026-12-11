@@ -78,12 +78,31 @@
 
   // Models: the Fabro range + what's on the computer + Hugging Face, then per-model engine settings.
   let modelKey = null;
-  P.models = () => {
+  P.models = async () => {
     if (modelKey) return P.model(modelKey);
-    return C.modelsPane() + group('Moteur', `<div class="list">${field('engine.variant', get('engine.variant', ''), 'Calcul', { options: [['', 'Carte graphique si possible'], ['cpu', 'Processeur seulement']] })}</div>`
+    return C.modelsPane() + await enginesGroup() + group('llama.cpp', `<div class="list">${field('engine.variant', get('engine.variant', ''), 'Calcul', { options: [['', 'Carte graphique si possible'], ['cpu', 'Processeur seulement']] })}</div>`
         + adv('engine', `<div class="list">${field('engine.idleMinutes', get('engine.idleMinutes', 30), 'Libérer la mémoire après (min sans message)', { type: 'number', min: 1, w: 70 })}
           ${field('engine.extraArgs', get('engine.extraArgs', ''), 'Arguments llama-server pour tous les modèles', { ph: '--mlock', w: 220 })}</div>`));
   };
+  // Moteurs : llama.cpp (intégré), Ollama (option), Strata (bêta, installé et lancé par Fabro).
+  async function enginesGroup() {
+    const l = await tryInv('engines:status', []);
+    const o = l.find((x) => x.id === 'ollama'), st = l.find((x) => x.id === 'strata');
+    const state = (x) => `<span class="dot ${x.running ? 'ok' : ''}"></span><span class="meta state">${x.running ? 'En marche' : x.installed ? 'Arrêté' : 'Pas installé'}</span>`;
+    let html = `<div class="list"><div class="li"><span><b>llama.cpp</b><small class="help">Intégré. Fait tourner les modèles Fabro et les fichiers GGUF.</small></span><span class="sp"></span><span class="dot ok"></span><span class="meta">Toujours là</span></div>`;
+    if (o) html += `<label class="li sw"><span><b>Ollama</b><small class="help">${o.installed ? 'Utilise le serveur Ollama et ses modèles, au lieu de relire leurs fichiers.' : 'Installe Ollama depuis ollama.com pour l\'utiliser ici.'}</small></span><span class="sp"></span>${state(o)}
+      <input type="checkbox" data-eng="ollama" ${o.on ? 'checked' : ''} ${o.installed || o.running ? '' : 'disabled'}><i class="tg"></i></label>`;
+    if (st) {
+      const pick = st.pick ? `${st.pick.family}|${st.pick.model}` : `${st.models[0].family}|${st.models[0].model}`;
+      html += `<div class="li col strata"><div class="row-h"><span><b>Strata</b> <span class="tag beta">bêta</span><small class="help">Très gros modèles MoE répartis entre carte graphique, RAM et SSD. Fabro l'installe et le lance lui-même. Projet open source (MIT) sans audit de sécurité externe.</small></span><span class="sp"></span>${state(st)}</div>
+        ${st.why ? `<div class="banner warn">${ic('warning')}<span>${C.esc(st.why)}</span></div>` : ''}
+        ${!st.installed ? `<div class="row-b"><button class="btn pri" data-x="strata-install">${ic('download')}Installer Strata</button><span class="meta" id="strata-log"></span></div>`
+          : `<div class="row-b"><select id="strata-pick">${st.models.map((m) => `<option value="${m.family}|${m.model}" ${pick === `${m.family}|${m.model}` ? 'selected' : ''}>${C.esc(m.name)} — ${C.esc(m.about)}</option>`).join('')}</select>
+            <button class="btn" data-x="strata-plan">Taille ?</button>${st.running ? `<button class="btn" data-x="strata-stop">Arrêter</button>` : `<button class="btn pri" data-x="strata-launch">${ic('play')}Télécharger et lancer</button>`}</div>
+            <p class="meta" id="strata-log">${st.running ? 'Les modèles Strata sont dans le menu des modèles (« Sur ton ordinateur »).' : ''}</p>`}</div>`;
+    }
+    return group('Moteurs', html + '</div>');
+  }
   P.model = (key) => {
     const m = C.preset(key), cfg = (get('modelCfg', {})[key]) || {};
     const v = (k, d) => (cfg[k] ?? d);
@@ -232,6 +251,7 @@ fabro.ai.stream(messages, (mot) => sortie.textContent += mot);</pre>`)
     }
     if (t.dataset.cbm === 'on') { const l = cbModels(); l[+t.dataset.i].on = t.checked; setPath('chatbar.models', l.map(({ key, on }) => ({ key, on }))); }
     if (t.dataset.ext) inv(t.dataset.ext + ':toggle', t.dataset.id, t.checked).catch(() => {});
+    if (t.dataset.eng) inv('engines:set', t.dataset.eng, t.checked).then(async () => { C.S.others = await inv('models:others', true).catch(() => C.S.others); page(); }).catch((err) => C.notice(err.message));
   });
   document.addEventListener('click', async (e) => {
     const t = e.target.closest('[data-tab],[data-more],[data-model],[data-cbm],[data-x],[data-look-t],[data-look-s],[data-ext-del]');
@@ -249,6 +269,20 @@ fabro.ai.stream(messages, (mot) => sortie.textContent += mot);</pre>`)
     const x = t.dataset.x;
     if (x === 'model-reset') { const c = { ...get('modelCfg', {}) }; delete c[t.dataset.key]; await set({ modelCfg: c }); return page(); }
     if (x === 'api-start' || x === 'api-stop') { try { await inv(x.replace('-', ':')); } catch (err) { C.notice('Serveur API : ' + err.message); } return page(); }
+    if (x === 'strata-install') {
+      const ok = await new Promise((res) => { const d = C.dialog(`<h3>Installer Strata (bêta) ?</h3><p>Fabro va télécharger Strata (environ 100 Mo) depuis son dépôt GitHub officiel. C'est un projet open source (MIT) qui n'a pas eu d'audit de sécurité externe. Les modèles, eux, font de 10 à 70 Go.</p><div class="row-b end"><button class="btn" data-no>Annuler</button><button class="btn pri" data-yes>Installer</button></div>`);
+        d.addEventListener('click', (e) => { if (e.target.closest('[data-yes]')) { d.remove(); res(true); } else if (e.target.closest('[data-no]') || e.target === d) { d.remove(); res(false); } }); });
+      if (!ok) return;
+      t.disabled = true; try { await inv('engines:install', 'strata'); C.notice('Strata est installé. Choisis un modèle.'); } catch (err) { C.notice('Strata : ' + err.message); } return page();
+    }
+    if (x === 'strata-plan' || x === 'strata-launch') {
+      const [family, model] = C.$('#strata-pick').value.split('|'); const log = C.$('#strata-log');
+      if (x === 'strata-plan') { log.textContent = 'Calcul…'; try { const p = await inv('engines:strataPlan', { family, model }); log.textContent = `${p.title} : ${String(p.gb).replace('.', ',')} Go à télécharger.${p.warnings.length ? ' ' + p.warnings.join(' ') : ''}`; } catch (err) { log.textContent = err.message; } return; }
+      t.disabled = true; log.textContent = 'Préparation… (le premier lancement télécharge le moteur et le modèle)';
+      try { await inv('engines:strataLaunch', { family, model }); C.S.others = await inv('models:others', true).catch(() => C.S.others); C.notice('Strata est lancé. Son modèle est dans le menu des modèles.'); } catch (err) { C.notice(err.message.slice(0, 300)); }
+      return page();
+    }
+    if (x === 'strata-stop') { await inv('engines:stop', 'strata').catch(() => {}); return page(); }
     if (x === 'task-new') return window.FabroTasks.editor(C, null, page);
     if (x === 'task-run') { const r = await inv('tasks:run', t.dataset.id).catch((err) => ({ message: err.message })); C.notice(r.message); return; }
     if (x === 'task-edit') { const l = await tryInv('tasks:list', []); return window.FabroTasks.editor(C, l.find((k) => k.id === t.dataset.id), page); }
@@ -293,4 +327,11 @@ document.addEventListener('click', (e) => {
   const tg = e.target.closest('.tg'); if (!tg || tg.closest('label')) return;
   const cb = tg.previousElementSibling; if (!cb || cb.type !== 'checkbox') return;
   cb.checked = !cb.checked; cb.dispatchEvent(new Event('change', { bubbles: true }));
+});
+
+// Strata progress lines while it installs or downloads.
+if (window.fabro && fabro.on) fabro.on('engines', (d) => {
+  const l = document.getElementById('strata-log'); if (!l || d.id !== 'strata') return;
+  if (d.line) l.textContent = d.line.slice(0, 200);
+  else if (d.step) l.textContent = d.step + (d.progress ? ` ${Math.round(d.progress * 100)} %` : '');
 });

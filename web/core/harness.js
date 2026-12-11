@@ -224,7 +224,7 @@ function tick() {
 const apiId = (p) => 'fabro-' + p.key;
 async function served() {
   const a = store.getSettings().api || {};
-  const others = (await app.otherModels().catch(() => [])).map((m) => ({ ...m, apiId: 'local-' + idOf(m.name) }));
+  const others = (await app.otherModels().catch(() => [])).filter((m) => !m.ext).map((m) => ({ ...m, apiId: 'local-' + idOf(m.name) }));
   return [...app.PRESETS.models.map((m) => ({ ...m, apiId: apiId(m) })), ...others].filter((m) => (a.models || {})[m.key] ?? (m.key !== 'lion' && !String(m.key).startsWith('x:')));
 }
 async function apiCfg() {
