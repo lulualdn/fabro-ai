@@ -139,7 +139,7 @@
     : x.state && x.state.status === 'installing' ? `<span class="meta state" id="sx-state">${C.esc(x.state.step || '')} ${Math.round((x.state.progress || 0) * 100)} %</span>`
     : `<span class="dot"></span><span class="meta state" id="sx-state">${x.installed ? 'Arrêté' : x.state && x.state.error ? 'Erreur' : 'Pas installé'}</span>`;
   P.agent = async () => { const sx = await tryInv('searx:status', {}); return head('Agent', 'Comment travaillent les modes Agent Basic et Agent Ultra.')
-    + group('Recherche web', `<div class="list"><div class="li"><span><b>SearXNG local</b><small class="help">Moteur de recherche privé, sur ton ordinateur. Fabro l'installe tout seul (Python embarqué, environ 500 Mo). En attendant, la recherche passe par DuckDuckGo.${sx.state && sx.state.error ? '<br>' + C.esc(sx.state.error) : ''}</small></span><span class="sp"></span>${sxState(sx)}
+    + group('Recherche web', `<div class="list"><div class="li"><span><b>SearXNG local</b><small class="help">Moteur de recherche privé, sur ton ordinateur. Fabro l'installe tout seul (Python embarqué, environ 250 Mo). En attendant, la recherche passe par DuckDuckGo.${sx.state && sx.state.error ? '<br>' + C.esc(sx.state.error) : ''}</small></span><span class="sp"></span>${sxState(sx)}
       <button class="btn" data-x="sx-go">${sx.port ? 'Relancer' : sx.installed ? 'Démarrer' : 'Installer'}</button></div>
       ${sw('search.autoInstall', get('search.autoInstall', true), 'Installer SearXNG automatiquement')}
       ${field('search.engine', get('search.engine', 'auto'), 'Moteur', { options: [['auto', 'Auto (SearXNG local, sinon DuckDuckGo)'], ['searxng', 'SearXNG'], ['duckduckgo', 'DuckDuckGo']] })}

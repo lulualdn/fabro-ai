@@ -138,13 +138,17 @@ function systemPrompt(preset, settings) {
   ].filter(Boolean).join('\n');
 }
 
-async function send({ convId, text, model = PRESETS.default, mode = 'chat', ephemeral = false, project = null, title = null, taskId = null }) {
+// Attached files (text already extracted by the UI) travel in front of the user's words, in every later turn too.
+const withFiles = (m) => (m.files && m.files.length ? m.files.map((f) => `<fichier nom="${String(f.name).replace(/"/g, '')}">\n${f.text}\n</fichier>`).join('\n\n') + '\n\n' : '') + m.content;
+async function send({ convId, text, model = PRESETS.default, mode = 'chat', ephemeral = false, project = null, title = null, taskId = null, files = [] }) {
   await init();
   await scanOthers();
   const settings = store.getSettings();
   const preset = withCfg(await presetOf(model), settings);
   let conv = convId ? (ephemeral ? null : (() => { try { return db.getConversation(convId); } catch { return null; } })()) : null;
-  if (!conv) conv = { id: convId || uid(), title: title || titleOf(text), taskId, created: Date.now(), messages: [], model: preset.key, project, ephemeral };
+  files = (files || []).filter((f) => f && f.text).slice(0, 8);
+  if (!text.trim() && files.length) text = files.length > 1 ? 'Lis ces fichiers et résume-les.' : 'Lis ce fichier et résume-le.';
+  if (!conv) conv = { id: convId || uid(), title: title || (files.length && text.length < 40 ? files[0].name : titleOf(text)), taskId, created: Date.now(), messages: [], model: preset.key, project, ephemeral };
   // Refused or not installed: nothing is saved, the UI puts the text back in the chat bar.
   const refusal = refusalFor(preset, text);
   if (refusal) return { convId: conv.id, refusal, kept: false };
@@ -153,10 +157,15 @@ async function send({ convId, text, model = PRESETS.default, mode = 'chat', ephe
   const local = await localFor(preset);
   if (!local && preset.untested) return { convId: conv.id, refusal: { message: 'Ce modèle n\'est plus sur ton ordinateur.' }, kept: false };
   if (!local) return { convId: conv.id, needsInstall: preset.key, kept: false };
-  conv.messages.push({ role: 'user', content: text, at: Date.now() });
+  // Files: at most half of the context window, shared between them.
+  const ctx = (settings.ctxByModel || {})[preset.key] || preset.ctx || 8192;
+  const room = Math.floor(ctx * 3.2 * 0.5 / Math.max(1, files.length));
+  const um = { role: 'user', content: text, at: Date.now() };
+  if (files.length) um.files = files.map((f) => ({ name: String(f.name).slice(0, 120), kind: f.kind || '', text: String(f.text).slice(0, room), cut: String(f.text).length > room }));
+  conv.messages.push(um);
   const reply = { role: 'assistant', content: '', model: preset.key, mode, at: Date.now() };
   conv.messages.push(reply);
-  generate(conv, reply, { preset, local, settings, mode, ephemeral, text });
+  generate(conv, reply, { preset, local, settings, mode, ephemeral, text: withFiles(um) });
   return { convId: conv.id, title: conv.title };
 }
 
@@ -166,6 +175,7 @@ const NEEDS_WEB = /\b(aujourd'hui|actualit[ée]s?|derni[eè]res? nouvelles|en ce
 function generate(conv, reply, { preset, local, settings, mode, ephemeral, text, state }) {
   const ac = new AbortController(); running.set(conv.id, ac);
   const emit = (d) => self.ui('chat', { convId: conv.id, ...d });
+  const ask = (conv.messages[conv.messages.length - 2] || {}).content || text; // the user's words, without attached files
   let lastSave = 0;
   const persist = (force) => { if (ephemeral) return; const t = Date.now(); if (force || t - lastSave > 1500) { lastSave = t; try { db.saveConversation(conv); } catch {} } };
   (async () => {
@@ -178,7 +188,7 @@ function generate(conv, reply, { preset, local, settings, mode, ephemeral, text,
       else { inst = await engine.ensure(local, { ctx, ...(preset.engineOpts || {}) }); engine.acquire(inst); }
       emit({ status: 'thinking' });
       if (mode === 'basic' || mode === 'ultra') {
-        const memo = !ephemeral && settings.memory !== false ? mem.promptBlock(text, 2000) : '';
+        const memo = !ephemeral && settings.memory !== false ? mem.promptBlock(ask, 2000) : '';
         const hz = require('./harness'); const mtools = await hz.mcpTools().catch(() => []);
         const st = await echo.run({ port: inst.port, preset, mode, request: text, memory: memo, tools: mtools, callTool: hz.mcpCall, history: conv.messages.slice(0, -2), state, signal: ac.signal, ctxTokens: ctx,
           emit: (d) => {
@@ -189,7 +199,7 @@ function generate(conv, reply, { preset, local, settings, mode, ephemeral, text,
         reply.content = st.answer || reply.content;
         reply.tokS = st.tokS || null;
         dbg.calls = st.debug;
-        if (!ephemeral && settings.memory !== false) { try { const n = await mem.learn(inst.port, text, ac.signal); if (n) emit({ learned: n }); } catch {} }
+        if (!ephemeral && settings.memory !== false) { try { const n = await mem.learn(inst.port, conv.messages[conv.messages.length - 2].content, ac.signal); if (n) emit({ learned: n }); } catch {} }
         emit({ status: 'done', tokS: reply.tokS, final: reply.content });
         if (mode === 'ultra') self.ui('notify', { title: 'Fabro a fini', body: conv.title, convId: conv.id });
       } else {
@@ -197,19 +207,19 @@ function generate(conv, reply, { preset, local, settings, mode, ephemeral, text,
         // message (skills, memory, search results) travels in a note in front of the latest user message.
         const core = systemPrompt(preset, settings) + (preset.userSystem ? '\n\n' + preset.userSystem : '');
         let sys = '';
-        { const sk = require('./harness').skillsFor(text); if (sk) { sys += '\n\n' + sk.text; dbg.skills = sk.names; } }
-        if (!ephemeral && settings.memory !== false) { const mb = mem.promptBlock(text, preset.size === 'tiny' ? 400 : 1200); if (mb) sys += '\n\n' + mb; }
-        if (NEEDS_WEB.test(text) && (preset.tools === '*' || (preset.tools || []).includes('web_search'))) {
+        { const sk = require('./harness').skillsFor(ask); if (sk) { sys += '\n\n' + sk.text; dbg.skills = sk.names; } }
+        if (!ephemeral && settings.memory !== false) { const mb = mem.promptBlock(ask, preset.size === 'tiny' ? 400 : 1200); if (mb) sys += '\n\n' + mb; }
+        if (NEEDS_WEB.test(ask) && (preset.tools === '*' || (preset.tools || []).includes('web_search'))) {
           emit({ status: 'searching' });
           try {
-            const r = await webtools.search(text.slice(0, 200), { count: 6 });
+            const r = await webtools.search(ask.slice(0, 200), { count: 6 });
             reply.sources = r.results.slice(0, 6).map((x) => ({ title: x.title, url: x.url }));
             sys += `\n\nRésultats d'une recherche web (${new Date().toLocaleDateString('fr-FR')}). Appuie-toi dessus et cite-les avec [n] :\n` + r.results.slice(0, 6).map((x, i) => `[${i + 1}] ${x.title} — ${x.url}\n${x.snippet}`).join('\n');
-            dbg.search = { query: text.slice(0, 200), engine: r.engine, n: r.results.length };
+            dbg.search = { query: ask.slice(0, 200), engine: r.engine, n: r.results.length };
           } catch (e) { dbg.search = { error: e.message }; }
           emit({ status: 'thinking' });
         }
-        let past = conv.messages.slice(0, -1).map((m) => ({ role: m.role, content: m.content }));
+        let past = conv.messages.slice(0, -1).map((m) => ({ role: m.role, content: withFiles(m) }));
         // Rolling summary: past 70 % of the context, the oldest messages are replaced by a summary (kept in conv.summary).
         const est = (l) => Math.round((core.length + sys.length + l.reduce((n, m) => n + m.content.length, 0)) / 3.2);
         if (conv.summary && conv.summary.upTo > 0) past = [{ role: 'user', content: '(Résumé de la conversation plus haut)\n' + conv.summary.text }, { role: 'assistant', content: 'Compris.' }, ...past.slice(conv.summary.upTo)];
@@ -221,7 +231,7 @@ function generate(conv, reply, { preset, local, settings, mode, ephemeral, text,
             { role: 'system', content: 'Résume cette conversation en gardant les faits, décisions, chiffres et demandes en cours. 15 lignes au plus.' },
             { role: 'user', content: (conv.summary ? 'Résumé précédent :\n' + conv.summary.text + '\n\nSuite :\n' : '') + old }] });
           conv.summary = { upTo: cut, text: r.text.trim(), at: Date.now() };
-          past = [{ role: 'user', content: '(Résumé de la conversation plus haut)\n' + conv.summary.text }, { role: 'assistant', content: 'Compris.' }, ...conv.messages.slice(cut, -1).map((m) => ({ role: m.role, content: m.content }))];
+          past = [{ role: 'user', content: '(Résumé de la conversation plus haut)\n' + conv.summary.text }, { role: 'assistant', content: 'Compris.' }, ...conv.messages.slice(cut, -1).map((m) => ({ role: m.role, content: withFiles(m) }))];
           dbg.summary = conv.summary.text;
           emit({ status: 'thinking' });
         }

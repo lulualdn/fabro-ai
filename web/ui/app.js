@@ -68,8 +68,8 @@
     const p = preset(S.model);
     const busy = !demo && S.streaming && S.conv && S.streaming === S.conv.id;
     const sh = c.show;
-    return `<div class="composer" style="--cb-r:${c.radius}px"><textarea ${demo ? 'disabled' : 'id="input"'} rows="${rows}" placeholder="${esc(c.placeholder || placeholder)}"></textarea>
-      <div class="cbar">${sh.plus ? `<button class="ib" title="Joindre (bientôt)" disabled>${icon('plus')}</button>` : ''}
+    return `<div class="composer" style="--cb-r:${c.radius}px">${demo ? '' : filesHtml()}<textarea ${demo ? 'disabled' : 'id="input"'} rows="${rows}" placeholder="${esc(c.placeholder || placeholder)}"></textarea>
+      <div class="cbar">${sh.plus ? `<button class="ib" ${demo ? 'disabled' : 'data-act="attach"'} title="Joindre un fichier (PDF, Word, Excel, texte…)">${icon('plus')}</button>` : ''}
       ${sh.mode ? `<button class="chip" data-act="mode-menu">${{ chat: 'Chat', basic: 'Agent Basic', ultra: 'Agent Ultra' }[S.mode]}${icon('down')}</button>` : ''}
       ${sh.eph ? `<button class="chip ${S.ephemeral ? 'on' : ''}" data-act="eph" title="Éphémère">${icon('eye-off') || icon('lock')}</button>` : ''}
       <span class="sp"></span>${sh.tokens ? '<span class="tokc">0 / ' + Math.round((p.ctx || 8192) / 1024) + 'k</span>' : ''}
@@ -77,6 +77,22 @@
       ${sh.mic ? `<button class="ib" title="Dicter (bientôt)" disabled>${icon('mic')}</button>` : ''}
       <button class="send ${busy ? '' : 'off'}" ${demo ? '' : 'id="send"'} data-act="${busy ? 'stop' : 'send'}" title="${busy ? 'Arrêter' : 'Envoyer'}">${icon(busy ? 'stop' : 'up')}</button></div></div>`;
   }
+  // Attached files, shown as chips above the text until the message is sent.
+  S.files = [];
+  function filesHtml() {
+    if (!S.files.length) return '';
+    return `<div class="files">${S.files.map((f, i) => `<span class="fchip ${f.busy ? 'busy' : ''}">${icon('file') || icon('doc')}<span>${esc(f.name)}</span><small>${f.busy ? 'lecture…' : Math.max(1, Math.round(f.text.length / 1000)) + 'k car.'}</small>${f.busy ? '' : `<button class="x" data-act="unattach" data-i="${i}" title="Retirer">×</button>`}</span>`).join('')}</div>`;
+  }
+  function paintFiles() { const c = $('.composer'); if (!c) return; const old = c.querySelector('.files'); const h = filesHtml(); if (old) old.outerHTML = h || ''; else if (h) c.insertAdjacentHTML('afterbegin', h); const b = $('#send'); if (b && b.dataset.act === 'send') b.classList.toggle('off', !(($('#input') || {}).value || '').trim() && !S.files.some((f) => !f.busy)); }
+  async function addFiles(list) {
+    for (const file of list) {
+      const entry = { name: file.name, text: '', busy: true }; S.files.push(entry); paintFiles();
+      try { const r = await window.FabroAttach.read(file); Object.assign(entry, r, { busy: false }); }
+      catch (e) { S.files.splice(S.files.indexOf(entry), 1); notice(e.message || String(e)); }
+      paintFiles();
+    }
+  }
+  window.FabroAddFiles = addFiles;
   window.FabroChatbar = { preview: (c) => composer(2, 'Demande ce que tu veux…', { ...CBD, ...c, show: { ...CBD.show, ...(c.show || {}) } }, true) };
 
   function stModel() {
@@ -131,7 +147,7 @@
   }
   const pulse = (st) => { pulseState = st; if (window.FabroPulse) window.FabroPulse.set(st); };
   function msgHtml(m, i) {
-    if (m.role === 'user') return `<div class="msg user"><div class="b">${esc(m.content).replace(/\n/g, '<br>')}</div></div>`;
+    if (m.role === 'user') return `<div class="msg user">${m.files && m.files.length ? `<div class="files">${m.files.map((f) => `<span class="fchip">${icon('file') || icon('doc')}<span>${esc(f.name)}</span></span>`).join('')}</div>` : ''}<div class="b">${esc(m.content).replace(/\n/g, '<br>')}</div></div>`;
     const p = preset(m.model || S.model);
     return `<div class="msg" data-i="${i}"><div class="by">${mico(p.key)}${esc(p.name)}<small>${m.tokS ? m.tokS + ' tok/s' : ''}</small></div>
       ${m.agent ? agentBlock(m) : ''}<div class="md">${md(m.content)}${m.error ? `<p class="err">${esc(errText(m.error))}</p>` : ''}${m.stopped ? '<p style="color:var(--faint);font-size:var(--fs-sm)">Arrêté.</p>' : ''}</div>
@@ -186,8 +202,17 @@
 
   function hookComposer() {
     const ta = $('#input'); if (!ta) return;
-    const grow = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, cbs().maxRows * 22) + 'px'; const b = $('#send'); if (b && b.dataset.act === 'send') b.classList.toggle('off', !ta.value.trim()); };
+    const grow = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, cbs().maxRows * 22) + 'px'; const b = $('#send'); if (b && b.dataset.act === 'send') b.classList.toggle('off', !ta.value.trim() && !S.files.some((f) => !f.busy)); };
     ta.addEventListener('input', grow);
+    // Drag and drop files anywhere on the chat bar, or paste them.
+    const box = ta.closest('.composer');
+    if (box && !box.dataset.dnd) {
+      box.dataset.dnd = '1';
+      box.addEventListener('dragover', (e) => { if ([...(e.dataTransfer.types || [])].includes('Files')) { e.preventDefault(); box.classList.add('drop'); } });
+      box.addEventListener('dragleave', () => box.classList.remove('drop'));
+      box.addEventListener('drop', (e) => { box.classList.remove('drop'); if (e.dataTransfer.files.length) { e.preventDefault(); addFiles([...e.dataTransfer.files]); } });
+      ta.addEventListener('paste', (e) => { const fl = [...(e.clipboardData.files || [])]; if (fl.length) { e.preventDefault(); addFiles(fl); } });
+    }
     ta.addEventListener('keydown', (e) => { if (e.key !== 'Enter' || e.isComposing) return; const nl = cbs().enter === 'newline'; if (nl ? (e.ctrlKey || e.metaKey) : !e.shiftKey) { e.preventDefault(); sendMsg(); } });
     setTimeout(() => ta.focus(), 0);
   }
@@ -196,18 +221,21 @@
   async function sendMsg(textIn) {
     const ta = $('#input');
     const text = (textIn || (ta && ta.value) || '').trim();
-    if (!text || (S.streaming && S.conv && S.streaming === S.conv.id)) return;
+    if (S.files.some((f) => f.busy)) { notice('Patiente, je lis encore le fichier.'); return; }
+    const files = textIn ? [] : S.files.map(({ name, kind, text: t }) => ({ name, kind, text: t }));
+    if ((!text && !files.length) || (S.streaming && S.conv && S.streaming === S.conv.id)) return;
     const isNew = S.view !== 'chat' || !S.conv;
     if (isNew) S.conv = { id: null, title: text.slice(0, 48), messages: [], ephemeral: S.ephemeral, model: S.model };
-    S.conv.messages.push({ role: 'user', content: text });
+    S.conv.messages.push({ role: 'user', content: text, files: files.map((f) => ({ name: f.name, kind: f.kind })) });
     if (ta) ta.value = '';
-    const r = await fabro.invoke('chat:send', { convId: S.conv.id, text, model: S.model, mode: S.mode, ephemeral: S.conv.ephemeral });
+    const held = S.files; S.files = [];
+    const r = await fabro.invoke('chat:send', { convId: S.conv.id, text, model: S.model, mode: S.mode, ephemeral: S.conv.ephemeral, files });
     S.conv.id = r.convId; if (r.title) S.conv.title = r.title;
     S.view = 'chat';
     if (r.kept === false) {
       S.conv.messages.pop();
       if (!S.conv.messages.length) { S.view = 'home'; S.conv = null; }
-      render(); const t2 = $('#input'); if (t2) { t2.value = text; t2.dispatchEvent(new Event('input')); }
+      S.files = held; render(); const t2 = $('#input'); if (t2) { t2.value = text; t2.dispatchEvent(new Event('input')); }
       if (r.refusal) notice(r.refusal.message, r.refusal.suggest ? { label: `Passer à ${preset(r.refusal.suggest).name}`, run: () => { S.model = r.refusal.suggest; save(); renderView(); sendMsg(text); } } : null);
       else installCard(r.needsInstall);
       return;
@@ -557,6 +585,8 @@
     if (a === 'mem-add') { const tx = $('#mem-text').value.trim(); if (!tx) return; await fabro.invoke('mem:add', tx, $('#mem-cat').value); return renderView(); }
     if (a === 'mem-del') { await fabro.invoke('mem:delete', t.dataset.id); return renderView(); }
     if (a === 'mem-edit') { const tx = prompt('Modifier', t.dataset.text); if (tx != null && tx.trim()) { await fabro.invoke('mem:update', t.dataset.id, { text: tx.trim() }); renderView(); } return; }
+    if (a === 'attach') { window.FabroAttach.pick().then(addFiles); return; }
+    if (a === 'unattach') { S.files.splice(+t.dataset.i, 1); paintFiles(); return; }
     if (a === 'rule') { const i = +t.dataset.i, keep = t.dataset.keep === '1', m = S.conv.messages[i]; fabro.invoke('rules:answer', S.conv.id, i, keep).catch(() => {}); m.rule.answered = keep ? 'kept' : 'refused'; render(); notice(keep ? 'Retenu dans Mon Fabro › Préférences.' : 'D\'accord, je ne le proposerai plus.'); return; }
     if (a === 'copy') { const m = S.conv.messages[+t.dataset.i]; navigator.clipboard.writeText(m.content); notice('Copié.'); }
   });

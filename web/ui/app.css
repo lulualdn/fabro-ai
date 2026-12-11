@@ -416,3 +416,14 @@ pre.dbg { white-space: pre-wrap; font-size: 12px; background: var(--surface-2, #
   .rule-prop { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-md, 10px); font-size: var(--fs-sm); color: var(--text-2); }
   .rule-prop svg { width: 14px; height: 14px; flex: none; }
   .rule-prop .sp { flex: 1; }
+  .composer .files, .msg.user .files { display: flex; flex-wrap: wrap; gap: 6px; }
+  .composer .files { padding: 2px 0 8px; }
+  .msg.user .files { justify-content: flex-end; margin-bottom: 6px; }
+  .fchip { display: inline-flex; align-items: center; gap: 6px; max-width: 260px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface, transparent); font-size: var(--fs-sm); }
+  .fchip svg { width: 14px; height: 14px; flex: none; color: var(--text-2); }
+  .fchip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fchip small { color: var(--faint); white-space: nowrap; }
+  .fchip.busy { opacity: .6; }
+  .fchip .x { border: 0; background: none; color: var(--faint); cursor: pointer; font-size: 15px; line-height: 1; padding: 0 2px; }
+  .composer.drop { outline: 2px dashed var(--accent); outline-offset: 2px; }
+  .msg.user:has(.files) { flex-direction: column; align-items: flex-end; }
