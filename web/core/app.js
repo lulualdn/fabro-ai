@@ -188,7 +188,8 @@ function generate(conv, reply, { preset, local, settings, mode, ephemeral, text,
       else { inst = await engine.ensure(local, { ctx, ...(preset.engineOpts || {}) }); engine.acquire(inst); }
       emit({ status: 'thinking' });
       if (mode === 'basic' || mode === 'ultra') {
-        const memo = !ephemeral && settings.memory !== false ? mem.promptBlock(ask, 2000) : '';
+        const pbA = conv.project ? require('./projects').promptBlock(conv.project) : '';
+        const memo = [pbA, !ephemeral && settings.memory !== false ? mem.promptBlock(ask, 2000) : ''].filter(Boolean).join('\n\n');
         const hz = require('./harness'); const mtools = await hz.mcpTools().catch(() => []);
         const st = await echo.run({ port: inst.port, preset, mode, request: text, memory: memo, tools: mtools, callTool: hz.mcpCall, history: conv.messages.slice(0, -2), state, signal: ac.signal, ctxTokens: ctx,
           emit: (d) => {
@@ -205,7 +206,8 @@ function generate(conv, reply, { preset, local, settings, mode, ephemeral, text,
       } else {
         // Cache-stable prompt (freeze.js): the core stays the same for the whole chat; what depends on this
         // message (skills, memory, search results) travels in a note in front of the latest user message.
-        const core = systemPrompt(preset, settings) + (preset.userSystem ? '\n\n' + preset.userSystem : '');
+        const pb = conv.project ? require('./projects').promptBlock(conv.project) : '';
+        const core = systemPrompt(preset, settings) + (preset.userSystem ? '\n\n' + preset.userSystem : '') + (pb ? '\n\n' + pb : '');
         let sys = '';
         { const sk = require('./harness').skillsFor(ask); if (sk) { sys += '\n\n' + sk.text; dbg.skills = sk.names; } }
         if (!ephemeral && settings.memory !== false) { const mb = mem.promptBlock(ask, preset.size === 'tiny' ? 400 : 1200); if (mb) sys += '\n\n' + mb; }
@@ -255,11 +257,12 @@ function generate(conv, reply, { preset, local, settings, mode, ephemeral, text,
     } finally {
       dbg.tokS = reply.tokS; dbg.secs = Math.round((Date.now() - dbg.at) / 1000); reply.debug = dbg;
       emit({ debug: dbg });
-      if (inst && !inst.ext) engine.release(inst);
       running.delete(conv.id);
       persist(true);
       for (const f of doneHooks.get(conv.id) || []) try { f(reply); } catch {}
       doneHooks.delete(conv.id);
+      if (inst && conv.project && !reply.error && !reply.stopped) await require('./projects').afterChat(conv, inst.port).catch(() => {});
+      if (inst && !inst.ext) engine.release(inst);
     }
   })();
 }
@@ -333,5 +336,16 @@ H('settings:set', async (p) => { await init(); return store.setSettings(p); });
 H('home:phrase', async (name) => { await init(); return phrase.get({ name, convs: db.listConversations(), projects: db.listProjects(), presets: PRESETS, localFor, engine }); });
 H('specs', () => system.getSpecs());
 
+// Runs fn(port) with the default model loaded (project summary on demand…).
+async function withEngine(fn) {
+  const settings = store.getSettings();
+  const preset = withCfg(await presetOf(settings.model || PRESETS.default), settings); const local = await localFor(preset);
+  if (!local) throw new Error(`${preset.name} n'est pas installé.`);
+  if (local.ext) return fn(await require('./engines-ext').endpoint(local.ext));
+  const inst = await engine.ensure(local, { ctx: (settings.ctxByModel || {})[preset.key] || preset.ctx, ...(preset.engineOpts || {}) });
+  engine.acquire(inst);
+  try { return await fn(inst.port); } finally { engine.release(inst); }
+}
+require('./projects').init({ init, withEngine });
 require('./harness').init({ send, presetOf, withCfg, localFor, PRESETS, onDone, otherModels: async () => { await scanOthers(); return otherModels(); } });
 module.exports = { send, fabroModels, PRESETS };

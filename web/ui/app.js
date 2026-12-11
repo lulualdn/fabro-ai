@@ -56,7 +56,7 @@
     if (S.view === 'chat') return chat(el);
     if (S.view === 'settings') return settings(el);
     if (S.view === 'chats' || S.view === 'search') return chatsView(el);
-    if (S.view === 'projects') return simple(el, 'Projets', S.projects.length ? S.projects.map((p) => `<div class="li"><span>${esc(p.name)}</span><span class="sp"></span><span style="color:var(--muted)">${p.chats} chats</span></div>`).join('') : '<p class="lead">Pas encore de projet. Les projets regroupent des chats et des fichiers.</p>');
+    if (S.view === 'projects') return window.FabroProjects.view(el, projCtx());
     if (S.view === 'artifacts') return window.FabroArtifacts.view(el, { S, esc, icon, dialog, renderView, notice });
     if (S.view === 'mods') return modsView(el);
   }
@@ -123,6 +123,7 @@
     const quick = [['basic', 'search', 'Recherche approfondie', 'Agent Basic lit les pages et cite ses sources.'], ['ultra', 'sparkle', 'Rapport complet', 'Agent Ultra travaille jusqu\'à 30 min, tu peux fermer.'], ['chat', 'doc', 'Résumer un fichier', 'Glisse un PDF, un Word ou un tableur.'], ['task', 'clock', 'Tâche automatique', 'Une demande que Fabro refait seul chaque jour.']];
     el.innerHTML = `<div class="content"><div class="col start">
       <div class="who rise">${mico(p.key, 'xl')}<div><h1 id="phrase">&nbsp;</h1><p id="phrase-sub">${esc(p.name)} · sur ton ordinateur</p></div></div>
+      ${S.project ? (() => { const pj = S.projects.find((x) => x.id === S.project); return pj ? `<div class="pj-tag rise">${icon('folder')}<span>Nouveau chat dans <b>${esc(pj.name)}</b></span><button class="x" data-act="pj-clear" title="Hors projet">×</button></div>` : ''; })() : ''}
       <div class="rise" style="--d:1">${composer(3, 'Demande ce que tu veux…')}</div>
       <div class="status-row rise" style="--d:2"><span class="stc" id="st-model">${stModel()}</span>
         <span class="stc">${icon('cpu')}${esc((S.specs && S.specs.accel) || 'CPU')}</span><span class="stc" id="st-tasks">${icon('clock')}<span>—</span></span><span class="stc" id="st-mem">${icon('brain')}<span>—</span></span></div>
@@ -243,11 +244,11 @@
     const files = textIn ? [] : S.files.map(({ name, kind, text: t }) => ({ name, kind, text: t }));
     if ((!text && !files.length) || (S.streaming && S.conv && S.streaming === S.conv.id)) return;
     const isNew = S.view !== 'chat' || !S.conv;
-    if (isNew) S.conv = { id: null, title: text.slice(0, 48), messages: [], ephemeral: S.ephemeral, model: S.model };
+    if (isNew) S.conv = { id: null, title: text.slice(0, 48), messages: [], ephemeral: S.ephemeral, model: S.model, project: S.ephemeral ? null : S.project || null };
     S.conv.messages.push({ role: 'user', content: text, files: files.map((f) => ({ name: f.name, kind: f.kind })) });
     if (ta) ta.value = '';
     const held = S.files; S.files = [];
-    const r = await fabro.invoke('chat:send', { convId: S.conv.id, text, model: S.model, mode: S.mode, ephemeral: S.conv.ephemeral, files });
+    const r = await fabro.invoke('chat:send', { convId: S.conv.id, text, model: S.model, mode: S.mode, ephemeral: S.conv.ephemeral, files, project: S.conv.project || null });
     S.conv.id = r.convId; if (r.title) S.conv.title = r.title;
     S.view = 'chat';
     if (r.kept === false) {
@@ -546,10 +547,12 @@
 
   // ── Navigation & events ───────────────────────────────────────────────────
   function go(v) { if (v === 'artifacts' && window.FabroArtifacts) window.FabroArtifacts.close(); S.view = v; if (v !== 'chat') S.conv = null; render(); }
-  async function openConv(id) { try { S.conv = await fabro.invoke('conv:get', id); S.view = 'chat'; render(); } catch (e) { notice(e.message); } }
+  async function openConv(id) { try { S.conv = await fabro.invoke('conv:get', id); S.project = S.conv.project || null; S.view = 'chat'; render(); } catch (e) { notice(e.message); } }
   async function refreshConvs() { S.convs = await fabro.invoke('conv:list'); const side = $('.side'); if (side && S.sb !== 'hidden') side.innerHTML = side_(); }
   const side_ = side;
-  function newChat() { S.conv = null; S.view = 'home'; S.ephemeral = false; render(); }
+  function newChat(keepProject) { if (!keepProject) S.project = null; S.conv = null; S.view = 'home'; S.ephemeral = false; render(); }
+  async function refreshProjects() { S.projects = await fabro.invoke('projects:list').catch(() => S.projects); }
+  const projCtx = () => ({ S, esc, icon, dialog, notice, pop, renderView, newChat, refreshProjects });
   function setSb(v) { S.sb = v; save(); render(); }
 
   document.addEventListener('click', async (e) => {
@@ -562,7 +565,7 @@
       fabro.tauri.core.invoke(ext ? 'open_external' : 'browse_open', { url: link.href, title: link.textContent.trim().slice(0, 80) || undefined }).catch((err) => notice('Lien : ' + err));
       return;
     }
-    const t = e.target.closest('[data-act],[data-go],[data-conv],[data-idea],[data-quick],[data-tab],[data-install],[data-hfi],[data-use],[data-set],[data-theme-t],[data-theme-s]');
+    const t = e.target.closest('[data-act],[data-go],[data-conv],[data-idea],[data-quick],[data-tab],[data-install],[data-hfi],[data-use],[data-set],[data-theme-t],[data-theme-s],[data-pj],[data-pj-open]');
     if (!t) return;
     const a = t.dataset.act;
     if (a === 'hf') {
@@ -603,6 +606,8 @@
     if (a === 'mem-add') { const tx = $('#mem-text').value.trim(); if (!tx) return; await fabro.invoke('mem:add', tx, $('#mem-cat').value); return renderView(); }
     if (a === 'mem-del') { await fabro.invoke('mem:delete', t.dataset.id); return renderView(); }
     if (a === 'mem-edit') { const tx = prompt('Modifier', t.dataset.text); if (tx != null && tx.trim()) { await fabro.invoke('mem:update', t.dataset.id, { text: tx.trim() }); renderView(); } return; }
+    if (t.dataset.pj || t.dataset.pjOpen) { window.FabroProjects.click(t, projCtx()); return; }
+    if (a === 'pj-clear') { S.project = null; renderView(); return; }
     if (a === 'dictate') { dictate(t); return; }
     if (a === 'attach') { window.FabroAttach.pick().then(addFiles); return; }
     if (a === 'unattach') { S.files.splice(+t.dataset.i, 1); paintFiles(); return; }
@@ -611,10 +616,23 @@
   });
   document.addEventListener('change', (e) => { const k = e.target.dataset.set; if (!k) return; S.settings[k] = e.target.checked; fabro.invoke('settings:set', { [k]: e.target.checked }); applyTheme(); });
   function convMenu(btn, id) {
-    const p = pop(btn, `<button class="mi" data-c="rename">${icon('edit')}Renommer</button><button class="mi" data-c="export">${icon('download')}Exporter (HTML + JSON)</button><button class="mi" data-c="delete">${icon('trash')}Supprimer</button>`, 'down');
+    const p = pop(btn, `<button class="mi" data-c="rename">${icon('edit')}Renommer</button><button class="mi" data-c="move">${icon('folder')}Ranger dans un projet</button><button class="mi" data-c="export">${icon('download')}Exporter (HTML + JSON)</button><button class="mi" data-c="delete">${icon('trash')}Supprimer</button>`, 'down');
     p.onclick = async (e) => {
       const b = e.target.closest('[data-c]'); if (!b) return; p.remove();
       if (b.dataset.c === 'export') { try { const r = await fabro.invoke('conv:export', id, true); notice(`Exporté (anonymisé) dans ${r.dir}`); } catch (err) { notice('Export impossible : ' + err.message); } return; }
+      if (b.dataset.c === 'move') {
+        await refreshProjects();
+        const cur = (S.convs.find((x) => x.id === id) || {}).project || null;
+        const q = pop(btn, `${S.projects.map((x) => `<button class="mi" data-p="${x.id}">${icon(x.id === cur ? 'check' : 'folder')}${esc(x.name)}</button>`).join('')}${cur ? `<button class="mi" data-p="">${icon('close') || ''}Sortir du projet</button>` : ''}<button class="mi" data-p="new">${icon('plus')}Nouveau projet…</button>`, 'down');
+        q.onclick = async (ev) => {
+          const o = ev.target.closest('[data-p]'); if (!o) return; q.remove();
+          let pid = o.dataset.p;
+          if (pid === 'new') { const n = prompt('Nom du projet'); if (!n || !n.trim()) return; pid = (await fabro.invoke('projects:create', n.trim())).id; }
+          await fabro.invoke('conv:move', id, pid || null); if (S.conv && S.conv.id === id) { S.conv.project = pid || null; S.project = pid || null; }
+          await refreshProjects(); refreshConvs(); notice(pid ? 'Rangé dans le projet.' : 'Sorti du projet.');
+        };
+        return;
+      }
       if (b.dataset.c === 'delete') { await fabro.invoke('conv:delete', id); if (S.conv && S.conv.id === id) newChat(); refreshConvs(); }
       else { const c = S.convs.find((x) => x.id === id); const t = prompt('Nouveau nom', c ? c.title : ''); if (t) { await fabro.invoke('conv:rename', id, t.trim()); if (S.conv && S.conv.id === id) S.conv.title = t.trim(); render(); refreshConvs(); } }
     };

@@ -431,3 +431,14 @@ pre.dbg { white-space: pre-wrap; font-size: 12px; background: var(--surface-2, #
   .ib.mic.busy { opacity: .6; animation: fb-blink 1s steps(2) infinite; }
   @keyframes fb-blink { 50% { opacity: .3; } }
   @media (prefers-reduced-motion: reduce) { .ib.mic.busy { animation: none; } }
+  .pj-row { width: 100%; text-align: left; border: 0; background: none; cursor: pointer; font: inherit; color: inherit; }
+  .pj-row:hover { background: var(--hover); }
+  .pj-row svg, .row-h > svg { width: 16px; height: 16px; color: var(--text-2); }
+  .pj-name { font-family: inherit; font-size: 20px; font-weight: 600; line-height: 1.3; border: 1px solid transparent; background: none; color: inherit; padding: 2px 6px; border-radius: 6px; min-width: 0; flex: 1; }
+  .pj-name:hover, .pj-name:focus { border-color: var(--line); outline: none; }
+  #pj-instr { width: 100%; box-sizing: border-box; resize: vertical; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface, transparent); color: inherit; }
+  .pj-sum { font-size: var(--fs-sm); line-height: 1.55; color: var(--text-2); padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; }
+  .pj-tag { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--text-2); margin-bottom: 8px; }
+  .pj-tag svg { width: 14px; height: 14px; }
+  .pj-tag .x { border: 0; background: none; color: var(--faint); cursor: pointer; font-size: 15px; }
+  .content .row-h { display: flex; align-items: center; gap: 10px; }
