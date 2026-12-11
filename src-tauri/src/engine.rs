@@ -332,7 +332,7 @@ fn wait_ready(key: &str, timeout: Duration) -> Result<Value, (String, String)> {
             let code = if has("out of memory|failed to allocate|cudaMalloc|ErrorOutOfDeviceMemory|unable to allocate|insufficient memory") { "OUT_OF_MEMORY" }
                 else if has("unknown model architecture") { "ARCH" }
                 else if has("failed to (load|read) model|invalid magic") { "MODEL_FILE" }
-                else if has("invalid argument|unknown argument|error: unrecognized") { "BAD_ARGS" }
+                else if has("invalid argument|unknown argument|error: unrecognized|error while handling argument") { "BAD_ARGS" }
                 else { "START_FAILED" };
             return Err((code.into(), if tail.is_empty() { "Engine exited".into() } else { tail }));
         }

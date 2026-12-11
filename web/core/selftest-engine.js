@@ -11,7 +11,7 @@ self.ipc.handle('selftest:engine', async () => {
   const paths = require('./paths');
   await engine.init(() => {});
   let meta = null;
-  await t('engine install', async () => { const t0 = Date.now(); meta = await engine.install(); ok('engine install', meta && meta.tag, `${meta.tag} ${meta.build} en ${Math.round((Date.now() - t0) / 1000)} s`); });
+  await t('engine install', async () => { const t0 = Date.now(); meta = (await engine.readMeta()) || await engine.install(); ok('engine install', meta && meta.tag, `${meta.tag} ${meta.build} en ${Math.round((Date.now() - t0) / 1000)} s`); });
   if (!meta) return res;
   const file = path.join(paths.sharedDir(), 'models', 'selftest', 'SmolLM2-135M-Instruct-Q4_K_M.gguf');
   await t('download (reprenable)', async () => {
