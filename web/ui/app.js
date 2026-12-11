@@ -5,7 +5,7 @@
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const icon = (n) => { const d = ICON_DATA[n]; return d ? `<svg class="i" viewBox="${d[0]}">${d[1]}</svg>` : ''; };
-  const mico = (k, cls = '') => `<span class="mico ${cls}"><img src="ui/models/${k}.png" alt=""></span>`;
+  const mico = (k, cls = '') => String(k).startsWith('x:') ? `<span class="mico gen ${cls}">${icon('cpu')}</span>` : `<span class="mico ${cls}"><img src="ui/models/${k}.png" alt=""></span>`;
   const win = window.__TAURI__ && window.__TAURI__.window ? window.__TAURI__.window.getCurrentWindow() : null;
 
   const S = {
@@ -14,7 +14,7 @@
     model: localStorage.getItem('fabro.model') || 'chat', mode: 'chat', ephemeral: false, streaming: null, dl: {},
   };
   const save = () => { localStorage.setItem('fabro.sb', S.sb); localStorage.setItem('fabro.model', S.model); };
-  const preset = (k) => S.presets.models.find((m) => m.key === k) || S.presets.models[1];
+  const preset = (k) => S.presets.models.find((m) => m.key === k) || (S.others || []).find((m) => m.key === k) || S.presets.models[1];
 
   // ── Window chrome ─────────────────────────────────────────────────────────
   const WCTL = `<span data-w="min" title="Réduire"><svg viewBox="0 0 10 10"><path d="M0 5h10"/></svg></span><span data-w="max" title="Agrandir"><svg viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9"/></svg></span><span data-w="close" title="Fermer"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0 0 10"/></svg></span>`;
@@ -196,7 +196,11 @@
     $$(`[data-prog="${key}"]`).forEach((e) => { e.textContent = `${pct} %`; });
     const card = $('#install-' + key); if (card) $('.txt', card).textContent = `Téléchargement de ${preset(key).name}… ${pct} %`;
   });
-  async function loadModels() { S.models = await fabro.invoke('models:fabro'); }
+  async function loadModels() {
+    S.models = await fabro.invoke('models:fabro');
+    S.others = await fabro.invoke('models:others').catch(() => []);
+    if (String(S.model).startsWith('x:') && !S.others.find((m) => m.key === S.model)) { S.model = S.presets.default; save(); }
+  }
   function heavyDialog(p) {
     return new Promise(async (resolve) => {
       const disk = await fabro.invoke('models:disk').catch(() => null);
@@ -238,7 +242,10 @@
     return `<h3>Mes modèles</h3><p class="lead">Testés avec Fabro et réglés pour ton ordinateur.</p><div class="cards">${cards}</div>
       <div class="group"><h5>Fenêtre de contexte — ${esc(p.name)}</h5><div class="slider" id="ctx" data-key="${p.key}" data-native="${p.nativeCtx}" data-reco="${p.ctx}"></div></div>
       <div class="group"><h5>Non testés</h5><div class="banner warn">${icon('warning')}<span>Pas testés avec Fabro. On ne garantit pas leur comportement (outils, langue, longueur).</span></div>
-      <div class="list"><div class="li"><span>Chercher un modèle sur Hugging Face…</span><span class="sp"></span><span style="color:var(--faint);font-size:var(--fs-xs)">bientôt</span></div></div></div>`;
+      <div class="list">${(S.others || []).map((m) => `<div class="li">${mico(m.key, 'sm')}<span>${esc(m.name)}</span><span class="sp"></span><span class="meta">${esc(m.source)} · ${String(m.sizeGB).replace('.', ',')} Go</span>${m.key === S.model ? '<span class="tag">utilisé</span>' : `<button class="btn" data-use="${esc(m.key)}">Utiliser</button>`}</div>`).join('')
+        || '<div class="li"><span class="meta">Aucun modèle Ollama ou LM Studio trouvé sur cet ordinateur.</span></div>'}
+        <div class="li"><span>Chercher à nouveau dans Ollama et LM Studio</span><span class="sp"></span><button class="btn" data-act="rescan">${icon('refresh')}Chercher</button></div>
+        <div class="li"><span>Chercher un modèle sur Hugging Face…</span><span class="sp"></span><span class="meta">bientôt</span></div></div></div>`;
   }
   // Context slider: log scale 4k → 1M. Beyond native: greyed. Beyond VRAM: hatched + warning.
   function hookSlider() {
@@ -296,12 +303,15 @@
     $('.win').appendChild(p);
     const r = anchor.getBoundingClientRect(), w = p.offsetWidth;
     p.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left)) + 'px';
-    if (where === 'up') p.style.bottom = (innerHeight - r.top + 6) + 'px'; else p.style.top = (r.bottom + 6) + 'px';
+    if (where === 'up') { p.style.bottom = (innerHeight - r.top + 6) + 'px'; p.style.maxHeight = (r.top - 14) + 'px'; }
+    else { p.style.top = (r.bottom + 6) + 'px'; p.style.maxHeight = (innerHeight - r.bottom - 14) + 'px'; }
+    p.style.overflowY = 'auto';
     setTimeout(() => addEventListener('pointerdown', function off(e) { if (!p.contains(e.target)) { p.remove(); removeEventListener('pointerdown', off); } }), 0);
     return p;
   }
   function modelMenu(btn) {
     const p = pop(btn, S.presets.models.map((m) => { const st = S.models.find((x) => x.key === m.key); return `<button class="mi ${m.key === S.model ? 'on' : ''}" data-pick="${m.key}">${mico(m.key)}<span><b>${esc(m.name)}</b><small>${esc(m.short)}${st && !st.installed ? ' · à installer' : ''}</small></span>${m.key === S.model ? `<span class="ck">${icon('check')}</span>` : ''}</button>`; }).join('') +
+      ((S.others || []).length ? `<hr><div class="mlbl">Sur ton ordinateur · non testés</div>` + S.others.slice(0, 6).map((m) => `<button class="mi ${m.key === S.model ? 'on' : ''}" data-pick="${esc(m.key)}">${mico(m.key)}<span><b>${esc(m.name)}</b><small>${esc(m.source)} · ${String(m.sizeGB).replace('.', ',')} Go</small></span>${m.key === S.model ? `<span class="ck">${icon('check')}</span>` : ''}</button>`).join('') : '') +
       `<hr><button class="mi" data-pick="untested"><span style="width:28px"></span><span><b>Non testés…</b><small>Autres modèles, sans garantie</small></span></button>`);
     p.onclick = (e) => { const b = e.target.closest('[data-pick]'); if (!b) return; p.remove(); if (b.dataset.pick === 'untested') { setTab = 'models'; go('settings'); return; } S.model = b.dataset.pick; save(); renderView(); };
   }
@@ -382,6 +392,7 @@
     const t = e.target.closest('[data-act],[data-go],[data-conv],[data-idea],[data-tab],[data-install],[data-use],[data-set],[data-theme-t],[data-theme-s]');
     if (!t) return;
     const a = t.dataset.act;
+    if (a === 'rescan') { t.disabled = true; S.others = await fabro.invoke('models:others', true).catch(() => []); notice(S.others.length ? `${S.others.length} modèle(s) trouvé(s).` : 'Aucun modèle trouvé.'); return renderView(); }
     if (a === 'conv-menu') { e.stopPropagation(); return convMenu(t, t.dataset.id || (S.conv && S.conv.id)); }
     if (t.dataset.conv) return openConv(t.dataset.conv);
     if (t.dataset.go) return go(t.dataset.go);
@@ -421,6 +432,29 @@
   });
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
 
+  // ── Premier lancement : réglage auto (~20 s) ──
+  async function firstRun() {
+    const steps = ['Carte graphique et mémoire', 'Vitesse du processeur', 'Vitesse du disque', 'Choix du modèle'];
+    const sc = document.createElement('div'); sc.className = 'scrim picker';
+    sc.innerHTML = `<div class="dialog fr"><div class="hd"><img src="ui/logo.svg" style="width:36px;height:36px" alt=""><h3>Je règle Fabro pour ton ordinateur</h3></div>
+      <p>Ça prend une vingtaine de secondes. Rien ne part en ligne.</p><ol class="steps">${steps.map((t, i) => `<li data-s="${i}">${t}</li>`).join('')}</ol></div>`;
+    document.body.appendChild(sc);
+    const off = fabro.on('firstrun', (d) => { $$('[data-s]', sc).forEach((li) => { const k = +li.dataset.s; li.className = k < d.i ? 'done' : k === d.i ? 'cur' : ''; }); });
+    let t;
+    try { t = await fabro.invoke('firstrun:run'); } catch (e) { off(); sc.remove(); return; }
+    off(); S.settings = await fabro.invoke('settings:get');
+    const m = S.models.find((x) => x.key === t.model) || preset(t.model);
+    S.model = t.model; save();
+    const also = (t.also || []).map((k) => preset(k).name).join(' et ');
+    $('.dialog', sc).innerHTML = `<div class="hd">${mico(m.key)}<h3>${esc(m.name)} te va bien</h3></div>
+      <dl class="facts"><dt>Carte graphique</dt><dd>${t.gpuGB ? String(t.gpuGB).replace('.', ',') + ' Go utilisables' : 'non utilisée'}</dd><dt>RAM</dt><dd>${String(t.ramGB).replace('.', ',')} Go utilisables</dd>
+      <dt>Disque</dt><dd>${t.disk.writeMBs ? t.disk.writeMBs + ' Mo/s' : '?'}${t.slowDisk ? ' · lent' : ''}</dd><dt>Contexte conseillé</dt><dd>${Math.round(t.ctxByModel[m.key] / 1024)} k tokens</dd></dl>
+      ${t.slowDisk ? '<p>Ton disque est lent : les petits modèles (Chaton, Chat) se chargeront bien plus vite.</p>' : ''}
+      ${also ? `<p>Ton ordinateur peut aussi faire tourner ${esc(also)}. Tu les trouveras dans Réglages › Mes modèles.</p>` : ''}
+      <div class="actions"><button class="btn" data-x>Plus tard</button>${m.installed ? '<button class="btn pri" data-x>C\'est parti</button>' : `<button class="btn pri" data-go-install>Installer (${String(m.sizeGB).replace('.', ',')} Go)</button>`}</div>`;
+    sc.onclick = (e) => { if (e.target.closest('[data-x]')) { sc.remove(); renderView(); } else if (e.target.closest('[data-go-install]')) { sc.remove(); renderView(); startInstall(m.key); } };
+  }
+
   // ── Mise à jour automatique (signée) ──
   async function checkUpdate() {
     const T = window.__TAURI__; if (!T || !T.event) return;
@@ -449,7 +483,8 @@
       applyTheme();
       [S.convs, S.projects, S.specs] = await Promise.all([fabro.invoke('conv:list'), fabro.invoke('projects:list'), fabro.invoke('specs')]);
       render();
-      loadModels().catch(() => {});
+      await loadModels().catch(() => {});
+      if (!(S.settings.tune && S.settings.tune.done)) firstRun();
       setTimeout(checkUpdate, 4000);
     },
     picker,

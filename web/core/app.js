@@ -8,6 +8,7 @@ const engine = require('./engine');
 const models = require('./models');
 const system = require('./system');
 const phrase = require('./phrase');
+require('./firstrun');
 
 const PRESETS = JSON.parse(res.text(__dirname, '../presets/fabro-models.json'));
 const byKey = (k) => PRESETS.models.find((m) => m.key === k);
@@ -25,7 +26,34 @@ async function init() {
 // ── Models ──────────────────────────────────────────────────────────────────
 async function localFor(preset) {
   const l = await models.listLocal();
+  if (preset.localId) return l.find((m) => m.id === preset.localId) || null;
   return l.find((m) => m.repo === preset.repo) || null;
+}
+// Models that are not part of the Fabro range: found in Ollama / LM Studio, imported or downloaded by hand.
+// They run with a generic preset (chat only, no tools) and are shown as « Non testés ».
+const SRC = { ollama: 'Ollama', lmstudio: 'LM Studio', folder: 'Dossier', hf: 'Hugging Face' };
+async function otherModels() {
+  const repos = new Set(PRESETS.models.map((p) => p.repo));
+  return (await models.listLocal()).filter((m) => !repos.has(m.repo) && m.role !== 'mmproj' && m.role !== 'embed')
+    .map((m) => ({ key: 'x:' + m.id, localId: m.id, name: m.name || m.file, source: SRC[m.source] || (m.imported ? 'Dossier' : 'Hugging Face'),
+      sizeGB: +((m.sizeBytes || 0) / 1e9).toFixed(1), nativeCtx: m.ctxTrain || 8192, moe: !!m.moe, untested: true }));
+}
+async function presetOf(key) {
+  if (String(key).startsWith('x:')) {
+    const o = (await otherModels()).find((m) => m.key === key);
+    if (o) return { ...o, temp: 0.7, ctx: Math.min(8192, o.nativeCtx), size: o.sizeGB < 3 ? 'tiny' : o.sizeGB < 8 ? 'small' : 'large',
+      tools: [], agent: false, based: o.name, license: 'Inconnue' };
+  }
+  return byKey(key) || byKey(PRESETS.default);
+}
+// Looks once per start for GGUF files of Ollama / LM Studio and lists them (files stay where they are).
+let scanned = null;
+function scanOthers(force) {
+  if (!scanned || force) scanned = (async () => {
+    try { const found = await models.scanImports(); const fresh = found.filter((c) => !c.already); if (fresh.length) await models.importModels(fresh); return fresh.length; }
+    catch (e) { console.warn('scan', e.message); return 0; }
+  })();
+  return scanned;
 }
 async function fabroModels() {
   const specs = await system.getSpecs();
@@ -60,7 +88,7 @@ const titleOf = (t) => { const s = String(t).replace(/\s+/g, ' ').trim(); return
 // Chaton has no agentic tools: anything that asks to act on files or the computer is refused (not silently tried).
 const ACTION = /\b(cr[ée]e|g[ée]n[èe]re|fais|enregistre|sauvegarde|ouvre|lance|ex[ée]cute|supprime|renomme|d[ée]place|installe)[- ]?(moi|nous)?\b[^.?!]{0,40}\b(fichier|tableur|excel|word|docx|pdf|pptx|présentation|dossier|document|script|programme|application|app)\b/i;
 function refusalFor(preset, text) {
-  if (preset.agent !== false) return null;
+  if (preset.key !== 'chaton') return null;
   if (ACTION.test(text)) return { message: 'Chaton ne crée pas de fichiers.', suggest: 'chat' };
   return null;
 }
@@ -78,7 +106,8 @@ function systemPrompt(preset, settings) {
 
 async function send({ convId, text, model = PRESETS.default, mode = 'chat', ephemeral = false, project = null }) {
   await init();
-  const preset = byKey(model) || byKey(PRESETS.default);
+  await scanOthers();
+  const preset = await presetOf(model);
   const settings = store.getSettings();
   let conv = convId ? (ephemeral ? null : (() => { try { return db.getConversation(convId); } catch { return null; } })()) : null;
   if (!conv) conv = { id: convId || uid(), title: titleOf(text), created: Date.now(), messages: [], model: preset.key, project, ephemeral };
@@ -87,6 +116,7 @@ async function send({ convId, text, model = PRESETS.default, mode = 'chat', ephe
   if (refusal) return { convId: conv.id, refusal, kept: false };
   if (mode !== 'chat') return { convId: conv.id, refusal: { message: 'Les modes Agent arrivent bientôt.' }, kept: false };
   const local = await localFor(preset);
+  if (!local && preset.untested) return { convId: conv.id, refusal: { message: 'Ce modèle n\'est plus sur ton ordinateur.' }, kept: false };
   if (!local) return { convId: conv.id, needsInstall: preset.key, kept: false };
   conv.messages.push({ role: 'user', content: text, at: Date.now() });
   const reply = { role: 'assistant', content: '', model: preset.key, at: Date.now() };
@@ -139,6 +169,7 @@ async function send({ convId, text, model = PRESETS.default, mode = 'chat', ephe
 }
 
 // ── Handlers ────────────────────────────────────────────────────────────────
+H('models:others', async (force) => { await init(); await scanOthers(force); return otherModels(); });
 H('app:init', async () => { await init(); return { settings: store.getSettings(), presets: PRESETS }; });
 H('models:fabro', async () => { await init(); return fabroModels(); });
 H('models:install', async (key) => { await init(); return install(key); });

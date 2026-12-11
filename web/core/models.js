@@ -494,7 +494,7 @@ async function importModels(list) {
     const known = idx.find((m) => path.resolve(m.path) === path.resolve(c.path));
     if (known) { share.add(known.id); continue; }
     const shape = memory.shapeOf(c.path) || {};
-    const id = 'import:' + crypto.createHash('sha1').update(path.resolve(c.path)).digest('hex').slice(0, 16);
+    const id = 'import:' + crypto.createHash('sha256').update(path.resolve(c.path)).digest('hex').slice(0, 16);
     const parts = /-00001-of-(\d+)\.gguf$/i.test(c.path)
       ? Array.from({ length: +c.path.match(/-of-(\d+)\.gguf$/i)[1] }, (_, i) => c.path.replace(/-00001-of-/, `-${String(i + 1).padStart(5, '0')}-of-`)) : [c.path];
     const entry = {

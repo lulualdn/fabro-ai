@@ -1,3 +1,4 @@
+// Frozen copy of the 0.2 Fabro Kit, kept only to convert old artifacts once (convert.js). Not used for new pages.
 // Fabro Kit, computer side: puts the design system into the artifacts that use it, and "bakes" what needs the
 // network once, when an artifact is saved (icons that aren't bundled, real photos for <img data-photo="…">),
 // so the page then works offline and looks the same everywhere (viewer, phone, exported HTML, PDF).
@@ -7,10 +8,11 @@ const path = require('path');
 const DIR = __dirname;
 let CSS = null, JS = null, ICONS = null;
 const read = () => {
-  if (!CSS) CSS = fs.readFileSync(path.join(DIR, 'kit.css'), 'utf8');
-  if (!JS) JS = fs.readFileSync(path.join(DIR, 'kit.js'), 'utf8');
-  if (!ICONS) { // the app's own icon set (Heroicons + Phosphor), already in the renderer
-    const src = fs.readFileSync(path.join(DIR, '..', '..', 'renderer', 'icons-data.js'), 'utf8');
+  const res = require('../res');
+  if (!CSS) CSS = res.text(DIR, 'kit.css');
+  if (!JS) JS = res.text(DIR, 'kit.js');
+  if (!ICONS) { // the app's own icon set (Heroicons + Phosphor)
+    const src = res.text(DIR, '../../ui/icons-data.js');
     ICONS = JSON.parse(src.slice(src.indexOf('{'), src.lastIndexOf('}') + 1));
   }
 };
@@ -164,7 +166,7 @@ function saveImg(buf, { maxW = 1600 } = {}) {
   if ((ext === 'jpg' || ext === 'png') && buf.length > 350000) { // big photo: resize so the page stays light
     try { const { nativeImage } = require('electron'); let im = nativeImage.createFromBuffer(buf); if (!im.isEmpty()) { if (im.getSize().width > maxW) im = im.resize({ width: maxW, quality: 'best' }); const out = ext === 'png' ? im.toPNG() : im.toJPEG(86); if (out.length < buf.length) buf = out; } } catch {}
   }
-  const id = require('crypto').createHash('sha1').update(buf).digest('hex').slice(0, 16);
+  const id = require('crypto').createHash('sha256').update(buf).digest('hex').slice(0, 16);
   const f = path.join(imgDir(), `${id}.${ext}`); if (!fs.existsSync(f)) fs.writeFileSync(f, buf);
   return `fabro-img:${id}`;
 }

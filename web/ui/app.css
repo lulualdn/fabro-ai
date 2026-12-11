@@ -252,3 +252,11 @@
   .upd { position: fixed; left: 12px; bottom: 64px; z-index: 20; display: flex; align-items: center; gap: 8px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; box-shadow: var(--shadow); font-size: var(--fs-sm); max-width: 236px; }
   .upd .t { flex: 1; } .upd .p { width: 60px; height: 4px; background: var(--hover); border-radius: 2px; overflow: hidden; } .upd .p i { display: block; height: 100%; width: 0; background: var(--text-2); }
   .upd .btn { height: 26px; padding: 0 8px; font-size: var(--fs-xs); } .upd .ib { width: 24px; height: 24px; }
+  .fr .steps { list-style: none; padding: 0; margin: 4px 0 6px; display: flex; flex-direction: column; gap: 8px; font-size: var(--fs-sm); color: var(--faint); }
+  .fr .steps li::before { content: "○"; display: inline-block; width: 20px; }
+  .fr .steps li.cur { color: var(--text); } .fr .steps li.cur::before { content: "◐"; }
+  .fr .steps li.done { color: var(--text-2); } .fr .steps li.done::before { content: "✓"; color: var(--ok); }
+.mico.gen { display: grid; place-items: center; background: var(--surface-2, #e9e7e2); color: var(--text-2); }
+.mico.gen svg { width: 60%; height: 60%; }
+.mlbl { padding: 4px 10px; font-size: var(--fs-xs); color: var(--faint); }
+.li .meta { color: var(--faint); font-size: var(--fs-xs); margin-right: 8px; }

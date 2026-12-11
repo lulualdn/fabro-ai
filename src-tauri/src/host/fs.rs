@@ -18,6 +18,31 @@ pub fn roots() -> Vec<PathBuf> {
     r.into_iter().map(|p| paths::normalize(&p)).collect()
 }
 
+/// Read-only: model folders of other local apps (Ollama, LM Studio), so their GGUF files can be used in place.
+fn read_roots() -> Vec<PathBuf> {
+    let mut r = vec![];
+    if let Ok(v) = std::env::var("OLLAMA_MODELS") { if !v.is_empty() { r.push(PathBuf::from(v)); } }
+    if let Some(h) = dirs::home_dir() {
+        r.push(h.join(".ollama").join("models"));
+        r.push(h.join(".lmstudio").join("models"));
+        r.push(h.join(".cache").join("lm-studio").join("models"));
+    }
+    if cfg!(target_os = "linux") { r.push(PathBuf::from("/usr/share/ollama/.ollama/models")); }
+    r.into_iter().map(|p| paths::normalize(&p)).collect()
+}
+
+pub fn check_read(p: &str) -> Result<PathBuf, String> {
+    check(p).or_else(|e| {
+        let n = paths::normalize(Path::new(p));
+        let real = n.canonicalize().unwrap_or(n.clone());
+        for root in read_roots() {
+            let rr = root.canonicalize().unwrap_or(root.clone());
+            if n.starts_with(&root) && real.starts_with(&rr) { return Ok(n); }
+        }
+        Err(e)
+    })
+}
+
 pub fn check(p: &str) -> Result<PathBuf, String> {
     let raw = Path::new(p);
     if !raw.is_absolute() { return Err(format!("EACCES: relative path {p}")); }
@@ -56,7 +81,7 @@ pub fn call(f: &str, a: &Value) -> Result<Value, String> {
     let path = s(a, "path").unwrap_or("");
     match f {
         "read" => {
-            let p = check(path)?;
+            let p = check_read(path)?;
             let b = std::fs::read(&p).map_err(|e| err(e, path))?;
             Ok(if a["enc"] == "base64" { json!(B64.encode(b)) } else { json!(String::from_utf8_lossy(&b)) })
         }
@@ -75,7 +100,7 @@ pub fn call(f: &str, a: &Value) -> Result<Value, String> {
         }
         "readAt" => {
             use std::io::{Read, Seek, SeekFrom};
-            let p = check(path)?;
+            let p = check_read(path)?;
             let mut fh = std::fs::File::open(&p).map_err(|e| err(e, path))?;
             fh.seek(SeekFrom::Start(a["offset"].as_u64().unwrap_or(0))).map_err(|e| err(e, path))?;
             let mut b = vec![0u8; a["length"].as_u64().unwrap_or(0).min(64 << 20) as usize];
@@ -84,7 +109,7 @@ pub fn call(f: &str, a: &Value) -> Result<Value, String> {
             b.truncate(n);
             Ok(json!(B64.encode(b)))
         }
-        "realpath" => { let p = check(path)?; Ok(json!(p.canonicalize().map_err(|e| err(e, path))?)) }
+        "realpath" => { let p = check_read(path)?; Ok(json!(p.canonicalize().map_err(|e| err(e, path))?)) }
         "statfs" => {
             // Free / total bytes of the disk holding `path` (longest mount point that prefixes it).
             let p = check(path)?;
@@ -96,15 +121,15 @@ pub fn call(f: &str, a: &Value) -> Result<Value, String> {
                 None => Err(format!("ENOENT: no disk for {path}")),
             }
         }
-        "exists" => Ok(json!(check(path).map(|p| p.exists()).unwrap_or(false))),
+        "exists" => Ok(json!(check_read(path).map(|p| p.exists()).unwrap_or(false))),
         "stat" => {
-            let p = check(path)?;
+            let p = check_read(path)?;
             let m = std::fs::metadata(&p).map_err(|e| err(e, path))?;
             let ms = |t: std::io::Result<std::time::SystemTime>| t.ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis() as u64).unwrap_or(0);
             Ok(json!({ "size": m.len(), "dir": m.is_dir(), "file": m.is_file(), "mtimeMs": ms(m.modified()), "birthtimeMs": ms(m.created()) }))
         }
         "list" => {
-            let p = check(path)?;
+            let p = check_read(path)?;
             let mut out = vec![];
             for e in std::fs::read_dir(&p).map_err(|e| err(e, path))?.flatten() {
                 let dir = e.file_type().map(|t| t.is_dir()).unwrap_or(false);
