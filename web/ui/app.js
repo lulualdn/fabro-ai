@@ -19,44 +19,72 @@
 
   // ── Window chrome ─────────────────────────────────────────────────────────
   const WCTL = `<span data-w="min" title="Réduire"><svg viewBox="0 0 10 10"><path d="M0 5h10"/></svg></span><span data-w="max" title="Agrandir"><svg viewBox="0 0 10 10"><rect x=".5" y=".5" width="9" height="9"/></svg></span><span data-w="close" title="Fermer"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0 0 10"/></svg></span>`;
+  const GL = { close: 'M1 1l6 6M7 1 1 7', min: 'M1 4h6', max: 'M4 1v6M1 4h6' };
+  const LIGHTS = `<div class="lights">${[['close', 'Fermer'], ['min', 'Réduire'], ['max', 'Agrandir']].map(([k, t]) => `<span data-w="${k}" title="${t}"><svg viewBox="0 0 8 8"><path d="${GL[k]}"/></svg></span>`).join('')}</div>`;
+  const MAC = /Mac/.test(navigator.platform), G = window.Glass;
+  const key = (k) => (MAC ? '⌘ ' : 'Ctrl ') + k;
+  // Window buttons: like the system by default; the Mac ones can be chosen on Windows too (Apparence).
+  const macButtons = () => { const v = S.settings.winButtons || 'auto'; return v === 'mac' || (v === 'auto' && MAC); };
 
   // Couleur du modèle actif = accent de l'interface (remplissages assez foncés pour du texte blanc, AA).
   const MCOL = { chaton: ['#b85f25', '#9a4c1a', '#e6925a'], chat: ['#4a66a0', '#34508a', '#86a0d8'], guepard: ['#946612', '#7a530c', '#e0b25a'], lion: ['#9a5231', '#7f4126', '#d08a66'] };
   function mcolor(k) { const c = MCOL[k] || MCOL.chat; return `--m:${c[0]};--m-text:${c[1]};--m-soft:${c[0]}1f;--m-dark:${c[2]};--m-dark-text:${c[2]}`; }
+  // The window is built once; each part is then repainted only when its content changes, so scroll positions,
+  // hover states and running animations survive a click.
+  const put = (el, html) => { if (el.__h !== html) { el.__h = html; el.innerHTML = html; } };
+  let where = '';
   function render() {
-    const root = $('#app');
-    root.innerHTML = `<div class="win" data-sb="${S.sb}" style="${mcolor(S.model)}">
-      <div class="tb-l" data-tauri-drag-region>${S.sb === 'hidden' ? '' : `<div class="brand" data-tauri-drag-region><img class="logo" src="ui/logo.png" alt=""><span>Fabro</span></div>
-        <button class="ib collapse" data-act="sb-rail" title="Réduire la barre">${icon('panel')}</button>${S.sb === 'rail' ? `<button class="ib" data-act="sb-full" title="Déployer la barre">${icon('panel')}</button>` : ''}`}</div>
-      <div class="tb-r" data-tauri-drag-region>${S.sb === 'hidden' ? `<button class="ib" data-act="sb-full" title="Afficher la barre (Ctrl B)">${icon('panel')}</button><button class="ib" data-act="new" title="Nouveau chat">${icon('edit')}</button>` : ''}
-        <span class="crumb" data-tauri-drag-region>${crumb()}</span><span class="sp" data-tauri-drag-region></span>
-        ${S.view === 'home' ? `<button class="eph ${S.ephemeral ? 'on' : ''}" data-act="eph" title="Rien n'est écrit sur le disque, la mémoire n'est pas mise à jour">${icon('eyeOff')}Éphémère</button>` : ''}
-        ${S.view === 'chat' && S.conv && !S.conv.ephemeral ? `<button class="ib" data-act="conv-menu" title="Plus">${icon('dots')}</button>` : ''}
-        <button class="ib" data-act="peek" title="Panneau d'aperçu et navigateur">${icon('layers')}</button>
-        <div class="wctl">${WCTL}</div></div>
-      <aside class="side">${S.sb === 'hidden' ? '' : side()}</aside>
-      <main class="sheet" id="sheet"></main>
-    </div>`;
-    renderView();
+    const root = $('#app'); let w = $('.win', root);
+    if (!w) { root.innerHTML = '<div class="win"><aside class="side"><div class="tb-l" data-tauri-drag-region></div><div class="side-in"></div></aside><main class="sheet" id="sheet"></main><div class="tb-r" data-tauri-drag-region></div></div>'; w = $('.win', root); }
+    const here = S.view + ':' + (S.conv ? S.conv.id : ''); if (where !== here) { where = here; $$('.win > .pop, .win > .scrim, .win > .art-over').forEach((x) => x.remove()); }
+    w.dataset.sb = S.sb; w.toggleAttribute('data-gen', !!S.streaming);
+    paintSide(); paintBar(); renderView();
     if (window.FabroPeek) window.FabroPeek.attach();
+  }
+  function paintBar() {
+    const el = $('.tb-r'); if (!el) return; const hid = S.sb === 'hidden', mac = macButtons();
+    put(el, `${hid && mac ? LIGHTS : ''}${hid ? `<div class="cap"><button class="ib" data-act="sb-full" title="Afficher la barre (${key('B')})">${icon('panel')}</button><button class="ib" data-act="new" title="Nouveau chat (${key('N')})">${icon('edit')}</button></div>` : ''}
+        <span class="crumb" data-tauri-drag-region>${crumb()}</span><span class="sp" data-tauri-drag-region></span>
+        <div class="cap">${S.view === 'home' ? `<button class="eph ${S.ephemeral ? 'on' : ''}" data-act="eph" title="Rien n'est écrit sur le disque, la mémoire n'est pas mise à jour">${icon('eyeOff')}Éphémère</button>` : ''}
+        ${S.view === 'chat' && S.conv && !S.conv.ephemeral ? `<button class="ib" data-act="conv-menu" title="Plus">${icon('dots')}</button>` : ''}
+        <button class="ib" data-act="peek" title="Panneau d'aperçu et navigateur">${icon('layers')}</button></div>
+        ${mac ? '<span style="width:12px"></span>' : `<div class="wctl">${WCTL}</div>`}`);
+    if (G) G.scan();
+  }
+  function paintSide() {
+    const w = $('.win'); if (!w) return;
+    put($('.tb-l', w), `${macButtons() ? LIGHTS : ''}${S.sb === 'rail' ? `<button class="ib" data-act="sb-full" title="Déployer la barre">${icon('panel')}</button>`
+      : `<div class="brand" data-tauri-drag-region>${macButtons() ? '' : '<img class="logo" src="ui/logo.png" alt="">'}<span>Fabro</span></div><button class="ib collapse" data-act="sb-hide" title="Masquer la barre (${key('B')})">${icon('panel')}</button>`}`);
+    const box = $('.side-in', w), list = $('.convs', box), top = list ? list.scrollTop : 0; put(box, side());
+    const now = $('.convs', box); if (now && now !== list) now.scrollTop = top;
   }
   function crumb() {
     if (S.view === 'chat' && S.conv) return esc(S.conv.title || 'Nouveau chat') + (S.conv.ephemeral ? '<small>Éphémère</small>' : '');
     return { settings: 'Réglages', chats: 'Chats', projects: 'Projets', artifacts: 'Artefacts', mods: 'Mods' }[S.view] || '';
   }
+  // Pinned first, then by age, like Notes or Messages. A conversation waiting for "Annuler" after a delete is hidden.
+  function grouped(list, max) {
+    const d0 = new Date().setHours(0, 0, 0, 0), D = 864e5, hidden = window.FabroConvMenu ? window.FabroConvMenu.hidden : new Set();
+    const l = list.filter((c) => !hidden.has(c.id)).slice(0, max), g = [['Épinglés', l.filter((c) => c.pinned)]];
+    const rest = l.filter((c) => !c.pinned); let hi = Infinity;
+    for (const [t, lo] of [['Aujourd\'hui', d0], ['Hier', d0 - D], ['7 derniers jours', d0 - 7 * D], ['30 derniers jours', d0 - 30 * D], ['Plus ancien', -Infinity]]) { const top = hi; g.push([t, rest.filter((c) => (c.updatedAt || 0) >= lo && (c.updatedAt || 0) < top)]); hi = lo; }
+    return g.filter((x) => x[1].length);
+  }
   function side() {
     const r = (id, ic, label) => `<button class="row tip ${S.view === id ? 'on' : ''}" data-go="${id}" data-tip="${label}">${icon(ic)}<span>${label}</span></button>`;
-    const convs = S.convs.slice(0, 40).map((c) => `<button class="row conv ${S.conv && S.conv.id === c.id ? 'on' : ''}" data-conv="${c.id}">${c.model && !/^[xose]3?:/.test(c.model) ? `<img class="cm" src="ui/models/${c.model}.png" alt="">` : ''}<span>${esc(c.title || 'Sans titre')}</span>${S.streaming === c.id ? '<span class="run" title="En cours"></span>' : ''}<span class="more" data-act="conv-menu" data-id="${c.id}">${icon('dots')}</span></button>`).join('');
+    const row = (c) => `<button class="row conv ${S.conv && S.conv.id === c.id ? 'on' : ''}" data-conv="${c.id}" title="${esc(c.title || '')}">${c.model && MCOL[c.model] ? `<img class="cm" src="ui/models/${c.model}.png" alt="">` : ''}<span class="t">${esc(c.title || 'Sans titre')}</span>${S.streaming === c.id ? '<span class="run" title="En cours"></span>' : ''}<span class="more" data-act="conv-menu" data-id="${c.id}" title="Plus">${icon('dots')}</span></button>`;
+    const convs = grouped(S.convs, 150).map(([t, l]) => `<div class="sec-h">${t}</div>${l.map(row).join('')}`).join('') + (S.convs.length > 150 ? '<button class="row" data-go="chats"><span>Tous les chats</span></button>' : '');
     const a = S.account || { name: '?' };
-    return `<div class="toprow"><button class="newchat tip" data-act="new" data-tip="Nouveau chat (Ctrl N)"><span class="plus">${icon('plus')}</span><span>Nouveau chat</span><span class="k">Ctrl N</span></button><button class="ib tip" data-go="search" title="Rechercher (Ctrl K)">${icon('search')}</button></div>
+    return `<div class="toprow"><button class="newchat tip" data-act="new" data-tip="Nouveau chat"><span class="plus">${icon('plus')}</span><span>Nouveau chat</span><span class="k">${key('N')}</span></button><button class="ib tip" data-act="spot" title="Rechercher (${key('K')})">${icon('search')}</button></div>
       <div class="nav-g">${r('chats', 'chat', 'Chats')}${r('projects', 'folder', 'Projets')}${r('artifacts', 'layers', 'Artefacts')}${r('mods', 'puzzle', 'Mods')}${window.FabroModAPI ? window.FabroModAPI.panels().map((p) => r('mod:' + p.id, p.icon, esc(p.title))).join('') : ''}</div>
-      <div class="convs">${convs ? `<div class="sec-h">Récents</div>${convs}` : ''}</div>
+      <div class="convs">${convs}</div>
       <div class="bottom"><button class="acct" data-act="acct"><span class="av">${esc(a.name[0] || '?').toUpperCase()}</span><span class="nm">${esc(a.name)}<small>${a.hasPassword ? 'Compte local protégé' : 'Compte local'}</small></span>${icon('down')}</button></div>`;
   }
 
   // ── Views ─────────────────────────────────────────────────────────────────
   function renderView() {
-    const el = $('#sheet'), w = $('.win'); if (w) w.setAttribute('style', mcolor(S.model));
+    const el = $('#sheet'), w = $('.win'); if (w) for (const p of mcolor(S.model).split(';')) { const i = p.indexOf(':'); w.style.setProperty(p.slice(0, i), p.slice(i + 1)); }
+    if (G) setTimeout(G.scan);
     if (S.view === 'home') return home(el);
     if (S.view === 'chat') return chat(el);
     if (S.view === 'settings') return settings(el);
@@ -84,7 +112,7 @@
       <button class="send ${busy ? '' : 'off'}" ${demo ? '' : 'id="send"'} data-act="${busy ? 'stop' : 'send'}" title="${busy ? 'Arrêter' : 'Envoyer'}">${icon(busy ? 'stop' : 'up')}</button></div></div>`;
   }
   // Attached files, shown as chips above the text until the message is sent.
-  S.files = [];
+  S.files = []; S.drafts = {};
   function filesHtml() {
     if (!S.files.length) return '';
     return `<div class="files">${S.files.map((f, i) => `<span class="fchip ${f.busy ? 'busy' : ''}">${icon('file') || icon('doc')}<span>${esc(f.name)}</span><small>${f.busy ? 'lecture…' : Math.max(1, Math.round(f.text.length / 1000)) + 'k car.'}</small>${f.busy ? '' : `<button class="x" data-act="unattach" data-i="${i}" title="Retirer">×</button>`}</span>`).join('')}</div>`;
@@ -167,9 +195,22 @@
   function chat(el) {
     const c = S.conv;
     el.innerHTML = `<div class="content" id="scroll"><div class="col" id="msgs">${c.messages.map(msgHtml).join('')}</div></div>
-      <div id="notice-slot"></div><div class="dock">${composer(1, 'Réponds…')}</div>`;
+      <div id="notice-slot"></div><button class="down-btn" data-act="down" title="Aller en bas">${icon('down')}</button><div class="dock">${composer(1, 'Réponds…')}</div>`;
     hookComposer(); scrollEnd(true);
-    hookPulse();
+    hookPulse(); hookDock();
+  }
+  // The conversation scrolls under the chat bar: its bottom margin follows the real height of the bar.
+  let dockRo = null;
+  function hookDock() {
+    const s = $('#scroll'), d = $('.dock'), b = $('.down-btn'); if (!s || !d) return;
+    if (dockRo) dockRo.disconnect();
+    dockRo = new ResizeObserver(() => { const near = s.scrollHeight - s.scrollTop - s.clientHeight < 60; $('.win').style.setProperty('--dock-h', d.offsetHeight + 'px'); if (near) s.scrollTop = s.scrollHeight; }); dockRo.observe(d);
+    s.addEventListener('scroll', () => b.classList.toggle('show', s.scrollHeight - s.scrollTop - s.clientHeight > 260), { passive: true });
+  }
+  // End of an answer: only the last message, the chat bar and the frame change (a long chat is not rebuilt).
+  function finish(m) {
+    const w = $('.win'), last = $$('#msgs .msg').pop(); if (S.view !== 'chat' || !last || last.classList.contains('user')) return render();
+    w.toggleAttribute('data-gen', !!S.streaming); last.outerHTML = msgHtml(m, S.conv.messages.length - 1); $('.dock').innerHTML = composer(1, 'Réponds…'); hookComposer(); paintSide(); paintBar(); scrollEnd();
   }
   // Pixel indicator around the answering model's icon (ui/pulse.js): loading, thinking, writing + live tok/s.
   let pulseState = 'loading';
@@ -247,7 +288,8 @@
 
   function hookComposer() {
     const ta = $('#input'); if (!ta) return;
-    const grow = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, cbs().maxRows * 22) + 'px'; const b = $('#send'); if (b && b.dataset.act === 'send') b.classList.toggle('off', !ta.value.trim() && !S.files.some((f) => !f.busy)); };
+    const dk = S.view === 'chat' && S.conv ? S.conv.id : 'home'; // what is being typed is kept per conversation
+    const grow = () => { S.drafts[dk] = ta.value; ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, cbs().maxRows * 22) + 'px'; const b = $('#send'); if (b && b.dataset.act === 'send') b.classList.toggle('off', !ta.value.trim() && !S.files.some((f) => !f.busy)); };
     ta.addEventListener('input', grow);
     // Drag and drop files anywhere on the chat bar, or paste them.
     const box = ta.closest('.composer');
@@ -259,7 +301,9 @@
       ta.addEventListener('paste', (e) => { const fl = [...(e.clipboardData.files || [])]; if (fl.length) { e.preventDefault(); addFiles(fl); } });
     }
     ta.addEventListener('keydown', (e) => { if (e.key !== 'Enter' || e.isComposing) return; const nl = cbs().enter === 'newline'; if (nl ? (e.ctrlKey || e.metaKey) : !e.shiftKey) { e.preventDefault(); sendMsg(); } });
-    setTimeout(() => ta.focus(), 0);
+    if (S.drafts[dk] && !ta.value) { ta.value = S.drafts[dk]; grow(); }
+    setTimeout(() => { if (!document.activeElement || document.activeElement === document.body) ta.focus(); }, 0);
+    if (G) G.scan();
   }
 
   // ── Sending ───────────────────────────────────────────────────────────────
@@ -278,7 +322,8 @@
     const isNew = S.view !== 'chat' || !S.conv;
     if (isNew) S.conv = { id: null, title: text.slice(0, 48), messages: [], ephemeral: S.ephemeral, model: S.model, project: S.ephemeral ? null : S.project || null };
     S.conv.messages.push({ role: 'user', content: text, files: files.map((f) => ({ name: f.name, kind: f.kind })) });
-    if (ta) ta.value = '';
+    const from = isNew && ta ? ta.closest('.composer').getBoundingClientRect() : null;
+    if (ta) ta.value = ''; S.drafts.home = ''; if (S.conv.id) S.drafts[S.conv.id] = '';
     const held = S.files; S.files = [];
     const r = await fabro.invoke('chat:send', { convId: S.conv.id, text, model: S.model, mode: S.mode, ephemeral: S.conv.ephemeral, files, project: S.conv.project || null });
     S.conv.id = r.convId; if (r.title) S.conv.title = r.title;
@@ -294,11 +339,12 @@
     S.conv.messages.push({ role: 'assistant', content: '', model: S.model });
     S.streaming = S.conv.id;
     render(); refreshConvs();
+    if (G && !G.calm()) { G.flip($('.dock .composer'), from); const u = $$('#msgs .msg.user').pop(); if (u) u.classList.add('enter-msg'); }
   }
 
   let pend = '', raf = 0;
   fabro.on('chat', (d) => {
-    const c = S.conv; if (!c || c.id !== d.convId) { if (d.status === 'done' || d.status === 'error') { S.streaming = null; refreshConvs(); } return; }
+    const c = S.conv; if (!c || c.id !== d.convId) { if (d.status === 'done' || d.status === 'error') { S.streaming = null; const w = $('.win'); if (w) w.removeAttribute('data-gen'); refreshConvs(); } return; }
     const m = c.messages[c.messages.length - 1];
     if (d.debug) { m.debug = d.debug; if (S.settings.debug && !S.streaming) render(); return; }
     if (d.agent) { m.agent = d.agent; paintAgent(m); return; }
@@ -316,7 +362,7 @@
       if (d.tokS) m.tokS = d.tokS; if (d.stopped) m.stopped = true; if (d.error) m.error = d.error; if (d.final) m.content = d.final;
       if (raf) { cancelAnimationFrame(raf); raf = 0; }
       if (window.FabroPulse) window.FabroPulse.stop(); pulseState = 'loading';
-      S.streaming = null; render(); refreshConvs();
+      S.streaming = null; finish(m); refreshConvs();
       if (d.status === 'done' && window.FabroModAPI) window.FabroModAPI.emit('reply', m.content);
       if (d.status === 'done' && c.messages.length === 2 && !c.ephemeral) maybeFeedback();
       if (d.learned) notice(`Fabro a retenu ${d.learned} chose${d.learned > 1 ? 's' : ''} sur toi (Mon Fabro).`);
@@ -427,8 +473,9 @@
       <div class="list"><label class="li"><span>Mode Debug<small class="meta" style="display:block">Sous chaque réponse : prompt assemblé, appels de la boucle Écho, tokens/s, contexte.</small></span><span class="sp"></span><input type="checkbox" data-set="debug" ${S.settings.debug ? 'checked' : ''}></label>
       <div class="li"><span>Exporter une conversation<small class="meta" style="display:block">Menu « … » d'un chat › Exporter. Rapport HTML + JSON technique, chemins et dossier perso masqués.</small></span></div></div>`;
   }
+  const settingsCtx = () => ({ S, $, $$, esc, icon, mico, preset, notice, renderView, loadModels, modelsPane, hookSlider, applyTheme, dialog, legacy: legacySet, go });
   function settings(el) {
-    return window.FabroSettings.render(el, { S, $, $$, esc, icon, mico, preset, notice, renderView, loadModels, modelsPane, hookSlider, applyTheme, dialog, legacy: legacySet, go }, setTab);
+    return window.FabroSettings.render(el, settingsCtx(), setTab);
   }
   function modelsPane() {
     const cur = S.model;
@@ -492,20 +539,33 @@
     de.dataset.density = st.density || 'normal';
     de.style.zoom = st.uiScale && st.uiScale !== 100 ? st.uiScale / 100 : '';
     if (st.fontUi) de.style.setProperty('--font-ui', `"${st.fontUi}", -apple-system, "Segoe UI", sans-serif`); else de.style.removeProperty('--font-ui');
+    if (G) { G.apply(st, S.specs); G.pill(); }
     if (window.FabroMods) window.FabroMods.apply();
   }
 
   // ── Menus ─────────────────────────────────────────────────────────────────
+  // anchor: an element, or a point { x, y } for a right-click menu. Arrows move, Enter picks, Escape closes.
+  let shut = { a: null, t: 0 };
   function pop(anchor, html, where = 'up') {
     $$('.pop').forEach((p) => p.remove());
-    const p = document.createElement('div'); p.className = 'pop'; p.innerHTML = html;
+    const p = document.createElement('div'); p.className = 'pop'; p.innerHTML = html; p.setAttribute('role', 'menu');
+    if (shut.a === anchor && Date.now() - shut.t < 300) { shut.a = null; return p; } // a click on the open menu's button closes it
     $('.win').appendChild(p);
-    const r = anchor.getBoundingClientRect(), w = p.offsetWidth;
-    p.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left)) + 'px';
+    const el = anchor instanceof Element, r = el ? anchor.getBoundingClientRect() : { left: anchor.x, right: anchor.x, top: anchor.y, bottom: anchor.y - 6 }, w = p.offsetWidth, h = p.offsetHeight;
+    if (!el) where = anchor.y + h > innerHeight - 8 ? 'up' : 'down';
+    const x = Math.max(8, Math.min(innerWidth - w - 8, r.left)); p.style.left = x + 'px';
+    p.style.setProperty('--ox', Math.round(Math.min(w, Math.max(0, (el ? (r.left + r.right) / 2 : r.left) - x))) + 'px'); p.style.setProperty('--oy', where === 'up' ? '100%' : '0');
     if (where === 'up') { p.style.bottom = (innerHeight - r.top + 6) + 'px'; p.style.maxHeight = (r.top - 14) + 'px'; }
     else { p.style.top = (r.bottom + 6) + 'px'; p.style.maxHeight = (innerHeight - r.bottom - 14) + 'px'; }
     p.style.overflowY = 'auto';
-    setTimeout(() => addEventListener('pointerdown', function off(e) { if (!p.contains(e.target)) { p.remove(); removeEventListener('pointerdown', off); } }), 0);
+    const off = (e) => { if (!p.contains(e.target)) { shut = { a: el && anchor.contains(e.target) ? anchor : null, t: Date.now() }; p.remove(); } };
+    const keys = (e) => {
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return; const l = $$('.mi:not(:disabled)', p); if (!l.length || /^(INPUT|TEXTAREA)$/.test((p.contains(document.activeElement) && document.activeElement.tagName) || '')) return;
+      e.preventDefault(); const i = l.indexOf(document.activeElement); l[(i + (e.key === 'ArrowDown' ? 1 : i < 0 ? 0 : -1) + l.length) % l.length].focus();
+    };
+    p.remove = () => { removeEventListener('pointerdown', off); removeEventListener('keydown', keys, true); if (!p.isConnected) return; if (!G || G.calm()) return Element.prototype.remove.call(p); p.classList.add('bye'); setTimeout(() => Element.prototype.remove.call(p), 140); };
+    addEventListener('keydown', keys, true); setTimeout(() => { if (p.isConnected) addEventListener('pointerdown', off); }, 0);
+    if (G) G.scan();
     return p;
   }
   function modelMenu(btn) {
@@ -531,7 +591,7 @@
       <div class="lbl">Comptes sur cet ordinateur</div>
       ${st.accounts.map((a) => `<button class="mi ${S.account && a.id === S.account.id ? 'on' : ''}" data-acc="${a.id}"><span class="av sm">${esc(a.name[0]).toUpperCase()}</span>${esc(a.name)}${S.account && a.id === S.account.id ? `<span class="ck">${icon('check')}</span>` : a.hasPassword ? `<span class="k">${icon('lock')}</span>` : ''}</button>`).join('')}
       ${st.accounts.length < st.max ? `<button class="mi" data-a="add">${icon('plus')}Ajouter un compte</button>` : ''}
-      <hr><button class="mi" data-a="settings">${icon('settings')}Réglages<span class="k">Ctrl ,</span></button><button class="mi" data-a="mods">${icon('brush')}Thème et mods</button><button class="mi" data-a="fabro">${icon('brain')}Mon Fabro</button>
+      <hr><button class="mi" data-a="settings">${icon('settings')}Réglages<span class="k">${key(',')}</span></button><button class="mi" data-a="mods">${icon('brush')}Thème et mods</button><button class="mi" data-a="fabro">${icon('brain')}Mon Fabro</button>
       <hr><button class="mi" data-a="lock">${icon('lock')}Verrouiller</button>`);
     p.classList.add('acct-pop');
     p.onclick = async (e) => {
@@ -583,12 +643,11 @@
   // ── Navigation & events ───────────────────────────────────────────────────
   function go(v) { if (v === 'artifacts' && window.FabroArtifacts) window.FabroArtifacts.close(); S.view = v; if (v !== 'chat') S.conv = null; render(); }
   async function openConv(id) { try { S.conv = await fabro.invoke('conv:get', id); S.project = S.conv.project || null; S.view = 'chat'; render(); } catch (e) { notice(e.message); } }
-  async function refreshConvs() { S.convs = await fabro.invoke('conv:list'); const side = $('.side'); if (side && S.sb !== 'hidden') side.innerHTML = side_(); }
-  const side_ = side;
+  async function refreshConvs() { S.convs = await fabro.invoke('conv:list'); paintSide(); }
   function newChat(keepProject) { if (!keepProject) S.project = null; S.conv = null; S.view = 'home'; S.ephemeral = false; render(); }
   async function refreshProjects() { S.projects = await fabro.invoke('projects:list').catch(() => S.projects); }
   const projCtx = () => ({ S, esc, icon, dialog, notice, pop, renderView, newChat, refreshProjects });
-  function setSb(v) { S.sb = v; save(); render(); }
+  function setSb(v) { S.sb = v; save(); $('.win').dataset.sb = v; paintSide(); paintBar(); } // no rebuild: the panel slides
 
   document.addEventListener('click', async (e) => {
     const w = e.target.closest('[data-w]');
@@ -628,6 +687,9 @@
     if (t.dataset.themeS != null) { localStorage.setItem('fabro.skin', t.dataset.themeS); applyTheme(); return renderView(); }
     if (a === 'new') return newChat();
     if (a === 'sb-rail') return setSb('rail');
+    if (a === 'sb-hide') return setSb('hidden');
+    if (a === 'spot') return window.FabroSpot.open();
+    if (a === 'down') { const s = $('#scroll'), end = s.scrollHeight - s.clientHeight; if (end - s.scrollTop > 2400) s.scrollTop = end - 900; s.scrollTo({ top: s.scrollHeight, behavior: G && G.calm() ? 'auto' : 'smooth' }); return; }
     if (a === 'sb-full') return setSb('full');
     if (a === 'peek') { if (window.FabroPeek) window.FabroPeek.toggle(); return; }
     if (a === 'eph') { S.ephemeral = !S.ephemeral; t.classList.toggle('on', S.ephemeral); return; }
@@ -663,35 +725,18 @@
     }
   });
   document.addEventListener('change', (e) => { const k = e.target.dataset.set; if (!k) return; S.settings[k] = e.target.checked; fabro.invoke('settings:set', { [k]: e.target.checked }); applyTheme(); });
-  function convMenu(btn, id) {
-    const p = pop(btn, `<button class="mi" data-c="rename">${icon('edit')}Renommer</button><button class="mi" data-c="move">${icon('folder')}Ranger dans un projet</button><button class="mi" data-c="share">${icon('share')}Partager le lien</button><button class="mi" data-c="export">${icon('download')}Exporter (HTML + JSON)</button><button class="mi" data-c="delete">${icon('trash')}Supprimer</button>`, 'down');
-    p.onclick = async (e) => {
-      const b = e.target.closest('[data-c]'); if (!b) return; p.remove();
-      if (b.dataset.c === 'share') { const c = S.convs.find((x) => x.id === id); return window.FabroCloud.share('conv', id, c && c.title); }
-      if (b.dataset.c === 'export') { try { const r = await fabro.invoke('conv:export', id, true); notice(`Exporté (anonymisé) dans ${r.dir}`); } catch (err) { notice('Export impossible : ' + err.message); } return; }
-      if (b.dataset.c === 'move') {
-        await refreshProjects();
-        const cur = (S.convs.find((x) => x.id === id) || {}).project || null;
-        const q = pop(btn, `${S.projects.map((x) => `<button class="mi" data-p="${x.id}">${icon(x.id === cur ? 'check' : 'folder')}${esc(x.name)}</button>`).join('')}${cur ? `<button class="mi" data-p="">${icon('close') || ''}Sortir du projet</button>` : ''}<button class="mi" data-p="new">${icon('plus')}Nouveau projet…</button>`, 'down');
-        q.onclick = async (ev) => {
-          const o = ev.target.closest('[data-p]'); if (!o) return; q.remove();
-          let pid = o.dataset.p;
-          if (pid === 'new') { const n = prompt('Nom du projet'); if (!n || !n.trim()) return; pid = (await fabro.invoke('projects:create', n.trim())).id; }
-          await fabro.invoke('conv:move', id, pid || null); if (S.conv && S.conv.id === id) { S.conv.project = pid || null; S.project = pid || null; }
-          await refreshProjects(); refreshConvs(); notice(pid ? 'Rangé dans le projet.' : 'Sorti du projet.');
-        };
-        return;
-      }
-      if (b.dataset.c === 'delete') { await fabro.invoke('conv:delete', id); if (S.conv && S.conv.id === id) newChat(); refreshConvs(); }
-      else { const c = S.convs.find((x) => x.id === id); const t = prompt('Nouveau nom', c ? c.title : ''); if (t) { await fabro.invoke('conv:rename', id, t.trim()); if (S.conv && S.conv.id === id) S.conv.title = t.trim(); render(); refreshConvs(); } }
-    };
-  }
+  const convMenu = (at, id) => window.FabroConvMenu.open(at, id, { S, $, $$, esc, icon, pop, notice, render, paintSide, refreshConvs, refreshProjects, newChat });
+  // Right click: our menu on a conversation, the system one where there is text to edit or copy, nothing elsewhere.
+  document.addEventListener('contextmenu', (e) => {
+    const c = e.target.closest('[data-conv]'); if (c) { e.preventDefault(); return convMenu({ x: e.clientX, y: e.clientY }, c.dataset.conv); }
+    if (!e.target.closest('input, textarea, [contenteditable], a, img') && !String(getSelection())) e.preventDefault();
+  });
   document.addEventListener('click', (e) => { const t = e.target.closest && e.target.closest('[data-art-open]'); if (!t) return; e.preventDefault(); window.FabroArtifacts.overlay(t.dataset.artOpen, { S, esc, icon, dialog, renderView, notice }); });
   addEventListener('keydown', (e) => {
     const mod = e.ctrlKey || e.metaKey;
     if (mod && e.key.toLowerCase() === 'n') { e.preventDefault(); newChat(); }
-    else if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); go('search'); }
-    else if (mod && e.key.toLowerCase() === 'b') { e.preventDefault(); setSb({ full: 'rail', rail: 'hidden', hidden: 'full' }[S.sb]); }
+    else if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); window.FabroSpot.toggle(); }
+    else if (mod && e.key.toLowerCase() === 'b') { e.preventDefault(); setSb(S.sb === 'hidden' ? 'full' : 'hidden'); }
     else if (mod && e.key === ',') { e.preventDefault(); go('settings'); }
     else if (e.key === 'Escape') $$('.pop,.scrim:not(.picker)').forEach((p) => p.remove());
   });
@@ -740,7 +785,7 @@
   }
 
   // ── Boot ──────────────────────────────────────────────────────────────────
-  window.FabroUI = { refreshSide: () => { if (S.account) render(); }, state: () => S, notice: (t, b) => notice(t, b), dialog: (h, c) => dialog(h, c), go: (v) => { if (v === 'settings' && window.FabroSettings) setTab = window.FabroSettings.tab(); go(v); },
+  window.FabroUI = { settingsCtx, api: { S, $, $$, esc, icon, mico, pop, notice, render, renderView, setSb, openConv, newChat, applyTheme, save, key, modelMenu: () => { const b = $('[data-act=model-menu]'); if (b) modelMenu(b); } }, refreshSide: () => { if (S.account) render(); }, state: () => S, notice: (t, b) => notice(t, b), dialog: (h, c) => dialog(h, c), go: (v) => { if (v === 'settings' && window.FabroSettings) setTab = window.FabroSettings.tab(); go(v); },
     async start() {
       const st = await fabro.host('acct.status');
       S.account = st.current; S.accounts = st.accounts;
@@ -749,6 +794,7 @@
       if (!S.presets.models.some((m) => m.key === S.model)) S.model = S.presets.default;
       applyTheme();
       [S.convs, S.projects, S.specs] = await Promise.all([fabro.invoke('conv:list'), fabro.invoke('projects:list'), fabro.invoke('specs')]);
+      if (G) G.apply(S.settings, S.specs);
       render();
       await loadModels().catch(() => {});
       { const c = $('#st-model'); if (c) c.innerHTML = stModel(); }

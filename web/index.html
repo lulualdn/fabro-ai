@@ -7,10 +7,12 @@
 <link rel="stylesheet" href="ui/fonts/fonts.css">
 <link rel="stylesheet" href="ui/tokens.css">
 <link rel="stylesheet" href="ui/app.css">
+<link rel="stylesheet" href="ui/glass.css">
 <script>
   // Theme before first paint (no flash).
   (function () { var t = localStorage.getItem('fabro.theme') || 'auto'; document.documentElement.dataset.theme = t === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : t;
-    var s = localStorage.getItem('fabro.skin'); if (s) document.documentElement.dataset.skin = s; })();
+    var s = localStorage.getItem('fabro.skin'); if (s) document.documentElement.dataset.skin = s;
+    document.documentElement.dataset.glass = localStorage.getItem('fabro.glass') || 'soft'; })();
 </script>
 <style>html,body{margin:0;height:100%;background:var(--panel)}#boot-err{padding:40px;font:14px var(--font-ui);color:var(--text)}</style>
 </head>
@@ -20,7 +22,10 @@
 <script src="ui/icons-data.js"></script>
 <script src="ui/vendor/marked.umd.js"></script>
 <script src="ui/vendor/purify.min.js"></script>
+<script src="ui/glass.js"></script>
 <script src="ui/app.js"></script>
+<script src="ui/convmenu.js"></script>
+<script src="ui/spotlight.js"></script>
 <script src="ui/settings.js"></script>
 <script src="ui/tasks.js"></script>
 <script src="ui/artifacts.js"></script>

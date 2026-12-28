@@ -359,6 +359,7 @@ H('conv:list', async () => { await init(); return db.listConversations(); });
 H('conv:get', async (id) => { await init(); const c = db.getConversation(id); if (c) c.running = running.has(id); return c; });
 H('conv:delete', async (id) => { await init(); return db.deleteConversation(id); });
 H('conv:rename', async (id, title) => { await init(); return db.patchConversation(id, { title }); });
+H('conv:pin', async (id, on) => { await init(); return db.patchConversation(id, { pinned: !!on }); });
 H('conv:search', async (q) => { await init(); return db.searchConversations(q); });
 H('projects:list', async () => { await init(); return db.listProjects(); });
 H('settings:get', async () => { await init(); return store.getSettings(); });

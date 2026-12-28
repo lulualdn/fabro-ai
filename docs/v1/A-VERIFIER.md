@@ -80,3 +80,13 @@
 - Navigateur de l'IA : en mode Agent, demander « va sur un site et cherche X dans son moteur de recherche ». La page doit s'afficher en direct dans le panneau. Vérifier sous WebView2 que la page se cache bien quand un menu s'ouvre par-dessus.
 - Réglages › Serveurs MCP › Catalogue : « Se connecter » sur Notion ou Linear ouvre ton navigateur, tu te connectes, la page dit « C'est fait », la carte passe à « Connecté ». Puis en mode Agent : « liste mes pages Notion ».
 - Réglages : passer vite d'une page à l'autre, ouvrir « Voir plus », changer des valeurs. Rien ne doit sauter ni rester vide ; une erreur affiche « Réessayer ».
+
+## Prochaine version, mise à jour 1 : interface en verre
+- Windows 11 + RTX 3060 : la barre de chat, les menus et les boutons du haut courbent ce qui passe dessous (Réglages › Apparence › Effet de verre dit « Liquid Glass »).
+- Faire défiler une longue conversation pendant que Fabro répond : ça reste fluide (le verre s'allège tout seul pendant la réponse).
+- Ctrl K : ouvrir un chat, un réglage, faire un calcul, poser une question. Ctrl B : masquer la barre.
+- Clic droit sur un chat : épingler, renommer sur place, supprimer puis « Annuler ».
+- Taper un message dans un chat, aller dans un autre, revenir : le brouillon est là.
+- Réglages : la recherche trouve une ligne et y va.
+- Apparence › Boutons de la fenêtre › À gauche, façon Mac.
+- Sur un PC sans vraie carte graphique : l'effet est coupé tout seul.

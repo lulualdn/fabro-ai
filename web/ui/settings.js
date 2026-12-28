@@ -40,11 +40,13 @@
         <button class="btn" data-x="pw-set">${C.S.account.hasPassword ? 'Changer' : 'Ajouter'}</button>${C.S.account.hasPassword ? '<button class="btn" data-x="pw-off">Retirer</button>' : ''}</div></div>`)
     + group('Compte Fabro', window.FabroCloud ? window.FabroCloud.box(true) : ''); };
 
+  const glassHelp = () => { const G = window.Glass; if (!G) return ''; const now = { full: 'Liquid Glass', soft: 'flou simple', off: 'aucun' }[G.level()]; return `En ce moment : ${now}. ${get('glass', 'auto') === 'auto' ? 'Choisi selon ta carte graphique, et baissé si le défilement rame.' : ''}${!G.canLens && get('glass', 'auto') === 'full' ? ' Ce système ne sait pas courber la lumière : le flou simple le remplace.' : ''}`; };
   P.look = () => {
     const t = localStorage.getItem('fabro.theme') || 'auto', skin = localStorage.getItem('fabro.skin') || '';
     const opt = (k, v, l, cur) => `<button class="seg-b ${cur === v ? 'on' : ''}" data-look-${k}="${v}">${l}</button>`;
     return head('Apparence')
       + group('Couleurs', `<div class="segs">${opt('t', 'auto', 'Automatique', t)}${opt('t', 'light', 'Clair', t)}${opt('t', 'dark', 'Sombre', t)}</div>`)
+      + group('Matière', `<div class="list">${field('glass', get('glass', 'auto'), 'Effet de verre', { options: [['auto', 'Automatique'], ['full', 'Liquid Glass'], ['soft', 'Flou simple'], ['off', 'Aucun']], help: glassHelp() })}${field('winButtons', get('winButtons', 'auto'), 'Boutons de la fenêtre', { options: [['auto', 'Comme le système'], ['mac', 'À gauche, façon Mac'], ['win', 'À droite, façon Windows']] })}</div>`)
       + group('Style', `<div class="segs">${opt('s', '', 'Fabro', skin)}${opt('s', 'cli', 'Terminal (clavier)', skin)}${(get('themes.installed', [])).map((x) => opt('s', 'mod:' + x.id, C.esc(x.name), skin)).join('')}</div><p class="meta">D'autres styles dans Extensions › Thèmes.</p>`)
       + group('Liens', `<div class="list">${field('links', get('links', 'inside'), 'Ouvrir les liens', { options: [['inside', 'Dans le panneau de droite'], ['window', 'Dans une fenêtre Fabro'], ['external', 'Dans mon navigateur']], help: 'Ctrl + clic ouvre toujours dans ton navigateur.' })}</div>`)
       + group('Mouvement', `<div class="list">${field('motionLevel', get('motionLevel', 'normal'), 'Animations', { options: [['off', 'Aucune'], ['calm', 'Discrètes'], ['normal', 'Normales']] })}</div>`)
@@ -243,12 +245,48 @@ fabro.ai.stream(messages, (mot) => sortie.textContent += mot);</pre>`)
   let tab = 'models';
   async function render(el, ctx, t) {
     C = ctx; if (t) tab = t;
-    el.innerHTML = `<div class="set"><nav>${NAV.map(([g, items]) => `<div class="ng">${g}</div>${items.map(([k, i, l]) => `<button class="row ${tab === k ? 'on' : ''}" data-tab="${k}">${ic(i, 'dot')}<span>${l}</span></button>`).join('')}`).join('')}</nav><div class="sbody" id="sbody"><div class="spin"></div></div></div>`;
-    await page();
+    el.innerHTML = `<div class="set"><nav><label class="set-q">${ic('search')}<input id="set-q" placeholder="Rechercher" spellcheck="false" autocomplete="off"></label><div class="set-nav">${NAV.map(([g, items]) => `<div class="ng">${g}</div>${items.map(([k, i, l]) => `<button class="row ${tab === k ? 'on' : ''}" data-tab="${k}">${ic(i, 'dot')}<span>${l}</span></button>`).join('')}`).join('')}</div></nav><div class="sbody" id="sbody"><div class="spin"></div></div></div>`;
+    hookSearch(); await page();
   }
   // Une seule page à la fois : un clic rapide sur un autre onglet annule l'affichage de la précédente (pas de course),
   // une erreur affiche un message et « Réessayer » au lieu d'une page vide, et un nouveau rendu du même onglet garde
   // le défilement sans rejouer l'animation.
+  // Search: every page is drawn once out of sight and its labels are read, so the index can never be out of date.
+  let goal = null, idx = null;
+  function index() {
+    return (idx = idx || (async () => {
+      if (!C) C = window.FabroUI.settingsCtx(); const out = [], key = modelKey; modelKey = null;
+      for (const [, items] of NAV) for (const [t, i, l] of items) {
+        const box = document.createElement('div');
+        try {
+          const job = ['fabro', 'res', 'adv'].includes(t) && C.legacy ? C.legacy(t, box) : Promise.resolve((P[t] || (window.FabroPages || {})[t] || (() => ''))(C, { head, group, sw, field, adv: (_id, b) => `<div class="adv">${b}</div>`, ic, get, tryInv, inv })).then((h) => { box.innerHTML = h; });
+          await Promise.race([job, new Promise((r) => setTimeout(r, 1500))]);
+        } catch { /* a page that cannot be drawn is only missing from the search */ }
+        const seen = new Set([l]); out.push({ tab: t, icon: i, page: 'Réglages', label: l, help: '' });
+        for (const e of box.querySelectorAll('.li > span:first-child, .group > h5')) { const h = e.querySelector('small'), help = h ? h.textContent.trim() : ''; const label = [...e.childNodes].filter((n) => n.nodeType === 3 || n.nodeName === 'B').map((n) => n.textContent).join(' ').trim(); if (label.length > 2 && label.length < 60 && !seen.has(label)) { seen.add(label); out.push({ tab: t, icon: i, page: l, label, help }); } }
+      }
+      modelKey = key; return out;
+    })());
+  }
+  function hookSearch() {
+    const q = C.$('#set-q'), nav = C.$('.set-nav'); if (!q) return; const html = nav.innerHTML; const n = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    q.onfocus = () => index(); let hits = [], sel = 0;
+    const draw = async () => {
+      const w = n(q.value.trim()); if (!w) { nav.innerHTML = html; C.$$('.set nav .row').forEach((r) => r.classList.toggle('on', r.dataset.tab === tab)); hits = []; return; }
+      const l = await index(); if (n(q.value.trim()) !== w) return; const rank = (x) => (n(x.label).startsWith(w) ? 0 : n(x.label).includes(w) ? 1 : 2);
+      hits = l.filter((x) => w.split(/\s+/).every((p) => n(x.label + ' ' + x.page + ' ' + x.help).includes(p))).sort((a, b) => rank(a) - rank(b)).slice(0, 14); sel = 0;
+      nav.innerHTML = hits.map((x, i) => `<button class="hit ${i ? '' : 'sel'}" data-hit="${i}">${C.esc(x.label)}<small>${C.esc(x.page)}</small></button>`).join('') || '<p class="meta" style="padding:8px">Aucun réglage trouvé.</p>';
+    };
+    const pick = (i) => { const h = hits[i]; if (!h) return; tab = h.tab; modelKey = null; goal = h.label; page(); };
+    q.oninput = draw; nav.onclick = (e) => { const b = e.target.closest('[data-hit]'); if (b) pick(+b.dataset.hit); };
+    q.onkeydown = (e) => { if (e.key === 'Enter') pick(sel); else if (e.key === 'Escape' && q.value) { e.stopPropagation(); q.value = ''; draw(); } else if (/^Arrow(Up|Down)$/.test(e.key) && hits.length) { e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % hits.length; C.$$('.hit', nav).forEach((b, i) => b.classList.toggle('sel', i === sel)); } };
+  }
+  // Arriving from a search: open the folded block if needed, scroll to the line, light it up.
+  function reach(b) {
+    const g = goal; if (!g) return; const find = () => [...b.querySelectorAll('.li, .group > h5')].find((e) => (e.matches('.li') ? e.querySelector('span') || e : e).textContent.trim().startsWith(g));
+    let e = find(); const m = !e && b.querySelector('.more-btn:not(.open)'); if (m) { more.add(m.dataset.more); return page(); } goal = null;
+    if (e) { e.scrollIntoView({ block: 'center' }); e.classList.add('flash'); setTimeout(() => e.classList.remove('flash'), 1700); }
+  }
   let seq = 0, shown = '';
   async function page() {
     const b = C.$('#sbody'); if (!b) return;
@@ -256,13 +294,14 @@ fabro.ai.stream(messages, (mot) => sortie.textContent += mot);</pre>`)
     try {
       if (tab === 'models' && !modelKey) await C.loadModels();
       if (my !== seq) return;
-      if (['fabro', 'res', 'adv'].includes(tab) && C.legacy) { await C.legacy(tab, b); shown = tab; return; }
+      if (['fabro', 'res', 'adv'].includes(tab) && C.legacy) { await C.legacy(tab, b); shown = tab; reach(b); if (window.Glass) window.Glass.pill(b); return; }
       const fn = P[tab] || (window.FabroPages || {})[tab]; const html = fn ? await fn(C, { head, group, sw, field, adv, ic, get, tryInv, inv }) : '';
       if (my !== seq || !b.isConnected) return;
       b.innerHTML = html;
       if (same) b.scrollTop = top; else { b.scrollTop = 0; b.classList.remove('in'); void b.offsetWidth; b.classList.add('in'); }
       shown = tab + ':' + (modelKey || '');
       if (C.$('#ctx')) C.hookSlider();
+      reach(b); if (window.Glass) window.Glass.pill(b);
     } catch (err) {
       if (my !== seq) return;
       b.innerHTML = `<div class="banner warn">${ic('warn', 'dot')}<span>Cette page n'a pas pu s'afficher : ${C.esc(err && err.message || String(err))}</span><button class="btn" data-x="page-retry">Réessayer</button></div>`;
@@ -286,7 +325,8 @@ fabro.ai.stream(messages, (mot) => sortie.textContent += mot);</pre>`)
     const t = e.target; if (!t.closest || !t.closest('#sbody')) return;
     if (t.dataset.k) {
       const val = t.type === 'checkbox' ? t.checked : t.type === 'number' || t.dataset.num != null ? (t.value === '' ? null : +t.value) : t.value;
-      setPath(t.dataset.k, val).catch((err) => C.notice('Réglage non enregistré : ' + err.message)).then(() => { refreshPreview(); if (/^(motionLevel|uiScale|density|fontUi)$/.test(t.dataset.k)) C.applyTheme(); });
+      setPath(t.dataset.k, val).catch((err) => C.notice('Réglage non enregistré : ' + err.message)).then(() => { refreshPreview(); if (/^(motionLevel|uiScale|density|fontUi)$/.test(t.dataset.k)) C.applyTheme();
+        if (t.dataset.k === 'glass') { window.Glass.uncap(); C.applyTheme(); page(); } if (t.dataset.k === 'winButtons') window.FabroUI.refreshSide(); });
     }
     if (t.dataset.cbm === 'on') { const l = cbModels(); l[+t.dataset.i].on = t.checked; setPath('chatbar.models', l.map(({ key, on }) => ({ key, on }))); }
     if (t.dataset.ext) inv(t.dataset.ext + ':toggle', t.dataset.id, t.checked).catch(() => {});
@@ -400,7 +440,7 @@ fabro.ai.stream(messages, (mot) => sortie.textContent += mot);</pre>`)
   // Cards in the Models list open the per-model page.
   document.addEventListener('click', (e) => { const c = e.target.closest('.set .card h4, .set .card .mico, .set .cfg'); if (!c) return; const card = c.closest('[data-mkey]'); if (card) { modelKey = card.dataset.mkey; page(); } });
 
-  window.FabroSettings = { render, open: (t) => { tab = t; modelKey = null; }, refresh: () => page(), tab: () => tab };
+  window.FabroSettings = { render, open: (t, label) => { tab = t; modelKey = null; goal = label || null; }, refresh: () => page(), tab: () => tab, index, nav: () => NAV.flatMap(([, l]) => l) };
 })();
 // Toggles outside a <label>: clicking the switch flips the checkbox before it.
 document.addEventListener('click', (e) => {
