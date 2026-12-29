@@ -12,7 +12,7 @@ async function flow(theme) {
   ok('verre complet sur une carte dédiée', await page.evaluate(() => document.documentElement.dataset.glass) === 'full');
   ok('lentille posée sur la barre de chat', await page.evaluate(() => /url\(/.test(getComputedStyle(document.querySelector('.composer')).backdropFilter)));
   ok('rien ne dépasse en largeur', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('.side').getBoundingClientRect().right < document.querySelector('.composer').getBoundingClientRect().left));
-  ok('titres groupés par date', (await $('.convs .sec-h').allTextContents()).slice(0, 2).join() === 'Épinglés,Aujourd\'hui');
+  { const t = await $('.convs .sec-h').allTextContents(), order = ['Épinglés', 'Aujourd\'hui', 'Hier', '7 derniers jours', '30 derniers jours', 'Plus ancien'].filter((x) => t.includes(x)); ok('titres groupés par date', t[0] === 'Épinglés' && t.length >= 4 && t.join() === order.join(), t); }
   // conversation, content under the controls
   await $('.side [data-conv=c1]').click(); await wait(T); await page.evaluate(() => { document.querySelector('#scroll').scrollTop = 400; }); await wait(300); await shot('2-chat');
   ok('le texte passe sous la barre de chat', await page.evaluate(() => { const s = document.querySelector('#scroll').getBoundingClientRect(), d = document.querySelector('.dock .composer').getBoundingClientRect(); return s.bottom > d.bottom && s.top < 5; }));

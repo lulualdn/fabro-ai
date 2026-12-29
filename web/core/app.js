@@ -11,6 +11,7 @@ const phrase = require('./phrase');
 const echo = require('./agent/echo');
 const mem = require('./mem');
 const freeze = require('./freeze');
+const warm = require('./warm');
 const llm = require('./agent/llm');
 const design = require('./design');
 const webtools = require('./agent/web');
@@ -28,7 +29,8 @@ async function init() {
   if (inited) return; inited = true;
   store.init(); db.init();
   try { const r = require('./migrate-artifacts').convertOnce(); if (r.done || r.failed) console.log('kit', r); } catch (e) { console.warn('kit', e.message); }
-  models.init((d) => self.ui('dl', d));
+  models.init((d) => { self.ui('dl', d); if (d.status === 'done' && d.model && !d.linked) require('./speed').onDownloaded(d.model); });
+  require('./speed').init();
   await engine.init((s) => self.ui('engine', s));
 }
 
@@ -100,14 +102,15 @@ async function fabroModels() {
   const mem = (specs.gpuBudgetGB || 0) + (specs.ramBudgetGB || 0);
   return PRESETS.models.map((p) => {
     const have = local.find((m) => m.repo === p.repo);
-    const fitsGpu = p.sizeGB * 1.15 <= (specs.gpuBudgetGB || 0);
+    const load = p.sizeGB - (p.tableGB || 0); // what really goes to memory: the table stays on the disk
+    const fitsGpu = load * 1.15 <= (specs.gpuBudgetGB || 0);
     // Rough speed: memory bandwidth bound. GPU ~ 380 GB/s (3060), RAM ~ 40 GB/s; MoE reads ~1/7 of the weights.
-    const read = p.moe ? p.sizeGB / 7 : p.sizeGB;
-    const gpuPart = Math.min(1, (specs.gpuBudgetGB || 0) / (p.sizeGB * 1.15));
+    const read = p.moe ? load / 7 : load;
+    const gpuPart = Math.min(1, (specs.gpuBudgetGB || 0) / (load * 1.15));
     const bw = specs.accel === 'cpu' ? 40 : 1 / (gpuPart / 380 + (1 - gpuPart) / 40);
-    return { ...p, installed: !!have, localId: have ? have.id : null, library: have ? have.library || 'default' : null, fitsGpu, fits: p.sizeGB * 1.1 <= mem,
-      tokS: Math.max(1, Math.round(bw / read * 0.55)), gpuGB: +Math.min(p.sizeGB, specs.gpuBudgetGB || 0).toFixed(1),
-      ramGB: +Math.max(0, p.sizeGB - (specs.gpuBudgetGB || 0)).toFixed(1) };
+    return { ...p, installed: !!have, localId: have ? have.id : null, library: have ? have.library || 'default' : null, fitsGpu, fits: load * 1.1 <= mem,
+      tokS: Math.max(1, Math.round(bw / read * 0.55)), gpuGB: +Math.min(load, specs.gpuBudgetGB || 0).toFixed(1),
+      ramGB: +Math.max(0, load - (specs.gpuBudgetGB || 0)).toFixed(1) };
   });
 }
 async function install(key, library) {
@@ -148,6 +151,7 @@ function systemPrompt(preset, settings) {
 // Attached files (text already extracted by the UI) travel in front of the user's words, in every later turn too.
 const withFiles = (m) => (m.files && m.files.length ? m.files.map((f) => `<fichier nom="${String(f.name).replace(/"/g, '')}">\n${f.text}\n</fichier>`).join('\n\n') + '\n\n' : '') + m.content;
 async function send({ convId, text, model = PRESETS.default, mode = 'chat', ephemeral = false, project = null, title = null, taskId = null, files = [] }) {
+  warm.stop();
   await init();
   await scanOthers();
   const settings = store.getSettings();
@@ -177,6 +181,32 @@ async function send({ convId, text, model = PRESETS.default, mode = 'chat', ephe
 }
 
 // Chat mode: one web search when the question obviously needs fresh facts (no extra model call to decide).
+// What never changes in a conversation, then the messages exactly as the engine already read them.
+function coreOf(conv, preset, settings) {
+  const pb = conv.project ? require('./projects').promptBlock(conv.project) : '';
+  return systemPrompt(preset, settings) + (preset.userSystem ? '\n\n' + preset.userSystem : '') + (pb ? '\n\n' + pb : '');
+}
+const asSent = (m) => freeze.withNote({ role: m.role, content: withFiles(m) }, m.sentNote);
+function historyOf(conv, n = conv.messages.length) {
+  const past = conv.messages.slice(0, n).map(asSent);
+  return conv.summary && conv.summary.upTo > 0 ? [{ role: 'user', content: '(Résumé de la conversation plus haut)\n' + conv.summary.text }, { role: 'assistant', content: 'Compris.' }, ...past.slice(conv.summary.upTo)] : past;
+}
+
+// The user starts typing: load the model and read what is already known, so that only their words are left to read.
+let readying = null;
+async function ready({ convId = null, model = PRESETS.default, project = null } = {}) {
+  await init(); const settings = store.getSettings();
+  if (settings.readAhead === false || running.size || readying || require('./governor').energyMode((settings.engine || {}).energy) === 'eco') return false;
+  const preset = withCfg(await presetOf(model), settings), local = await localFor(preset); if (!local || local.ext || (preset.key === 'chaton' && !local)) return false;
+  readying = (async () => {
+    const conv = (convId && db.getConversation(convId)) || { id: convId || '', messages: [], project };
+    const inst = await engine.ensure(local, { ctx: (settings.ctxByModel || {})[preset.key] || preset.ctx, ...(preset.engineOpts || {}) });
+    if (running.size) return false; // the message is already gone
+    const core = coreOf(conv, preset, settings), text = conv.id ? freeze.system(conv.id, `${preset.key}|${conv.mode || 'chat'}`, [{ id: 'core', text: core }], core).text : core;
+    engine.acquire(inst); try { return await warm.ahead(inst, [{ role: 'system', content: text }, ...historyOf(conv)], { reasoning: preset.reasoning }); } finally { engine.release(inst); }
+  })().catch(() => false).finally(() => { readying = null; });
+  return readying;
+}
 const NEEDS_WEB = /\b(aujourd'hui|actualit[ée]s?|derni[eè]res? nouvelles|en ce moment|cette semaine|r[ée]cent|prix|cours de|m[ée]t[ée]o|score|r[ée]sultats? d[eu]|qui a gagn[ée]|sortie de|quand sort|cherche|recherche sur (le )?(web|internet)|sur internet|202[4-9])\b/i;
 
 function generate(conv, reply, { preset, local, settings, mode, ephemeral, text, state }) {
@@ -215,13 +245,14 @@ function generate(conv, reply, { preset, local, settings, mode, ephemeral, text,
       } else {
         // Cache-stable prompt (freeze.js): the core stays the same for the whole chat; what depends on this
         // message (skills, memory, search results) travels in a note in front of the latest user message.
-        const pb = conv.project ? require('./projects').promptBlock(conv.project) : '';
-        const core = systemPrompt(preset, settings) + (preset.userSystem ? '\n\n' + preset.userSystem : '') + (pb ? '\n\n' + pb : '');
-        let sys = '';
-        { const sk = require('./harness').skillsFor(ask); if (sk) { sys += '\n\n' + sk.text; dbg.skills = sk.names; } }
-        if (!ephemeral && settings.memory !== false) { const mb = mem.promptBlock(ask, preset.size === 'tiny' ? 400 : 1200); if (mb) sys += '\n\n' + mb; }
+        const core = coreOf(conv, preset, settings);
+        // What this message needs, unless an earlier note of the conversation already says it word for word.
+        const said = conv.messages.slice((conv.summary && conv.summary.upTo) || 0, -2).map((m) => m.sentNote || '').join('\n');
+        let sys = ''; const add = (t) => { if (!said.includes(t)) sys += '\n\n' + t; };
+        { const sk = require('./harness').skillsFor(ask); if (sk) { add(sk.text); dbg.skills = sk.names; } }
+        if (!ephemeral && settings.memory !== false) { const mb = mem.promptBlock(ask, preset.size === 'tiny' ? 400 : 1200); if (mb) add(mb); }
         const dz = preset.key !== 'chaton' && settings.artifacts !== false ? design.promptFor(ask) : null;
-        if (dz) { sys += '\n\n' + dz.text; dbg.design = dz.direction.id; }
+        if (dz) { add(dz.text); dbg.design = dz.direction.id; }
         if (NEEDS_WEB.test(ask) && (preset.tools === '*' || (preset.tools || []).includes('web_search'))) {
           emit({ status: 'searching' });
           try {
@@ -232,10 +263,9 @@ function generate(conv, reply, { preset, local, settings, mode, ephemeral, text,
           } catch (e) { dbg.search = { error: e.message }; }
           emit({ status: 'thinking' });
         }
-        let past = conv.messages.slice(0, -1).map((m) => ({ role: m.role, content: withFiles(m) }));
+        let past = historyOf(conv, conv.messages.length - 1);
         // Rolling summary: past 70 % of the context, the oldest messages are replaced by a summary (kept in conv.summary).
         const est = (l) => Math.round((core.length + sys.length + l.reduce((n, m) => n + m.content.length, 0)) / 3.2);
-        if (conv.summary && conv.summary.upTo > 0) past = [{ role: 'user', content: '(Résumé de la conversation plus haut)\n' + conv.summary.text }, { role: 'assistant', content: 'Compris.' }, ...past.slice(conv.summary.upTo)];
         if (est(past) > ctx * 0.7 && conv.messages.length > 6) {
           emit({ status: 'summarizing' });
           const cut = conv.messages.length - 5;
@@ -244,16 +274,17 @@ function generate(conv, reply, { preset, local, settings, mode, ephemeral, text,
             { role: 'system', content: 'Résume cette conversation en gardant les faits, décisions, chiffres et demandes en cours. 15 lignes au plus.' },
             { role: 'user', content: (conv.summary ? 'Résumé précédent :\n' + conv.summary.text + '\n\nSuite :\n' : '') + old }] });
           conv.summary = { upTo: cut, text: r.text.trim(), at: Date.now() };
-          past = [{ role: 'user', content: '(Résumé de la conversation plus haut)\n' + conv.summary.text }, { role: 'assistant', content: 'Compris.' }, ...conv.messages.slice(cut, -1).map((m) => ({ role: m.role, content: withFiles(m) }))];
+          past = [{ role: 'user', content: '(Résumé de la conversation plus haut)\n' + conv.summary.text }, { role: 'assistant', content: 'Compris.' }, ...conv.messages.slice(cut, -1).map(asSent)];
           dbg.summary = conv.summary.text;
           emit({ status: 'thinking' });
         }
         const fz = freeze.system(conv.id, `${preset.key}|${conv.mode || 'chat'}`, [{ id: 'core', text: core }], core);
         const late = [fz.late, sys.trim()].filter(Boolean).join('\n\n');
-        if (late && past.length && past[past.length - 1].role === 'user') past[past.length - 1] = freeze.withNote(past[past.length - 1], late);
+        if (late && past.length && past[past.length - 1].role === 'user') { past[past.length - 1] = freeze.withNote(past[past.length - 1], late); conv.messages[conv.messages.length - 2].sentNote = late; } // stays in place on the next turns: nothing before it is read twice
         else if (late) fz.text += '\n\n' + late;
         const msgs = [{ role: 'system', content: fz.text }, ...past];
         dbg.prompt = fz.text + (late ? '\n\n--- note avant le dernier message ---\n' + late : '');
+        if (!inst.ext) dbg.start = await warm.begin(inst, fz.text, { reasoning: preset.reasoning, signal: ac.signal });
         const r = await llm.complete(inst.port, { messages: msgs, temperature: preset.temperature, reasoning: preset.reasoning, signal: ac.signal, maxTokens: preset.maxTokens, sampling: preset.sampling,
           onThink: (t) => emit({ thinking: t }), onTok: (t) => { reply.content += t; emit({ tok: t }); } });
         if (reply.sources && /\[\d\]/.test(reply.content)) { const add = '\n\n**Sources**\n' + reply.sources.map((x, i) => `${i + 1}. [${x.title}](${x.url})`).join('\n'); reply.content += add; emit({ tok: add }); }
@@ -339,6 +370,7 @@ H('app:init', async () => { await init(); return { settings: store.getSettings()
 H('models:fabro', async () => { await init(); return fabroModels(); });
 H('models:install', async (key, library) => { await init(); return install(key, library); });
 H('models:disk', freeDisk);
+for (const [ch, fn] of [['get', 'get'], ['measure', 'measure'], ['add', 'addTo'], ['cancel', 'cancel']]) H('speed:' + ch, async (id) => { await init(); return require('./speed')[fn](id); });
 // Emplacements : bibliothèques de modèles (un dossier choisi dans le sélecteur natif, déjà autorisé côté Rust),
 // déplacement d'un modèle, environnements et dossiers contrôlés (places.rs).
 const placesView = async () => { await init(); const [p, libs, local] = await Promise.all([self.host.call('places.get', {}), models.librariesView(), models.listLocal()]);
@@ -354,6 +386,7 @@ H('places:move', async (id, lib) => { await init(); await models.move(id, lib, (
 H('places:op', async (op, a) => { if (!['setEnv', 'revoke', 'setGrant', 'resetOutput'].includes(op)) throw new Error('op'); await self.host.call('places.' + op, a || {}); return placesView(); });
 H('models:catalog', async () => { await init(); return models.catalog(); });
 H('chat:send', send);
+H('chat:ready', ready);
 H('chat:stop', (convId) => { const a = running.get(convId); if (a) a.abort(); return !!a; });
 H('conv:list', async () => { await init(); return db.listConversations(); });
 H('conv:get', async (id) => { await init(); const c = db.getConversation(id); if (c) c.running = running.has(id); return c; });

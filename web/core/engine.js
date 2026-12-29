@@ -8,6 +8,7 @@ const path = require('path');
 const system = require('./system');
 const store = require('./store');
 const memory = require('./memory');
+const warm = require('./warm');
 const monitor = require('./monitor');
 const governor = require('./governor');
 const autotune = require('./autotune');
@@ -77,6 +78,15 @@ function applyPriority() { H('priority', { level: governor.processPriority(energ
 
 // Plans a launch: governor budget (headroom for the OS and other apps) + autotune (threads, layers, ctx, KV,
 // prompt cache, polling) + the engine build's capabilities. Explicit user values win.
+// The embedding table of Gemma 4 E2B/E4B, Qwen4… can stay on the disk: 1.8 GB of memory saved for Fabro Chat, same speed on an SSD.
+// true: asked for · undefined: the engine decides (over 4 GB) · false: it goes to memory (old build, hard disk)
+async function lazyFor(model, caps, budget) {
+  const table = memory.tableOf(model); if (!table || !caps || !caps.flags.has('--lazy-mode')) return false;
+  const d = await Promise.race([require('./storage').classify(path.dirname(model.path)).catch(() => null), new Promise((r) => setTimeout(r, 1500, null))]);
+  const kind = (d && d.kind) || 'unknown', tight = (model.sizeBytes || 0) / 2 ** 30 > ((budget && budget.ramGB) || 0) * 0.5;
+  if (/ssd/.test(kind) || (kind === 'unknown' && tight)) return true;
+  return table > 4 * 2 ** 30 ? undefined : false;
+}
 async function planLaunch(meta, model, o, key, specs) {
   const cpuOnly = meta.variant === 'cpu';
   const sp = cpuOnly ? { ...specs, accel: 'cpu', gpuBudgetGB: 0, unified: false } : specs;
@@ -84,6 +94,10 @@ async function planLaunch(meta, model, o, key, specs) {
     system.cpuTopology(), autotune.capabilities(meta, binEnv(meta.bin, meta.dir)),
     governor.currentBudget(sp, { exceptKey: key }), o.role ? null : autotune.cachedBench(model, specs, null, meta).catch(() => null),
   ]);
+  o = { ...o, lazy: await lazyFor(model, caps, bud) };
+  // the accelerator chosen by the arena takes memory too
+  const spec = (o._specPairs || (o._bench ? [] : require('./arena').pairsFor(model, o, meta.tag))).find((p) => p[0] === '-md');
+  if (spec) { try { model = { ...model, accelBytes: fs.statSync(spec[1]).size }; } catch {} }
   const t = autotune.tune(model, o, { specs: sp, topo, caps, budget: bud, mode: energyMode(), explicit: o._explicit || {}, bench: o._noBench ? null : bench, planFn: memory.plan });
   t.caps = caps;
   return t;
@@ -93,10 +107,12 @@ function argsFor(model, o, pl, port, tuned, safe, meta) {
   let pairs = tuned.pairs.map((p) => p.slice());
   const setv = (f, v) => { const p = pairs.find((x) => x[0] === f); if (p) p[1] = v; };
   setv('-c', pl.ctx); setv('-ngl', pl.ngl);
-  if (!pl.cpuMoe) pairs = pairs.filter((p) => p[0] !== '--cpu-moe');
+  if (!pl.cpuMoe) pairs = pairs.filter((p) => p[0] !== '--cpu-moe' && p[0] !== '--n-cpu-moe');
+  else if (pairs.some((p) => p[0] === '--n-cpu-moe') && !(pl.nCpuMoe < pl.layers)) pairs = pairs.map((p) => (p[0] === '--n-cpu-moe' ? ['--cpu-moe'] : p));
   if (o.poll !== undefined && o.poll !== null) { pairs = pairs.filter((p) => p[0] !== '--poll'); pairs.push(['--poll', o.poll]); } // benchmark candidates
   if (o.threads > 0 && o._bench) { pairs = pairs.filter((p) => p[0] !== '-t'); pairs.push(['-t', o.threads]); }
-  if (safe) pairs = pairs.filter((p) => !['-ctk', '-ctv', '-cram', '-tb', '--poll', '-b', '-ub'].includes(p[0])).map((p) => (p[0] === '-fa' ? ['-fa', 'auto'] : p));
+  if (!safe && !o._noExtra) for (const [f, v] of tuned.extra || []) { pairs = pairs.filter((p) => p[0] !== f); if (v !== undefined) pairs.push(v === true ? [f] : [f, v]); }
+  if (safe) pairs = pairs.filter((p) => !['-ctk', '-ctv', '-cram', '-tb', '--poll', '-b', '-ub', '--lazy-mode'].includes(p[0])).map((p) => (p[0] === '-fa' ? ['-fa', 'auto'] : p));
   // speculative decoding chosen by the arena (arena.js) for this model and build; never in safe mode
   if (!safe) { try { pairs.push(...require('./arena').pairsFor(model, o, meta && meta.tag).map((p) => p.slice())); } catch (e) { console.error('arena', e); } }
   // Réglages › Modèles › Voir plus de paramètres (explicit user values)
@@ -105,7 +121,7 @@ function argsFor(model, o, pl, port, tuned, safe, meta) {
     if (o.batch > 0) put('-b', o.batch);
     if (o.ubatch > 0) put('-ub', o.ubatch);
     if (o.userThreads > 0) put('-t', o.userThreads);
-    if (o.mlock) put('--mlock', true);
+    if (o.mlock) { if (tuned.caps && !tuned.caps.flags.has('--mlock') && tuned.caps.flags.has('--load-mode')) put('--load-mode', 'mmap+mlock'); else put('--mlock', true); } // renamed at the end of 2026
     // Turbo: a small draft model with the same tokenizer proposes tokens, the big one checks them.
     if (o.draft && fs.existsSync(o.draft) && tuned.caps && tuned.caps.flags) {
       const f = tuned.caps.flags, has = (x) => f.has(x);
@@ -151,9 +167,11 @@ function publish(extra = {}) {
 async function launch(meta, model, o, key, pl, tuned, safe = false) {
   const port = await freePort();
   const { args, dropped } = argsFor(model, o, pl, port, tuned, safe, meta);
+  let slots = ''; // where the start of the prompt is kept between two launches (warm.js)
+  if (!safe && !o.role && !o._bench && !model.mmproj && warm.worth(pl) && autotune.has(tuned.caps, '--slot-save-path')) { try { slots = warm.dir(); args.push('--slot-save-path', slots); } catch {} }
   if (!fs.existsSync(model.path)) throw new EngineError('MODEL_FILE', 'The model file is missing (moved or deleted?)', model.path);
 
-  const inst = { key, model, opts: o, plan: pl, port, proc: null, status: 'loading', lastUsed: Date.now(), busy: 0, startedAt: Date.now(), log: [], tuned, args, dropped };
+  const inst = { key, model, opts: o, plan: pl, port, proc: null, status: 'loading', lastUsed: Date.now(), busy: 0, startedAt: Date.now(), log: [], tuned, args, dropped, slots, tag: `${meta.tag}:${meta.variant}`, kv: tuned.summary.kvType };
   instances.set(key, inst);
   governor.startWatcher();
   publish({ error: null, errorCode: null });
@@ -266,6 +284,8 @@ async function ensure(model, overrides = {}) {
       }
       // Out of memory: offload fewer layers, then a smaller context.
       if (e1.code === 'OUT_OF_MEMORY' && gpu) {
+        if (pl.cpuMoe && pl.nCpuMoe < pl.layers) { try { return await launch0({ ...o, _noExtra: true }, { ...pl, nCpuMoe: pl.layers }); } catch (e) { if (e.code !== 'OUT_OF_MEMORY') { fail(e); throw e; } } }
+        else if (tuned.extra && tuned.extra.length) { try { return await launch0({ ...o, _noExtra: true }, pl); } catch {} }
         const steps = [Math.floor(pl.layers * 0.6), Math.floor(pl.layers * 0.3), 0].filter((n) => n < (pl.ngl > 900 ? pl.layers + 1 : pl.ngl));
         for (const ngl of steps) {
           try { return await launch0(o, { ...pl, ngl, cpuMoe: false, mode: ngl ? 'split' : 'cpu' }); } catch (e) { if (e.code !== 'OUT_OF_MEMORY') break; }
@@ -415,10 +435,10 @@ async function maxContext(model) {
 
 // ───────────────────────────── autotune hooks ─────────────────────────────
 async function yieldBench() {
-  const st = autotune.status();
-  if (!st.running) return;
-  autotune.cancel();
-  for (let i = 0; i < 100 && autotune.status().running; i++) await sleep(100);
+  const arena = require('./arena'), on = () => autotune.status().running || arena.status().running;
+  if (!on()) return;
+  autotune.cancel(); arena.cancel();
+  for (let i = 0; i < 100 && on(); i++) await sleep(100);
 }
 const benchApi = {
   async meta() { return readMeta(); },
@@ -428,18 +448,19 @@ const benchApi = {
     const specs = await system.getSpecs();
     const recent = [...instances.values()].filter((i) => !i.opts._bench && !i.opts.role && !i.busy).sort((a, b) => b.lastUsed - a.lastUsed);
     for (const i of recent) if (!(await autotune.cachedBench(i.model, specs, null, meta))) return { model: i.model };
+    for (const i of recent) if (!meta.engine && !require('./arena').resultFor(i.model, meta.tag)) return { model: i.model, arena: true };
     return null;
   },
   async benchInfo(model) {
     const meta = await readMeta(); const specs = await system.getSpecs(); const topo = await system.cpuTopology();
     const o = { ...optionsFor(model), _explicit: explicitFor(model), _noBench: true };
     const t = await planLaunch(meta, model, o, 'bench', specs);
-    return { specs, topo, meta, base: t.summary, gpuFull: t.plan.mode === 'gpu' || t.plan.mode === 'moe' };
+    return { specs, topo, meta, base: t.summary, gpuFull: t.plan.mode === 'gpu' || t.plan.mode === 'moe', ways: t.ways };
   },
   // launches a throwaway server of `model` with candidate settings (stops the idle copy of the same model first)
   async benchLaunch(model, cand, signal) {
     for (const i of [...instances.values()]) if (i.model.path === model.path && !i.busy) { benchApi._was = benchApi._was || i.model; await stopInstance(i); }
-    const inst = await ensure(model, { threads: cand.threads, poll: cand.poll, ctx: cand.ctx, spec: cand.spec, _specPairs: cand._specPairs, _bench: true, _noBench: true, _signal: signal, preload: 'demand' });
+    const inst = await ensure(model, { threads: cand.threads, poll: cand.poll, sharing: cand.sharing, ctx: cand.ctx, spec: cand.spec, _specPairs: cand._specPairs, _bench: true, _noBench: true, _signal: signal, preload: 'demand' });
     return { port: inst.port, stop: () => stopInstance(inst) };
   },
   async afterBench(model) {

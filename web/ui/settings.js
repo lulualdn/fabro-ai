@@ -83,9 +83,9 @@
   let modelKey = null;
   P.models = async () => {
     if (modelKey) return P.model(modelKey);
-    return C.modelsPane() + await enginesGroup() + group('llama.cpp', `<div class="list">${field('engine.variant', get('engine.variant', ''), 'Calcul', { options: [['', 'Carte graphique si possible'], ['cpu', 'Processeur seulement']] })}</div>`
+    return C.modelsPane() + group('Attente', `<div class="list">${sw('readAhead', get('readAhead', true), 'Préparer la réponse pendant que tu écris', 'Charge le modèle et relit la conversation dès tes premières lettres. Inactif sur batterie.')}</div>`) + await enginesGroup() + group('llama.cpp', `<div class="list">${field('engine.variant', get('engine.variant', ''), 'Calcul', { options: [['', 'Carte graphique si possible'], ['cpu', 'Processeur seulement']] })}</div>`
         + adv('engine', `<div class="list">${field('engine.idleMinutes', get('engine.idleMinutes', 30), 'Libérer la mémoire après (min sans message)', { type: 'number', min: 1, w: 70 })}
-          ${field('engine.extraArgs', get('engine.extraArgs', ''), 'Arguments llama-server pour tous les modèles', { ph: '--mlock', w: 220 })}</div>`));
+          ${field('engine.extraArgs', get('engine.extraArgs', ''), 'Arguments llama-server pour tous les modèles', { ph: '--prio 1', w: 220 })}</div>`));
   };
   // Moteurs : llama.cpp (intégré), Ollama (option), Strata (bêta, installé et lancé par Fabro).
   async function enginesGroup() {
@@ -108,6 +108,7 @@
   }
   P.model = (key) => {
     const m = C.preset(key), cfg = (get('modelCfg', {})[key]) || {};
+    const lid = m.localId || ((C.S.models || []).find((x) => x.key === key) || {}).localId; // the installed file, if any
     const v = (k, d) => (cfg[k] ?? d);
     const id = 'model:' + key;
     return `<button class="back" data-model="">${ic('left', 'down')}Modèles</button>`
@@ -115,6 +116,7 @@
       + group('Réponses', `<div class="list">${range(`modelCfg.${key}.temp`, v('temp', m.temperature ?? 0.7), 'Température', 0, 2, 0.05, (x) => (+x).toFixed(2))}
         ${m.reasoning ? field(`modelCfg.${key}.reasoning`, v('reasoning', m.reasoning), 'Réflexion', { options: [['low', 'Courte'], ['medium', 'Moyenne'], ['high', 'Longue']] }) : ''}
         <label class="li col"><span>Instructions pour ce modèle<small class="help">Ajoutées au prompt système, seulement pour ce modèle.</small></span><textarea data-k="modelCfg.${key}.system" rows="3" placeholder="Ex. : réponds toujours avec des exemples.">${C.esc(v('system', ''))}</textarea></label></div>`)
+      + (m.ext || !lid ? '' : group('Vitesse', `<div data-speed="${C.esc(lid)}"></div>`))
       + (m.ext ? '' : group('Moteur', `<div class="list">${field(`modelCfg.${key}.engine`, v('engine', 'llama'), 'Moteur', { options: [['llama', 'llama.cpp (conseillé)'], ['ik', 'ik_llama.cpp (optimisé)'], ...(m.strata ? [['strata', 'Strata (bêta)']] : [])], help: 'ik_llama.cpp va plus vite sur processeur et quand un gros modèle MoE ne tient pas en entier sur la carte graphique.' + (m.strata ? ' Strata répartit le modèle entre carte graphique, RAM et SSD.' : '') + ' Installe-les dans Modèles › Moteurs.' })}
         <div class="li col" data-drafts="${C.esc(key)}" data-cur="${C.esc(v('draft', ''))}"><span>Turbo<small class="help">Recherche des petits modèles compatibles…</small></span></div></div>`))
       + group('Contexte', `<div class="slider" id="ctx" data-key="${key}" data-native="${m.nativeCtx || 32768}" data-reco="${m.ctx || 8192}"></div>`)

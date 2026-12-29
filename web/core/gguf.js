@@ -92,11 +92,31 @@ function summarize(file) {
   return {
     arch, name: kv['general.name'] || '', layers, heads, headsKv, emb, keyLen, valLen,
     ctxTrain: g('context_length') || 0,
-    window: g('attention.sliding_window') || 0,
+    window: g('attention.sliding_window') || 0, ff: num(g('feed_forward_length')) || 0,
     experts, expertsUsed: g('expert_used_count') || 0, moe: experts > 1,
     fileType: FILE_TYPES[kv['general.file_type']] || '',
     chatTemplate: typeof kv['tokenizer.chat_template'] === 'string',
   };
 }
 
-module.exports = { readMeta, summarize };
+// Size of the per-layer / n-gram embedding table of a file (Gemma 4 E2B and E4B, Qwen4…), 0 when it has none.
+// llama.cpp never puts that table on the graphics card, and can leave it on the disk (--lazy-mode).
+const TABLE = 'per_layer_token_embd.weight';
+function tableBytes(file) {
+  const fd = fs.openSync(file, 'r');
+  try {
+    const r = new Reader(fd); r.ensure(4);
+    if (r.buf.toString('ascii', 0, 4) !== 'GGUF') return 0;
+    r.pos = 4; r.u32(); const tensors = r.u64(), kvs = r.u64(); let align = 32;
+    for (let i = 0; i < kvs; i++) { const key = r.str(), t = r.u32(), v = r.value(t, false); if (key === 'general.alignment') align = v; }
+    let at = -1; const offs = [];
+    for (let i = 0; i < tensors; i++) { const name = r.str(), dims = r.u32(); for (let d = 0; d < dims; d++) r.u64(); r.u32(); const off = r.u64(); offs.push(off); if (name === TABLE) at = off; }
+    if (at < 0) return 0;
+    const next = offs.filter((o) => o > at).sort((a, b) => a - b)[0];
+    if (next !== undefined) return next - at;
+    const head = r.filePos - (r.buf.length - r.pos); // the data starts after the header, aligned
+    return Math.max(0, fs.fstatSync(fd).size - Math.ceil(head / align) * align - at);
+  } finally { fs.closeSync(fd); }
+}
+
+module.exports = { readMeta, summarize, tableBytes };

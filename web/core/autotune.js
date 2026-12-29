@@ -18,7 +18,7 @@ const governor = require('./governor');
 const ALIASES = {
   '-m': ['--model'], '-c': ['--ctx-size'], '-ngl': ['--gpu-layers', '--n-gpu-layers'], '-t': ['--threads'], '-tb': ['--threads-batch'],
   '-b': ['--batch-size'], '-ub': ['--ubatch-size'], '-np': ['--parallel'], '-fa': ['--flash-attn'], '-ctk': ['--cache-type-k'], '-ctv': ['--cache-type-v'],
-  '-cram': ['--cache-ram'], '-cmoe': ['--cpu-moe'], '--cpu-moe': ['-cmoe'], '-mm': ['--mmproj'], '--mmproj': ['-mm'],
+  '-cram': ['--cache-ram'], '-cmoe': ['--cpu-moe'], '--cpu-moe': ['-cmoe'], '--n-cpu-moe': ['-ncmoe'], '-mm': ['--mmproj'], '--mmproj': ['-mm'],
 };
 // What every build Fabro ever shipped understood (used when --help can't be read): keeps the old behaviour.
 const LEGACY = ['-m', '--host', '--port', '-c', '--jinja', '-np', '-ngl', '--cache-reuse', '--cpu-moe', '-fa', '-ctk', '-ctv', '-t', '--poll', '--mmproj', '-b', '-ub', '--embedding', '--reranking'];
@@ -97,6 +97,26 @@ function explicitKeys(globalEngine = {}, profile = {}) {
   return e;
 }
 
+// Other ways to share a model between the card and the memory. Which one wins depends on the card, the memory and the
+// link between them, so none is taken on faith: they are only used once run() has measured them faster on this PC.
+//   ffn    dense model that does not fit: attention and KV cache stay on the card, the feed-forward of N layers goes to RAM
+//   cache  experts in RAM, the most used ones copied to the card as they are needed (docs/moe-cache.md in llama.cpp)
+function sharing(plan, budget, caps) {
+  const out = [], room = (budget.vramGB || 0);
+  if (!caps || !room) return out;
+  if (plan.mode === 'split' && !plan.moe && has(caps, '--n-cpu-ffn')) {
+    const s = plan.shape || {}, q = (s.heads || 0) * (s.keyLen || 0), kv = (s.headsKv || 0) * (s.keyLen || 0);
+    const share = s.ff && q ? 3 * s.ff / (3 * s.ff + 2 * q + 2 * kv) : 0.6, per = plan.weightsGB / (plan.layers + 1);
+    const n = Math.ceil((plan.totalGB - room) / (per * share)) + 1;
+    if (n > 0 && n <= plan.layers) out.push({ name: 'ffn', pairs: [['-ngl', 999], ['--n-cpu-ffn', n]] });
+  }
+  if (plan.mode === 'moe' && plan.nCpuMoe > 0 && has(caps, '--moe-cache-mib')) {
+    const mib = Math.floor((room - (plan.weightsGB * 0.12 + plan.kvGB + plan.computeGB)) * 1024 * 0.85);
+    if (mib >= 512) for (const cpu of [0, 0.5]) out.push({ name: `cache${cpu ? '-cpu' : ''}`, warm: 160, pairs: [['--n-cpu-moe'], ['--cpu-moe', true], ['--moe-cache-mib', mib], ['--moe-cache-cpu-share', cpu]] });
+  }
+  return out;
+}
+
 // Returns { opts, plan, args (pairs, before capability filtering), why[], summary, refused }
 // ctx: { specs, topo, budget, caps, mode ('eco'|'balanced'|'performance'), explicit, bench (cached winner), planFn }
 function tune(model, o, ctx) {
@@ -104,7 +124,7 @@ function tune(model, o, ctx) {
   const why = [];
   const role = o.role || 'chat';
   const faOk = has(caps, '-fa') && (!caps || caps.faValue);
-  let opts = { ...o, kvOk: faOk && !explicit.kvType && role === 'chat' };
+  let opts = { ...o, kvOk: faOk && !explicit.kvType && role === 'chat', moeSplit: !!caps && has(caps, '--n-cpu-moe') };
   const fit = governor.fitPlan(planFn, model, opts, specs, ctx.budget, { explicit });
   opts = fit.opts; const plan = fit.plan;
   if (fit.steps.length) why.push(...fit.steps.map((s) => `to fit in memory: ${s}`));
@@ -128,6 +148,8 @@ function tune(model, o, ctx) {
   let batch = null, ubatch = null;
   if (plan.mode === 'cpu' && (specs.ramGB || 8) <= 8) { batch = 512; ubatch = 256; why.push('smaller batches (little memory)'); }
   if (bench && bench.ubatch) ubatch = bench.ubatch;
+  const ways = role === 'chat' ? sharing(plan, ctx.budget, caps) : [], way = ways.find((w) => w.name === (o.sharing || (bench && bench.sharing)));
+  if (way) why.push(`${way.name === 'ffn' ? 'attention on the GPU, part of the feed-forward in RAM' : 'most used experts cached on the GPU'} (measured fastest)`);
 
   // prompt cache kept in RAM by llama-server (default up to 8 GB!): bounded by what is really left
   let cacheRam = null;
@@ -142,8 +164,10 @@ function tune(model, o, ctx) {
     pairs.push(['-b', 2048], ['-ub', 2048], [role === 'embed' ? '--embedding' : '--reranking']);
   } else {
     pairs.push(['--jinja'], ['--cache-reuse', 256]);
-    if (plan.cpuMoe) pairs.push(['--cpu-moe']);
+    if (plan.cpuMoe && plan.nCpuMoe < plan.layers) { pairs.push(['--n-cpu-moe', plan.nCpuMoe]); why.push(`experts of ${plan.layers - plan.nCpuMoe}/${plan.layers} layers kept on the GPU`); }
+    else if (plan.cpuMoe) pairs.push(['--cpu-moe']);
     if (faOk || !caps) pairs.push(['-fa', o.flashAttn || 'auto']);
+    if (o.lazy === true && plan.tableOn === 'disk') { pairs.push(['--lazy-mode', 'on']); why.push(`${plan.tableGB} GB of the model left on the disk`); }
     const kv = opts.kvType || 'f16';
     if (kv !== 'f16') pairs.push(['-ctk', kv], ['-ctv', kv]);
     if (cacheRam != null) pairs.push(['-cram', cacheRam]);
@@ -162,7 +186,7 @@ function tune(model, o, ctx) {
     tokPerSec: bench ? bench.tokPerSec : null, measured: !!bench,
     text: `${plan.mode === 'cpu' ? 'CPU only' : `${layers} layers on GPU`}, ${threads || 'default'} threads${bench && bench.tokPerSec ? `, ${bench.tokPerSec} tok/s` : ''}`,
   };
-  return { opts, plan, pairs, why, summary, refused: fit.refused, fits: fit.fits, slow: !!fit.slow, tight: !!fit.tight };
+  return { opts, plan, pairs, why, summary, extra: way ? way.pairs : null, ways, refused: fit.refused, fits: fit.fits, slow: !!fit.slow, tight: !!fit.tight };
 }
 function materialize(pairs, port, caps) {
   const p = pairs.map(([f, ...v]) => [f, ...v.map((x) => (x === '{port}' ? String(port) : x))]);
@@ -185,7 +209,7 @@ async function benchKey(model, specs, topo, meta) {
 async function cachedBench(model, specs, topo, meta) { const c = await cache(); return c[await benchKey(model, specs, topo, meta)] || null; }
 
 // Candidate configs around the planned one (2-3 of them).
-function candidates(base, topo, gpuFull) {
+function candidates(base, topo, gpuFull, ways = []) {
   const t = base.threads || 1;
   const list = [{ name: 'planned', threads: t, poll: base.poll }];
   if (gpuFull) {
@@ -195,16 +219,16 @@ function candidates(base, topo, gpuFull) {
     if (t >= 4) list.push({ name: 'fewer-threads', threads: t - (t >= 8 ? 2 : 1), poll: base.poll });
     list.push({ name: 'no-poll', threads: t, poll: 0 });
   }
-  return list.slice(0, 3);
+  return [...list.slice(0, ways.length ? 2 : 3), ...ways.map((w) => ({ name: w.name, sharing: w.name, warm: w.warm, threads: t, poll: base.poll }))];
 }
 
 // One measurement on a running server: warm-up, then a fixed prompt and ~48 generated tokens.
-async function measure(port, signal) {
+async function measure(port, signal, warm = 4) {
   const url = `http://127.0.0.1:${port}/completion`;
   const prompt = 'Write a short, friendly paragraph about why the sky looks blue during the day and red at sunset. '.repeat(3);
   const body = (n) => JSON.stringify({ prompt, n_predict: n, temperature: 0, cache_prompt: false, ignore_eos: true, stream: false });
   const post = async (n) => { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body(n), signal }); if (!r.ok) throw new Error('bench HTTP ' + r.status); return r.json(); };
-  await post(4);
+  await post(warm);
   const j = await post(48);
   const t = j.timings || {};
   return { tokPerSec: +(t.predicted_per_second || 0).toFixed(1), promptPerSec: +(t.prompt_per_second || 0).toFixed(1) };
@@ -229,7 +253,8 @@ async function maybeBench() {
   if (!governor.isIdle(90000) || governor.env.battery) return scheduleIdleCheck(), null;
   const target = await engineApi.benchTarget();
   if (!target) return null;
-  return run(target.model, { reason: 'idle' });
+  if (target.arena) { try { await require('./arena').run(target.model, engineApi); } finally { engineApi.afterBench(target.model).catch(() => {}); } return scheduleIdleCheck(), null; }
+  const r = await run(target.model, { reason: 'idle' }); scheduleIdleCheck(); return r; // the accelerators next, if still idle
 }
 // Runs the benchmark for one model now (cancellable). Returns the stored result.
 async function run(model, { reason = 'manual' } = {}) {
@@ -239,13 +264,13 @@ async function run(model, { reason = 'manual' } = {}) {
   const results = [];
   try {
     const info = await engineApi.benchInfo(model); // { specs, topo, meta, base: tune summary, gpuFull }
-    const cands = candidates(info.base, info.topo, info.gpuFull);
+    const cands = candidates(info.base, info.topo, info.gpuFull, info.ways);
     for (const c of cands) {
       if (ctrl.signal.aborted) break;
       let srv = null;
       try {
-        srv = await engineApi.benchLaunch(model, { threads: c.threads, poll: c.poll, ctx: Math.min(info.base.ctx || 4096, 4096) }, ctrl.signal);
-        const m = await measure(srv.port, ctrl.signal);
+        srv = await engineApi.benchLaunch(model, { threads: c.threads, poll: c.poll, sharing: c.sharing, ctx: Math.min(info.base.ctx || 4096, 4096) }, ctrl.signal);
+        const m = await measure(srv.port, ctrl.signal, c.warm);
         results.push({ ...c, ...m });
       } catch (e) { if (ctrl.signal.aborted) break; results.push({ ...c, error: String(e.message || e) }); }
       finally { if (srv) await srv.stop().catch(() => {}); }
@@ -256,7 +281,7 @@ async function run(model, { reason = 'manual' } = {}) {
     const planned = ok.find((r) => r.name === 'planned');
     let best = ok.reduce((a, b) => (b.tokPerSec > a.tokPerSec ? b : a));
     if (planned && best !== planned && best.tokPerSec < planned.tokPerSec * 1.03) best = planned; // keep the plan unless clearly faster
-    const entry = { threads: best.threads, poll: best.poll, tokPerSec: best.tokPerSec, promptPerSec: best.promptPerSec, chose: best.name, results, at: Date.now() };
+    const entry = { threads: best.threads, poll: best.poll, tokPerSec: best.tokPerSec, promptPerSec: best.promptPerSec, sharing: best.sharing, chose: best.name, results, at: Date.now() };
     const c = await cache(); c[await benchKey(model, info.specs, info.topo, info.meta)] = entry; await saveCache();
     state.last = { model: model.id, ...entry };
     return state.last;
@@ -268,4 +293,4 @@ async function run(model, { reason = 'manual' } = {}) {
 const status = () => ({ running: state.running && { model: state.running.model, since: state.running.started, reason: state.running.reason }, last: state.last });
 const cancel = () => { if (state.running) state.running.abort(); return true; };
 
-module.exports = { parseHelp, filterArgs, capabilities, has, explicitKeys, tune, materialize, candidates, cachedBench, benchKey, init, scheduleIdleCheck, maybeBench, run, status, cancel, LEGACY, ENGINE_DEFAULTS, _measure: measure };
+module.exports = { parseHelp, filterArgs, capabilities, has, explicitKeys, tune, sharing, materialize, candidates, cachedBench, benchKey, init, scheduleIdleCheck, maybeBench, run, status, cancel, LEGACY, ENGINE_DEFAULTS, _measure: measure };

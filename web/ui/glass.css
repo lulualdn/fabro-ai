@@ -195,3 +195,13 @@ html[data-motion=calm] :is(.pop,.spot,.scrim .dialog,.enter-msg){animation-name:
 @media (prefers-reduced-motion:reduce){.win,.side,.tb-r,.down-btn,.cap,.btn,.chip,.send{transition:none} .pop,.spot,.scrim .dialog,.enter-msg{animation-name:scrimIn;animation-duration:.12s}}
 @media (max-width:860px){.win:not([data-sb=hidden]){--side:76px} .set{grid-template-columns:64px minmax(0,1fr)} .set nav{padding-left:12px} .set nav .row span,.set-q{display:none} .set .sbody{padding-left:12px;padding-right:18px}}
 [data-skin=cli] :is(.side,.composer,.cap,.pop,.spot){border-radius:2px}
+
+/* Vitesse : mesures d'un modèle */
+[data-speed] .btn{flex:none;white-space:nowrap}
+.sp-rows{display:grid;gap:10px;width:100%;margin-top:4px}
+.sp-row{display:grid;grid-template-columns:minmax(120px,190px) 1fr 52px;gap:2px 12px;align-items:center;font-size:13px;color:var(--muted)}
+.sp-row i{height:6px;border-radius:3px;background:var(--active);overflow:hidden}
+.sp-row i b{display:block;height:100%;border-radius:3px;background:currentColor;opacity:.45}
+.sp-row em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.sp-row small{grid-column:2/4;font-size:11.5px;opacity:.75}
+.sp-row.on{color:var(--text);font-weight:550}.sp-row.on i b{background:var(--accent);opacity:1}.sp-row.on small{font-weight:400}

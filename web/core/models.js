@@ -111,13 +111,16 @@ async function searchRich(q, { sort = 'downloads', limit = 24, signal } = {}) {
   return (Array.isArray(list) ? list : []).map((m) => ({ repo: m.id || m.modelId, downloads: m.downloads || 0, likes: m.likes || 0, updated: m.lastModified || m.createdAt || null, tags: m.tags || [], pipeline: m.pipeline_tag || null, gated: m.gated || false, gguf: m.gguf || null }));
 }
 
+// Files that accelerate a model of the same repository; the naming is llama.cpp's own (common/download.cpp).
+const SIDE = /(^|\/)(mtp|dflash|dspark|eagle3)-/i;
 // Group a repo's GGUF files into downloadable variants (handles split files + mmproj).
 async function repoFiles(repo, specsIn) {
   const specs = specsIn || await system.getSpecs();
   const tree = await hf(`https://huggingface.co/api/models/${repo}/tree/main?recursive=true`);
   const files = tree.filter((f) => f.type === 'file' && /\.gguf$/i.test(f.path));
   const mmprojs = files.filter((f) => /mmproj/i.test(f.path));
-  const weights = files.filter((f) => !/mmproj/i.test(f.path));
+  const side = files.filter((f) => SIDE.test(f.path) && !/mmproj/i.test(f.path)); // accelerators: small drafts that only work next to their model
+  const weights = files.filter((f) => !/mmproj/i.test(f.path) && !SIDE.test(f.path) && !/imatrix/i.test(f.path));
   const groups = new Map();
   for (const f of weights) {
     const base = f.path.replace(/-\d{5}-of-\d{5}\.gguf$/i, '.gguf');
@@ -142,10 +145,12 @@ async function repoFiles(repo, specsIn) {
   // preferred = best quant that this machine can run (else best quant overall)
   const byQuant = [...out].sort((a, b) => pi(a.quant) - pi(b.quant));
   const best = byQuant.find((f) => !f.blocked) || byQuant[0];
-  return { repo, files: out, preferred: best && best.file };
+  const accel = side.map((f) => ({ file: f.path, kind: SIDE.exec(f.path)[2].toLowerCase(), bytes: (f.lfs && f.lfs.size) || f.size || 0, sha: (f.lfs && f.lfs.oid) || '' }));
+  return { repo, files: out, preferred: best && best.file, accel };
 }
 
 async function readIndex() { try { return JSON.parse(await fsp.readFile(indexFile(), 'utf8')); } catch { return []; } }
+async function patch(id, fn) { const l = await readIndex(), m = l.find((x) => x.id === id); if (!m) return null; fn(m); await writeIndex(l); return m; }
 async function writeIndex(list) {
   await fsp.mkdir(modelsDir(), { recursive: true }); await store.writeJSON(indexFile(), list);
   // For the Windows uninstaller ("also delete my data"): Fabro-made model folders outside the app data.
@@ -224,8 +229,9 @@ async function verify(id) {
   if (!Object.keys(expected).length && m.repo && !m.imported) {
     try { const info = await repoFiles(m.repo); const v = info.files.find((f) => f.file === m.file); if (v) expected = Object.fromEntries(Object.entries(v.sha).map(([k, h]) => [path.basename(k), h])); } catch {}
   }
+  for (const a of m.accel || []) if (a.sha) expected = { ...expected, [path.basename(a.path)]: a.sha };
   if (!Object.keys(expected).length && m.source === 'ollama') expected = { [path.basename(m.path)]: path.basename(m.path).replace(/^sha256-/, '') };
-  const files = [...(m.parts || [m.path]), m.mmproj].filter(Boolean);
+  const files = [...(m.parts || [m.path]), m.mmproj, ...(m.accel || []).map((a) => a.path)].filter(Boolean);
   const total = files.reduce((n, f) => { try { return n + fs.statSync(f).size; } catch { return n; } }, 0);
   let done = 0;
   const result = { id, ok: true, checked: 0, unknown: 0, bad: [] };
@@ -392,7 +398,7 @@ async function move(id, libraryId, beforeMove) {
   if (m.imported) throw new Error('IMPORTED');
   const lib = libById(libraryId);
   if ((m.library || 'default') === lib.id) return m;
-  const files = [...(m.parts || [m.path]), m.mmproj].filter(Boolean);
+  const files = [...(m.parts || [m.path]), m.mmproj, ...(m.accel || []).map((a) => a.path)].filter((f) => f && (fs.existsSync(f) || !(m.accel || []).some((a) => a.path === f)));
   const total = files.reduce((n, f) => { try { return n + fs.statSync(f).size; } catch { return n; } }, 0);
   const free = freeBytes(lib.path);
   if (free != null && free < total * 1.02) { const e = new Error('NO_SPACE'); e.detail = `${(total / 2 ** 30).toFixed(1)} GB needed`; throw e; }
@@ -412,6 +418,7 @@ async function move(id, libraryId, beforeMove) {
   }
   const oldDir = path.dirname(m.path);
   m.path = map[m.path]; if (m.parts) m.parts = m.parts.map((p) => map[p]); if (m.mmproj) m.mmproj = map[m.mmproj];
+  for (const a of m.accel || []) a.path = map[a.path] || a.path;
   m.library = lib.id;
   await writeIndex(idx);
   try { if (!(await fsp.readdir(oldDir)).length) await fsp.rmdir(oldDir); } catch {}
@@ -460,7 +467,7 @@ async function scanDir(dir, source, depth = 5) {
     const ggufs = entries.filter((e) => e.isFile() && /\.gguf$/i.test(e.name));
     const mm = ggufs.find((e) => /mmproj/i.test(e.name));
     for (const e of ggufs) {
-      if (/mmproj/i.test(e.name)) continue;
+      if (/mmproj/i.test(e.name) || SIDE.test(e.name)) continue;
       if (/-0000[2-9]-of-|-000[1-9]\d-of-/i.test(e.name)) continue; // later split parts
       const full = path.join(d, e.name);
       out.push({ path: full, mmproj: mm ? path.join(d, mm.name) : null, name: e.name.replace(/\.gguf$/i, '').replace(/-00001-of-\d+$/i, ''), sizeBytes: fs.statSync(full).size, source });
@@ -516,8 +523,8 @@ async function remove(id) {
   const m = idx.find((x) => x.id === id);
   if (m && !m.imported) {
     const keep = idx.filter((x) => x.id !== id);
-    const stillUsed = new Set(keep.flatMap((x) => [...(x.parts || [x.path]), x.mmproj]));
-    for (const f of [...(m.parts || [m.path]), m.mmproj].filter(Boolean)) if (!stillUsed.has(f)) await fsp.rm(f, { force: true });
+    const stillUsed = new Set(keep.flatMap((x) => [...(x.parts || [x.path]), x.mmproj, ...(x.accel || []).map((a) => a.path)]));
+    for (const f of [...(m.parts || [m.path]), m.mmproj, ...(m.accel || []).map((a) => a.path)].filter(Boolean)) if (!stillUsed.has(f)) await fsp.rm(f, { force: true });
     try { const dir = path.dirname(m.path); if (!(await fsp.readdir(dir)).length) await fsp.rmdir(dir); } catch {}
   }
   await writeIndex(idx.filter((x) => x.id !== id));
@@ -559,10 +566,10 @@ async function plans(engineOptions) {
 async function purge(ids) {
   const idx = await readIndex(); const gone = new Set(ids);
   const keep = idx.filter((x) => !gone.has(x.id));
-  const stillUsed = new Set(keep.flatMap((x) => [...(x.parts || [x.path]), x.mmproj]));
+  const stillUsed = new Set(keep.flatMap((x) => [...(x.parts || [x.path]), x.mmproj, ...(x.accel || []).map((a) => a.path)]));
   let freed = 0;
   for (const m of idx.filter((x) => gone.has(x.id) && !x.imported)) {
-    for (const f of [...(m.parts || [m.path]), m.mmproj].filter(Boolean)) if (!stillUsed.has(f)) { try { freed += fs.statSync(f).size; } catch {} await fsp.rm(f, { force: true }).catch(() => {}); }
+    for (const f of [...(m.parts || [m.path]), m.mmproj, ...(m.accel || []).map((a) => a.path)].filter(Boolean)) if (!stillUsed.has(f)) { try { freed += fs.statSync(f).size; } catch {} await fsp.rm(f, { force: true }).catch(() => {}); }
     try { const dir = path.dirname(m.path); if (!(await fsp.readdir(dir)).length) await fsp.rmdir(dir); } catch {}
   }
   await writeIndex(keep);
@@ -584,6 +591,6 @@ function init(emitter) {
 module.exports = {
   installedNames, listLocal,
   BLOCKED, fitFor, QUANT_RE, init, catalog, search, searchRich, repoFiles, download, pause, resume, cancel, remove, rename, installed, getLocal, CATALOG,
-  purge, link, sharing, allIndexed, readIndex,
+  purge, link, sharing, allIndexed, readIndex, patch,
   librariesView, addLibrary, removeLibrary, setDefaultLibrary, verify, move, scanImports, importModels, plans,
 };

@@ -17,8 +17,9 @@
       "short": "Raisonne avant de répondre",
       "temperature": 1.0, "ctx": 32768, "size": "medium", "reasoning": "low", "tools": "*", "agent": true },
     { "key": "lion", "name": "Fabro Lion 1", "base": "Qwen4-35B-A3B", "license": "Apache 2.0",
-      "repo": "unsloth/Qwen4-35B-A3B-GGUF", "quant": "Q4_K_M", "sizeGB": 21, "nativeCtx": 262144, "moe": true, "heavy": true, "strata": true,
-      "blurb": "Le plus capable. Lourd : une partie tourne dans la RAM.",
+      "repo": "unsloth/Qwen4-35B-A3B-GGUF", "quant": "Q4_K_M", "sizeGB": 35.2,
+      "tableGB": 11.5, "nativeCtx": 1048576, "moe": true, "heavy": true, "strata": true,
+      "blurb": "Le plus capable. Lourd : une partie tourne dans la RAM, une autre reste sur le disque.",
       "short": "Le plus capable",
       "temperature": 0.7, "ctx": 32768, "size": "large", "tools": "*", "agent": true }
   ]

@@ -187,7 +187,7 @@
     const draw = () => { if (!cv.isConnected) return; x.clearRect(0, 0, 128, 128);
       for (let i = 0; i < N; i++) { const a = i / N * Math.PI * 2 - Math.PI / 2, v = still ? .35 : .18 + .5 * Math.max(0, Math.sin(a * 2 - t)) ** 3;
         x.globalAlpha = v; x.fillStyle = col; x.fillRect(Math.round(64 + Math.cos(a) * R) - 3, Math.round(64 + Math.sin(a) * R) - 3, 6, 6); }
-      t += .03; if (!still) requestAnimationFrame(draw); };
+      t += .15; if (!still) setTimeout(() => requestAnimationFrame(draw), document.hidden || !document.hasFocus() ? 1500 : 80); }; // 12 pictures a second, almost none when nobody looks
     draw();
   }
   const ago = (t) => { const m = (Date.now() - t) / 6e4; if (m < 60) return `il y a ${Math.max(1, Math.round(m))} min`; if (m < 1440) return `il y a ${Math.round(m / 60)} h`; if (m < 2880) return 'hier'; return new Date(t).toLocaleDateString('fr-FR', { weekday: 'long' }); };
@@ -289,7 +289,8 @@
   function hookComposer() {
     const ta = $('#input'); if (!ta) return;
     const dk = S.view === 'chat' && S.conv ? S.conv.id : 'home'; // what is being typed is kept per conversation
-    const grow = () => { S.drafts[dk] = ta.value; ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, cbs().maxRows * 22) + 'px'; const b = $('#send'); if (b && b.dataset.act === 'send') b.classList.toggle('off', !ta.value.trim() && !S.files.some((f) => !f.busy)); };
+    let early = false; // first letters typed: the model loads and reads the conversation while the user writes
+    const grow = () => { S.drafts[dk] = ta.value; if (!early && ta.value.trim().length > 2 && S.mode === 'chat' && !S.streaming) { early = true; const c = (S.view === 'chat' && S.conv) || {}; fabro.invoke('chat:ready', { convId: c.ephemeral ? null : c.id || null, model: S.model, project: S.view === 'chat' ? c.project || null : S.ephemeral ? null : S.project || null }).catch(() => {}); } ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, cbs().maxRows * 22) + 'px'; const b = $('#send'); if (b && b.dataset.act === 'send') b.classList.toggle('off', !ta.value.trim() && !S.files.some((f) => !f.busy)); };
     ta.addEventListener('input', grow);
     // Drag and drop files anywhere on the chat bar, or paste them.
     const box = ta.closest('.composer');
@@ -342,7 +343,7 @@
     if (G && !G.calm()) { G.flip($('.dock .composer'), from); const u = $$('#msgs .msg.user').pop(); if (u) u.classList.add('enter-msg'); }
   }
 
-  let pend = '', raf = 0;
+  let pend = '';
   fabro.on('chat', (d) => {
     const c = S.conv; if (!c || c.id !== d.convId) { if (d.status === 'done' || d.status === 'error') { S.streaming = null; const w = $('.win'); if (w) w.removeAttribute('data-gen'); refreshConvs(); } return; }
     const m = c.messages[c.messages.length - 1];
@@ -350,7 +351,7 @@
     if (d.agent) { m.agent = d.agent; paintAgent(m); return; }
     if (d.tool) return;
     if (d.thinking) { pulse('thinking'); return; }
-    if (d.tok) { if (window.FabroPulse) { pulseState = 'writing'; window.FabroPulse.tok(); } m.content += d.tok; pend = m.content; if (!raf) raf = requestAnimationFrame(paint); return; }
+    if (d.tok) { if (window.FabroPulse) { pulseState = 'writing'; window.FabroPulse.tok(); } m.content += d.tok; pend = m.content; window.FabroStream.plan(paint); return; }
     if (d.rule) { m.rule = d.rule; render(); return; }
     if (d.artifacts) { m.content = d.content; m.artifacts = d.artifacts; if (!S.streaming) render(); return; }
     if (d.learned) { notice(`Fabro a retenu ${d.learned} chose${d.learned > 1 ? 's' : ''} sur toi. Tu peux le voir dans Mon Fabro.`); return; }
@@ -360,7 +361,7 @@
     if (d.status === 'loading' || d.status === 'thinking') { pulse(d.status); const by = $$('.msg .by small').pop(); if (by) by.textContent = d.status === 'loading' ? 'chargement du modèle…' : ''; return; }
     if (d.status === 'done' || d.status === 'error') {
       if (d.tokS) m.tokS = d.tokS; if (d.stopped) m.stopped = true; if (d.error) m.error = d.error; if (d.final) m.content = d.final;
-      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      window.FabroStream.stop();
       if (window.FabroPulse) window.FabroPulse.stop(); pulseState = 'loading';
       S.streaming = null; finish(m); refreshConvs();
       if (d.status === 'done' && window.FabroModAPI) window.FabroModAPI.emit('reply', m.content);
@@ -392,9 +393,8 @@
     try { if (Notification.permission === 'granted') new Notification(d.title, { body: d.body }); else if (Notification.permission !== 'denied') Notification.requestPermission(); } catch {}
   });
   function paint() {
-    raf = 0;
     const last = $$('#msgs .msg').pop(); if (!last) return;
-    const box = $('.md', last); if (box) box.innerHTML = mdMsg({ content: pend }) + '<span class="caret"></span>';
+    const box = $('.md', last); if (box && S.streaming) window.FabroStream.draw(box, pend, (t) => mdMsg({ content: t }));
     scrollEnd();
   }
 

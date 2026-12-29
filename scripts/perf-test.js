@@ -134,6 +134,53 @@ const caps = autotune.parseHelp(fs.existsSync('/tmp/llama-help.txt') ? fs.readFi
   assert.ok(c.length >= 2 && c.length <= 3); ok(`2-3 benchmark candidates: ${c.map((x) => x.name).join(', ')}`);
 }
 
+console.log('sharing between card and memory');
+{
+  const full = autotune.parseHelp(['-m,    --model FNAME', '--host HOST', '--port PORT', '-c,    --ctx-size N', '-np,   --parallel N', '-ngl,  --gpu-layers, --n-gpu-layers N', '-t,    --threads N', '-fa,   --flash-attn [on|off|auto]', '--jinja', '--cache-reuse N', '--poll <0...100>',
+    '-cmoe, --cpu-moe', '-ncmoe, --n-cpu-moe N', '-ncffn, --n-cpu-ffn N', '--moe-cache-mib N', '--moe-cache-cpu-share F', '-cram, --cache-ram N', '-lm,   --load-mode MODE', '--slot-save-path PATH', '-ctk,  --cache-type-k TYPE', '-ctv,  --cache-type-v TYPE'].join('\n'));
+  const big = { ...MACHINES.desk3060.specs, ramGB: 32 }, live = { availRamGB: 24, gpu: { usedGB: 1.2, totalGB: 12 } }, budget = governor.budget(big, { lim, live });
+  const tune = (gb, name, c, extra = {}) => autotune.tune(model(gb, name), { ctx: 8192, gpuLayers: -1, threads: 0, kvType: 'f16', flashAttn: 'auto', ...extra }, { specs: big, topo: MACHINES.desk3060.topo, caps: c, budget, mode: 'balanced', explicit: {}, planFn: memory.plan });
+  const old = tune(17, 'Gemma 4 26B A4B', caps), now = tune(17, 'Gemma 4 26B A4B', full), f = (t, c) => autotune.materialize(t.pairs, 1, c).args.join(' ');
+  assert.ok(/--cpu-moe/.test(f(old, caps)) && old.plan.nCpuMoe === old.plan.layers); ok('older engine: all the experts in RAM, as before');
+  assert.ok(/--n-cpu-moe \d+/.test(f(now, full)) && !/--cpu-moe/.test(f(now, full).replace('--n-cpu-moe', ''))); assert.ok(now.plan.vramGB <= budget.vramGB && now.plan.ramGB < old.plan.ramGB - 2);
+  ok(`26B A4B on a 3060: ${now.plan.layers - now.plan.nCpuMoe}/${now.plan.layers} expert layers on the card, ${old.plan.ramGB} → ${now.plan.ramGB} GB of RAM, ${now.plan.vramGB}/${budget.vramGB} GB of VRAM`);
+  assert.ok(!now.extra && now.ways.map((w) => w.name).join() === 'cache,cache-cpu'); ok('expert cache: proposed for measuring, never used before');
+  const won = tune(17, 'Gemma 4 26B A4B', full, { sharing: 'cache' }); assert.ok(won.extra.some((p) => p[0] === '--moe-cache-mib' && p[1] >= 512)); ok(`once measured: ${won.extra.map((p) => p.join(' ')).slice(1).join(' ')}`);
+  const dense = tune(16, 'Qwen 27B', full); assert.strictEqual(dense.plan.mode, 'split'); assert.deepStrictEqual(dense.ways.map((w) => w.name), ['ffn']); ok(`dense model too big for the card: ${dense.ways[0].pairs.map((p) => p.join(' ')).join(' ')} to be measured`);
+  assert.deepStrictEqual(tune(5, 'E4B', full).ways, []); ok('model that fits on the card: nothing to try');
+  assert.strictEqual(autotune.candidates({ threads: 4, poll: 0 }, MACHINES.desk3060.topo, true, now.ways).length, 4);
+}
+
+console.log('accelerators');
+{
+  const arena = require('../web/core/arena'), dir = path.join(tmp, 'acc'); fs.mkdirSync(dir, { recursive: true }); const f = path.join(dir, 'mtp-x.gguf'); fs.writeFileSync(f, 'x');
+  const help = (types) => `--spec-type none,${types}\n    comma-separated list of types of speculative decoding to use\n--spec-draft-n-max N\n--spec-draft-p-min P`;
+  const now = arena.specOptions(help('draft-simple,draft-eagle3,draft-mtp,draft-dflash,draft-dspark,draft-dflash2,draft-lilicorr,ngram-simple,ngram-map-k,ngram-map-k4v,ngram-mod,ngram-cache')), old = arena.specOptions('--spec-type mtp,ngram-mod\n--draft-max N');
+  assert.ok(now.types.has('draft-dflash2') && !now.types.has('dflash2') && now.types.has('draft-mtp') && now.types.has('ngram-map-k') && now.pMin); assert.ok(old.types.has('mtp') && old.draftFlag === '--draft-max' && !old.pMin); ok('names read from the engine\'s own help, old and new');
+  const m = { path: path.join(dir, 'm.gguf'), accel: [{ kind: 'mtp', path: f }] }, v = arena.variants(m, now); assert.deepStrictEqual(v.map((x) => x.id), ['base', 'ngram', 'mtp-2', 'mtp-4']);
+  assert.strictEqual(v[3].pairs.map((p) => p.join(' ')).join(' '), `--spec-type draft-mtp -md ${f} --spec-draft-n-max 4 --spec-draft-p-min 0.5`); ok('MTP file next to the model: two variants to measure');
+  assert.strictEqual(arena.variants(m, old)[2].pairs[0][1], 'mtp'); assert.strictEqual(arena.variants({ ...m, accel: [{ kind: 'mtp', path: f + '.gone' }] }, now).length, 2); ok('missing file: ignored');
+  assert.strictEqual(arena._same('Le ciel est bleu à cause de la diffusion de la lumière, plus forte.', 'Le ciel est bleu à cause de la diffusion de la lumière, très forte.'), true); assert.strictEqual(arena._same('Le ciel', 'the the the the'), false); ok('late rounding differences accepted, garbage refused');
+  const light = memory.plan({ path: '/none', sizeBytes: 5 * 2 ** 30 }, { ctx: 4096 }, MACHINES.desk3060.specs), heavy = memory.plan({ path: '/none', sizeBytes: 5 * 2 ** 30, accelBytes: 6e8 }, { ctx: 4096 }, MACHINES.desk3060.specs);
+  assert.ok(heavy.weightsGB > light.weightsGB + 0.5); ok('its memory is counted');
+}
+
+console.log('embedding table');
+{
+  // a tiny GGUF with a table between two tensors
+  const gguf = require('../web/core/gguf'), str = (x) => { const b = Buffer.alloc(8 + x.length); b.writeBigUInt64LE(BigInt(x.length)); b.write(x, 8); return b; }, u32 = (x) => { const b = Buffer.alloc(4); b.writeUInt32LE(x); return b; }, u64 = (x) => { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(x)); return b; };
+  const make = (list, name) => { const t = list.map(([n, off]) => Buffer.concat([str(n), u32(1), u64(8), u32(0), u64(off)])); let h = Buffer.concat([Buffer.from('GGUF'), u32(3), u64(list.length), u64(1), str('general.architecture'), u32(8), str('gemma4'), ...t]); h = Buffer.concat([h, Buffer.alloc((32 - h.length % 32) % 32)]); const f = path.join(tmp, name); fs.writeFileSync(f, Buffer.concat([h, Buffer.alloc(9600)])); return f; };
+  assert.strictEqual(gguf.tableBytes(make([['a.weight', 0], ['per_layer_token_embd.weight', 3200], ['b.weight', 8000]], 't1.gguf')), 4800);
+  assert.strictEqual(gguf.tableBytes(make([['a.weight', 0], ['per_layer_token_embd.weight', 3200]], 't2.gguf')), 6400);
+  assert.strictEqual(gguf.tableBytes(make([['a.weight', 0]], 't3.gguf')), 0); ok('size read from the file header, wherever the table is');
+  const m = { path: '/none', sizeBytes: 5 * 2 ** 30, tableBytes: 1.8 * 2 ** 30 }, small = { accel: 'cuda', gpuBudgetGB: 3.4, ramBudgetGB: 8 };
+  const ram = memory.plan(m, { ctx: 4096, lazy: false }, small), disk = memory.plan(m, { ctx: 4096, lazy: true }, small), before = memory.plan({ ...m, tableBytes: 0 }, { ctx: 4096 }, small);
+  assert.ok(ram.ngl > before.ngl && Math.abs(ram.ramGB - disk.ramGB - 1.8) < 0.02 && ram.tableOn === 'ram' && disk.tableOn === 'disk'); ok(`4 GB card: ${before.ngl} → ${ram.ngl} layers on it, and 1.8 GB of RAM less with the table on the disk`);
+  const pc = { accel: 'cuda', gpuBudgetGB: 11, ramBudgetGB: 24 }, qwen4 = { path: '/none', name: 'Qwen4-35B-A3B', sizeBytes: 35.18e9, tableBytes: 11.52e9 };
+  const big = memory.plan(qwen4, { ctx: 16384, moeSplit: true, kvType: 'q8_0' }, pc), full = memory.plan(qwen4, { ctx: 16384, moeSplit: true, kvType: 'q8_0', lazy: false }, pc);
+  assert.ok(big.tableOn === 'disk' && big.fits && big.vramGB <= 11 && Math.abs(full.ramGB - big.ramGB - big.tableGB) < 0.02); ok(`Fabro Lion, 12 GB card: ${big.vramGB} GB on it, ${big.ramGB} GB of RAM, ${big.tableGB} GB on the disk`);
+}
+
 console.log('capability filtering');
 {
   assert.ok(caps.flags.has('-cram') && caps.faValue); ok(`--help parsed: ${caps.count} flags, -fa takes on|off|auto`);

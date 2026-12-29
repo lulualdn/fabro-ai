@@ -28,9 +28,9 @@ function helpText(bin) {
 function specOptions(text) {
   const t = String(text || '');
   const line = t.split(/\r?\n/).filter((l) => /--spec-type/.test(l)).join(' ') + ' ' + (t.match(/--spec-type[\s\S]{0,600}/) || [''])[0];
-  const types = new Set((line.match(/\b(draft-mtp|mtp|dflash2|dflash|ngram-mod|ngram-simple|ngram-map-k4v|ngram-map-k|ngram-cache)\b/g) || []));
+  const types = new Set((line.match(/(?:draft-)?(?:mtp|dflash2|dflash|dspark|eagle3)(?![\w-])|ngram-(?:mod|simple|map-k4v|map-k|cache)(?![\w-])/g) || [])); // whole names: « dflash2 » alone is refused by builds that say « draft-dflash2 »
   const draftFlag = /--spec-draft-n-max\b/.test(t) ? '--spec-draft-n-max' : /--draft-max\b/.test(t) ? '--draft-max' : /--draft\b/.test(t) ? '--draft' : null;
-  return { types, draftFlag, specType: /--spec-type\b/.test(t) };
+  return { types, draftFlag, specType: /--spec-type\b/.test(t), pMin: /--spec-draft-p-min\b/.test(t) };
 }
 // MTP needs extra heads in the GGUF (e.g. "<arch>.nextn_predict_layers" > 0)
 function hasMtp(modelPath) {
@@ -43,6 +43,7 @@ function hasMtp(modelPath) {
 function dflashDraft(modelPath) {
   try { const dir = path.dirname(modelPath); const f = fs.readdirSync(dir).find((x) => /dflash/i.test(x) && /\.gguf$/i.test(x) && path.join(dir, x) !== modelPath); return f ? path.join(dir, f) : null; } catch { return null; }
 }
+const NAMES = { mtp: 'MTP', dflash: 'DFlash', dspark: 'DSpark', eagle3: 'EAGLE-3' };
 function variants(model, opt) {
   const out = [{ id: 'base', label: 'llama.cpp', pairs: [] }];
   if (!opt.specType || !opt.draftFlag) return out;
@@ -50,9 +51,15 @@ function variants(model, opt) {
   if (ng) out.push({ id: 'ngram', label: `n-gram (${ng})`, pairs: [['--spec-type', ng], [opt.draftFlag, 16]] });
   const mtp = opt.types.has('draft-mtp') ? 'draft-mtp' : opt.types.has('mtp') ? 'mtp' : null;
   if (mtp && hasMtp(model.path)) out.push({ id: 'mtp', label: 'MTP', pairs: [['--spec-type', mtp], [opt.draftFlag, 3]] });
-  const df = opt.types.has('dflash2') ? 'dflash2' : opt.types.has('dflash') ? 'dflash' : null;
+  // An accelerator file next to the model (speed.js): short drafts, then longer ones kept only while the draft is sure of itself.
+  for (const a of model.accel || []) {
+    const type = ['draft-' + a.kind, a.kind].find((x) => opt.types.has(x)); if (!type || !fs.existsSync(a.path)) continue;
+    const add = (id, n, p) => out.push({ id, label: `${NAMES[a.kind] || a.kind}, ${n} mots d'avance`, pairs: [['--spec-type', type], ['-md', a.path], [opt.draftFlag, n], ...(p && opt.pMin ? [['--spec-draft-p-min', p]] : [])] });
+    if (a.kind === 'mtp') { add('mtp-2', 2); add('mtp-4', 4, 0.5); } else { add(a.kind + '-4', 4); add(a.kind + '-8', 8); }
+  }
+  const df = ['draft-dflash2', 'dflash2', 'draft-dflash', 'dflash'].find((x) => opt.types.has(x));
   const draft = df && dflashDraft(model.path);
-  if (draft) out.push({ id: 'dflash', label: df === 'dflash2' ? 'DFlash 2' : 'DFlash', pairs: [['--spec-type', df], ['-md', draft], [opt.draftFlag, 16]] });
+  if (draft) out.push({ id: 'dflash', label: 'DFlash', pairs: [['--spec-type', df], ['-md', draft], [opt.draftFlag, 16]] });
   return out;
 }
 
@@ -80,28 +87,32 @@ async function post(port, p, body, signal) {
 }
 async function measure(port, signal) {
   const runs = [];
-  await post(port, '/v1/chat/completions', { messages: [{ role: 'user', content: 'Hi' }], max_tokens: 4, temperature: 0 }, signal); // warm-up
+  const w = await post(port, '/v1/chat/completions', { messages: [{ role: 'user', content: 'Hi' }], max_tokens: 12, temperature: 0 }, signal); // warm-up
+  const len = Math.round(Math.max(48, Math.min(160, ((w.timings || {}).predicted_per_second || 20) * 8))); // about 8 s per prompt on a slow computer
   for (const t of PROMPTS) {
     const t0 = Date.now();
-    const j = await post(port, '/v1/chat/completions', { messages: [{ role: 'user', content: t.prompt }], max_tokens: 160, temperature: 0, seed: 1, cache_prompt: false }, signal);
+    const j = await post(port, '/v1/chat/completions', { messages: [{ role: 'user', content: t.prompt }], max_tokens: len, temperature: 0, seed: 1, cache_prompt: false, chat_template_kwargs: { enable_thinking: false } }, signal);
     const tm = j.timings || {};
-    const text = ((j.choices || [])[0] || {}).message ? j.choices[0].message.content || '' : '';
+    const msg = ((j.choices || [])[0] || {}).message || {}, text = msg.content || msg.reasoning_content || ''; // some models think whatever they are told
     const n = tm.predicted_n || (j.usage && j.usage.completion_tokens) || 0;
     runs.push({ id: t.id, text, tokPerSec: +(tm.predicted_per_second || (n / Math.max(0.001, (Date.now() - t0) / 1000))).toFixed(1),
       ttftMs: Math.round((tm.prompt_ms || 0) + (tm.predicted_ms && n ? tm.predicted_ms / n : 0)), draftAccepted: tm.draft_n_accepted, drafted: tm.draft_n });
   }
   // one tool call: does the reply still parse?
-  let toolOk = false;
+  let toolOk = false; // null = the answer was cut before the call: that says nothing about the variant
   try {
-    const j = await post(port, '/v1/chat/completions', { messages: [{ role: 'user', content: 'Quel temps fait-il à Lyon ? Utilise l’outil.' }], max_tokens: 120, temperature: 0,
+    const j = await post(port, '/v1/chat/completions', { messages: [{ role: 'user', content: 'Quel temps fait-il à Lyon ? Utilise l’outil.' }], max_tokens: 400, temperature: 0, chat_template_kwargs: { enable_thinking: false },
       tools: [{ type: 'function', function: { name: 'get_weather', description: 'Weather for a city', parameters: { type: 'object', properties: { city: { type: 'string' } }, required: ['city'] } } }] }, signal);
-    const c = (((j.choices || [])[0] || {}).message || {}).tool_calls || [];
+    const ch = (j.choices || [])[0] || {}, c = (ch.message || {}).tool_calls || [];
     toolOk = c.length > 0 && /lyon/i.test(JSON.parse(c[0].function.arguments || '{}').city || '');
+    if (!c.length && ch.finish_reason === 'length') toolOk = null;
   } catch {}
   const avg = (k) => +(runs.reduce((a, r) => a + (r[k] || 0), 0) / runs.length).toFixed(1);
   return { runs, tokPerSec: avg('tokPerSec'), ttftMs: Math.round(avg('ttftMs')), toolOk };
 }
-const same = (a, b) => { const n = (s) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 300); return n(a) === n(b); };
+// Every drafted word is checked by the model itself, so only rounding can change the text, late and rarely. A broken
+// accelerator goes wrong at once: the start of the answers is what is compared.
+const same = (a, b) => { const n = (s) => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 40); return n(a) === n(b); };
 
 let running = null;
 // engine: { benchLaunch(model, cand, signal) → { port, stop }, meta() → { bin, tag } }
@@ -130,8 +141,8 @@ async function run(model, engine, { onStep } = {}) {
     for (const r of results) {
       if (r.error || r.id === 'base' || !base) continue;
       const diff = r.runs.filter((x, i) => !same(x.text, base.runs[i].text)).map((x) => x.id);
-      if (diff.length) r.out = `answers differ (${diff.join(', ')})`;
-      else if (base.toolOk && !r.toolOk) r.out = 'tool call broken';
+      if (diff.length > 1) r.out = `answers differ (${diff.join(', ')})`;
+      else if (base.toolOk && r.toolOk === false) r.out = 'tool call broken';
     }
     const ok = results.filter((r) => !r.error && !r.out);
     let win = base || ok[0] || null;
@@ -144,9 +155,10 @@ async function run(model, engine, { onStep } = {}) {
 }
 const status = () => (running ? { running: running.model } : { running: null });
 const cancel = () => { if (running) running.abort(); };
+const forget = (model, tag) => { delete cache()[keyOf(model, tag)]; save(); };
 const resultFor = (model, tag) => cache()[keyOf(model, tag)] || null;
 
-module.exports = { specOptions, hasMtp, variants, pairsFor, measure, run, status, cancel, resultFor, _same: same };
+module.exports = { specOptions, hasMtp, variants, pairsFor, measure, run, status, cancel, resultFor, forget, _same: same };
 
 // IPC: run the arena on the selected local model; steps go to the window as 'arena:step'
 function register(h, send) {

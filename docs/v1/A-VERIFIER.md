@@ -90,3 +90,10 @@
 - Réglages : la recherche trouve une ligne et y va.
 - Apparence › Boutons de la fenêtre › À gauche, façon Mac.
 - Sur un PC sans vraie carte graphique : l'effet est coupé tout seul.
+
+## Prochaine version, mise à jour 2 : vitesse
+- Réglages › Modèles › Fabro Chat › Vitesse : ajouter l'accélérateur (99 Mo), attendre la mesure, lire le gain.
+- Fabro Lion (Qwen4 35B, à experts) sur la RTX 3060 : la carte est remplie sans déborder, la RAM baisse, les mots arrivent plus vite.
+- Deuxième message d'une conversation : le premier mot arrive presque tout de suite.
+- Fermer Fabro, le rouvrir, taper quelques lettres, attendre 3 s, envoyer : réponse rapide.
+- Sur batterie : Fabro ne charge rien pendant la frappe.
